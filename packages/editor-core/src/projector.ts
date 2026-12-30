@@ -56,6 +56,7 @@ import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js
 import { localTransform, multiply, QUARTER_ARC_HANDLE, type Matrix } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
 import { lineDashes, type LineDash } from './line-dash.js';
+import { paintOrder } from './paint-order.js';
 import {
   fillCoverage,
   grownOutline,
@@ -1956,6 +1957,7 @@ function instanceEntry(
   const missing: string[] = [];
   const roots = projectExpanded(
     scene,
+    source,
     expansion,
     held?.expanded,
     expanded,
@@ -2010,8 +2012,8 @@ function instanceEntry(
 }
 
 /**
- * The scene nodes of `expansion`, the content of the instance with scene ID `instance` (M7
- * contract, section 4.1), appended to `out` in the source's pre-order, a container's own nodes
+ * The scene nodes of `expansion`, the content of the instance with scene ID `instance` that shows
+ * its component as `source` (M7 contract, section 4.1), appended to `out` in the source's pre-order, a container's own nodes
  * before its children; returns the scene IDs of the projected roots. Every expanded node is
  * projected as the document walk would project it, under its expanded scene ID; an instance among
  * them brings its own content (V122-X6). A node whose source node object, scene parent and
@@ -2021,6 +2023,7 @@ function instanceEntry(
  */
 function projectExpanded(
   instance: string,
+  source: Extract<NodeV8, { type: 'symbol' }>,
   expansion: Expansion,
   previous: ReadonlyMap<string, MemoEntry> | undefined,
   next: Map<string, MemoEntry>,
@@ -2050,7 +2053,7 @@ function projectExpanded(
           if (source === undefined || !expansion.nodes.has(source)) continue;
         }
         children = walk(
-          node.children,
+          paintOrder(node, (child) => expansion.nodes.get(child)),
           node.type === 'frame' ? frameContentId(scene) : scene,
           node.type === 'maskGroup' ? node.children[0] : undefined,
         );
@@ -2132,7 +2135,8 @@ function projectExpanded(
     }
     return projected;
   };
-  return walk(expansion.children, frameContentId(instance)).map((id) => expandedId(instance, id));
+  const children = paintOrder(source, (id) => expansion.nodes.get(id));
+  return walk(children, frameContentId(instance)).map((id) => expandedId(instance, id));
 }
 
 /**
@@ -2254,7 +2258,7 @@ export function projectPage(
         const frameLike =
           node.type === 'frame' || node.type === 'symbol' || node.type === 'symbolSet';
         const children = walk(
-          node.children,
+          paintOrder(node, (child) => document.nodes[child]),
           frameLike ? frameContentId(id) : id,
           node.type === 'maskGroup' ? node.children[0] : undefined,
         );

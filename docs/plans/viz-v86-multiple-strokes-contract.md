@@ -2,6 +2,8 @@
 
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): each stroke of a rectangle, frame, component or component set may have a width for each side; such a stroke is a filled path in its place of R1 and R2, also when it is the only one (R3), and the stroke patches of E1 and E2 take `sides`. Hits, bounds and outlines (E3, E5) follow V167-E4 to E6.
 
+Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: the children of a frame or component whose auto layout has `firstOnTop` are drawn in the order of V169-Z1, and every stroke of one with `strokesInLayout` counts for its layout (K1).
+
 Status: ADOPTED 2026-12-24 (r3; reviews in section 10), Full tier (an optional document field, four commands, a panel list). Visualization-track item [V-86](d9-visualization-track.md#status-index). Requested by the user on 2026-12-24 (keep working through the missing features). The questions in section 7 take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
 Today a layer has one stroke. This item lets it have up to 16, each with its own paint, width, position ([V-71](viz-v71-stroke-position-contract.md)), cap, join and dash, as [V-35](viz-v35-fills-blend-contract.md) did for fills. No renderer package changes: the projector draws several strokes with the scene nodes that stacked fills use.

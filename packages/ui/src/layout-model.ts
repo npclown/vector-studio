@@ -110,11 +110,9 @@ export const PRIMARY_ALIGNS: readonly AutoLayout['primaryAlign'][] = Object.free
   'end',
   'spaceBetween',
 ]);
-export const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = Object.freeze([
-  'start',
-  'center',
-  'end',
-]);
+/** The cross alignments the panel offers; `baseline` has no option yet (V169-E1). */
+export type CounterAlign = Exclude<AutoLayout['counterAlign'], 'baseline'>;
+export const COUNTER_ALIGNS: readonly CounterAlign[] = Object.freeze(['start', 'center', 'end']);
 export const PADDING_SIDES = Object.freeze(['top', 'right', 'bottom', 'left'] as const);
 /** `setLayout` of an auto layout patch on the frames that have it. */
 export function layoutPatchCommand(section: AutoLayoutSection, patch: AutoLayoutPatch): Command {

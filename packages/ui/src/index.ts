@@ -29,6 +29,7 @@ export {
   pickImageFiles,
   placeImageFiles,
   placeImagesFromPicker,
+  paintOrder,
   plainStroke,
   raiseImageNotice,
   readImageHeader,

@@ -29,6 +29,10 @@ export { resolvedVariableValue } from '@vector-studio/model';
 // V-167 contract, V167-S3 and G4: a stroke with a width for each side of a box, and its region.
 export { plainStroke, sidedStroke, strokeSideWidths } from '@vector-studio/model';
 export { strokeBand } from './stroke-band.js';
+// V-169 contract, V169-K1 and Z1: the room the strokes of an auto-layout frame take, and the order
+// in which its children are drawn.
+export { strokeRoom } from './stroke-room.js';
+export { paintOrder } from './paint-order.js';
 // V-161 contract, V161-K1: whether a run can hold an address as its `link`.
 export { isTextLink } from '@vector-studio/model';
 export {

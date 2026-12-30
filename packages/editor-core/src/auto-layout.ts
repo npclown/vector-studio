@@ -1,4 +1,5 @@
 import {
+  crossAlignOf,
   normalizeRotation,
   withinLimits,
   type AutoLayout,
@@ -7,6 +8,7 @@ import {
   type LayoutFields,
   type LayoutSizing,
   type NodeV8,
+  type TextNodeV8,
 } from '@vector-studio/model';
 import { apply, localTransform, rotate, rotatedBounds } from './geometry.js';
 import {
@@ -17,8 +19,9 @@ import {
   type Size,
   type WritableTree,
 } from './resize.js';
+import { strokeRoom } from './stroke-room.js';
 import { frameRule, refitFrame, type TextLayouter } from './text.js';
-import { isContainer, isFrameLike, isGroup } from './tree.js';
+import { isContainer, isFrameLike, isGroup, isOpen } from './tree.js';
 
 // The layout of one auto-layout frame (V-34 contract, section 3) and the settle step of an
 // inline fill resize (section 3.3). Every function works on a writable tree, such as the edit
@@ -111,6 +114,11 @@ export type LayoutEnv = Readonly<{
    * it: an instance expansion (V124-L6). Without it the layout fails.
    */
   onUnmeasured?: () => void;
+  /**
+   * Whether a text whose baseline is read passes the field rules, so that it can be measured
+   * (V169-B1); absent, every text does. One that does not has its height as its baseline.
+   */
+  valid?: (node: TextNodeV8) => boolean;
   /** The axes on which an instance hugs in effect: its own size limits do not hold there (V125-H1). */
   hugs?: (instance: InstanceNodeV8) => Hugs;
   /**
@@ -122,6 +130,9 @@ export type LayoutEnv = Readonly<{
   /** Called at every `layoutFrame`, for the counters of an expansion (V-124 section 6). */
   onLayout?: () => void;
 }>;
+
+/** What a read of a layout needs of `LayoutEnv`. */
+type ReadEnv = Partial<Omit<LayoutEnv, 'tree'>> & Readonly<{ tree: Pick<WritableTree, 'node'> }>;
 
 function sizeOn(frame: Frame, axis: Axis): number {
   return axis === 'horizontal' ? frame.width : frame.height;
@@ -160,10 +171,7 @@ function canFill(child: NodeV8, axis: Axis): boolean {
  * The participants of `frame` (section 3.1): its visible children in the flow (V78-P1), not
  * floating, in order.
  */
-export function participantsOf(
-  env: Partial<Omit<LayoutEnv, 'tree'>> & Readonly<{ tree: Pick<WritableTree, 'node'> }>,
-  frame: NodeV8,
-): NodeV8[] {
+export function participantsOf(env: ReadEnv, frame: NodeV8): NodeV8[] {
   if (!isContainer(frame)) return [];
   const out: NodeV8[] = [];
   for (const id of frame.children) {
@@ -307,6 +315,99 @@ export function constrainAbsolute(
   if (env.tree.node(id) !== child || isContainer(child) || changed.size > 0) settle(env, id, marks);
 }
 
+/** The room `frame`, with `layout`, keeps on each side: its padding and stroke room (V169-K2). */
+export function insetsOf(frame: NodeV8, layout: AutoLayout): AutoLayout['padding'] {
+  if (layout.strokesInLayout !== true) return layout.padding;
+  const [top, right, bottom, left] = layout.padding;
+  const room = strokeRoom(frame);
+  return [top + room[0], right + room[1], bottom + room[2], left + room[3]];
+}
+
+/** Whether `node` lines its participants up by their baselines (V169-S1): rows only. */
+export function isBaselineRow(node: NodeV8 | undefined): boolean {
+  const layout = autoLayoutOf(node);
+  return layout !== null && crossAlignOf(layout) === 'baseline';
+}
+
+/**
+ * Whether `part` stands on the baseline of its line in row `frame` (V169-B2): it does unless it
+ * fills the height, which is inert where a row without wrap hugs it.
+ */
+export function takesBaseline(frame: NodeV8, part: NodeV8): boolean {
+  if (!takesFill(part, 'vertical')) return true;
+  return !wraps(autoLayoutOf(frame)!) && layoutSizingOf(frame).vertical === 'hug';
+}
+
+/**
+ * The baseline of a participant, from the top of its box (V169-B1): of a text its first line's, of
+ * an auto-layout frame that of the participant its first line shows it by, else the box's height.
+ */
+function baselineOf(env: ReadEnv, node: NodeV8): number {
+  const { height } = boxOf(node);
+  if (node.rotation !== 0) return height;
+  if (node.type === 'text') {
+    if (env.measure === undefined) {
+      if (env.onUnmeasured === undefined) throw new NoTextLayoutError();
+      env.onUnmeasured();
+      return height;
+    }
+    if (env.valid?.(node) === false) return height;
+    return env.measure(node).lines[0]?.baseline ?? height;
+  }
+  // The participants that take part all stand on the line's baseline, so the first one gives it.
+  const [first] = baselineParts(env, node);
+  return first === undefined ? height : boxOf(first).y + baselineOf(env, first);
+}
+
+/**
+ * The participants that give `node` its baseline (V169-B1): of a baseline row those that stand on
+ * the baseline of its first line, of another holder and of a row without one its first participant.
+ */
+function baselineParts(env: ReadEnv, node: NodeV8): readonly NodeV8[] {
+  const layout = autoLayoutOf(node);
+  if (layout === null) return [];
+  const parts = participantsOf(env, node);
+  const line = wraps(layout) ? (linesOf(node, parts)[0] ?? []) : parts;
+  const standing = isBaselineRow(node) ? line.filter((part) => takesBaseline(node, part)) : [];
+  return standing.length > 0 ? standing : line.slice(0, 1);
+}
+
+/**
+ * Whether the baseline of `node`, or one it comes from, lies outside the box of a frame that clips
+ * its content. The layout leaves it there; a page keeps it at the edge of such a box (V169-C2).
+ */
+export function baselineOutside(env: ReadEnv, node: NodeV8): boolean {
+  if (node.rotation !== 0) return false;
+  const parts = baselineParts(env, node);
+  if (parts.length === 0) return false;
+  const baseline = baselineOf(env, node);
+  const outside = baseline < 0 || baseline > node.frame.height + WRAP_TOLERANCE;
+  return (outside && !isOpen(node)) || parts.some((part) => baselineOutside(env, part));
+}
+
+/**
+ * A line of baseline row `frame` (V169-B2): its extent, 0 when none of `parts` takes part, and how
+ * far below the line's top the box of each part stands.
+ */
+export function baselineLine(
+  env: ReadEnv,
+  frame: NodeV8,
+  parts: readonly NodeV8[],
+): Readonly<{ extent: number; tops: number[] }> {
+  const above = parts.map((part) => (takesBaseline(frame, part) ? baselineOf(env, part) : null));
+  let ascent = -Infinity;
+  let descent = -Infinity;
+  for (const [i, a] of above.entries()) {
+    if (a === null) continue;
+    ascent = Math.max(ascent, a);
+    descent = Math.max(descent, boxOf(parts[i]!).height - a);
+  }
+  return {
+    extent: ascent === -Infinity ? 0 : ascent + descent,
+    tops: above.map((a) => (a === null ? 0 : ascent - a)),
+  };
+}
+
 /** V78-W1: how far a line may pass the limit by rounding before it breaks. */
 const WRAP_TOLERANCE = 1e-6;
 
@@ -321,7 +422,9 @@ export function wraps(layout: AutoLayout): boolean {
  * that hugs its width has its maximum as the limit, or none.
  */
 export function linesOf(frame: NodeV8, parts: readonly NodeV8[]): NodeV8[][] {
-  const { gap, padding } = autoLayoutOf(frame)!;
+  const layout = autoLayoutOf(frame)!;
+  const { gap } = layout;
+  const padding = insetsOf(frame, layout);
   const hug = layoutSizingOf(frame).horizontal === 'hug';
   const room = withinLimits(frame, 'horizontal', hug ? Infinity : frame.frame.width);
   const limit = room - (padding[3] + padding[1]);
@@ -461,7 +564,8 @@ function mainPositions(
 function layoutWrapped(env: LayoutEnv, id: string): boolean {
   const start = env.tree.node(id)!;
   const layout = autoLayoutOf(start)!;
-  const [top, right, bottom, left] = layout.padding;
+  const [top, right, bottom, left] = insetsOf(start, layout);
+  const align = crossAlignOf(layout);
   const pm = left + right;
   const pc = top + bottom;
   const { gap } = layout;
@@ -508,8 +612,10 @@ function layoutWrapped(env: LayoutEnv, id: string): boolean {
     }
   }
   // W3: line heights from the children that do not fill them, then height fill. In a line of
-  // height-fill children only, each keeps its own height within its limits.
-  const heights = lines.map((line) => {
+  // height-fill children only, each keeps its own height within its limits. In a baseline row the
+  // others stand on one baseline (V169-B4), `tops` below the line's top.
+  const tops: number[][] = [];
+  const heights = lines.map((line, index) => {
     const fills = (node: NodeV8) => takesFill(node, 'vertical');
     const held = (node: NodeV8, size: number) => clampPart(node, 'vertical', size, true);
     const all = nodesOf(line).every(fills);
@@ -520,8 +626,12 @@ function layoutWrapped(env: LayoutEnv, id: string): boolean {
       return Math.max(...nodesOf(line).map((node) => boxOf(node).height));
     }
     const nodes = nodesOf(line);
+    const based = align === 'baseline' ? baselineLine(env, start, nodes) : null;
+    if (based !== null) tops[index] = based.tops;
     const tallest = Math.max(
-      ...nodes.map((node) => (fills(node) ? held(node, MIN_FILL_SIZE) : boxOf(node).height)),
+      ...nodes.map((node) =>
+        fills(node) ? held(node, MIN_FILL_SIZE) : (based?.extent ?? boxOf(node).height),
+      ),
     );
     for (const node of nodes) {
       if (fills(node)) resizeFill(env, node.id, 'vertical', held(node, tallest));
@@ -537,18 +647,15 @@ function layoutWrapped(env: LayoutEnv, id: string): boolean {
 
   // W5: the lines as one block, each child in its line.
   const at = (room: number, size: number) =>
-    layout.counterAlign === 'center'
-      ? (room - size) / 2
-      : layout.counterAlign === 'end'
-        ? room - size
-        : 0;
+    align === 'center' ? (room - size) / 2 : align === 'end' ? room - size : 0;
   let y = top + at(height - pc, content);
   for (const [index, line] of lines.entries()) {
     const nodes = nodesOf(line);
     const filled = !hugWidth && nodes.some((c) => takesFill(c, 'horizontal'));
     const xs = mainPositions(layout, nodes.map(widthOf), width, left, pm, filled);
     for (const [i, child] of nodes.entries()) {
-      moveBoxTo(env, child, xs[i]!, y + at(heights[index]!, boxOf(child).height));
+      const top = tops[index]?.[i] ?? at(heights[index]!, boxOf(child).height);
+      moveBoxTo(env, child, xs[i]!, y + top);
     }
     y += heights[index]! + lineGap;
   }
@@ -568,7 +675,8 @@ export function layoutFrame(env: LayoutEnv, id: string): boolean {
   if (wraps(layout)) return layoutWrapped(env, id);
   const mainAxis: Axis = layout.direction;
   const crossAxis: Axis = mainAxis === 'horizontal' ? 'vertical' : 'horizontal';
-  const [top, right, bottom, left] = layout.padding;
+  const [top, right, bottom, left] = insetsOf(start, layout);
+  const align = crossAlignOf(layout);
   const padMain = mainAxis === 'horizontal' ? left : top;
   const padMainEnd = mainAxis === 'horizontal' ? right : bottom;
   const padCross = mainAxis === 'horizontal' ? top : left;
@@ -621,8 +729,10 @@ export function layoutFrame(env: LayoutEnv, id: string): boolean {
     }
   }
   // 4. Cross hug.
+  const based = align === 'baseline' ? baselineLine(env, start, parts) : null;
   if (crossHug && n > 0) {
-    cross = heldCross(pc + parts.reduce((max, c) => Math.max(max, boxCross(c)), 0));
+    const tallest = based?.extent ?? parts.reduce((max, c) => Math.max(max, boxCross(c)), 0);
+    cross = heldCross(pc + tallest);
   }
 
   // The frame's own size, its top-left corner fixed.
@@ -635,8 +745,9 @@ export function layoutFrame(env: LayoutEnv, id: string): boolean {
   for (const [index, child] of parts.entries()) {
     const c = boxCross(child);
     let crossAt = padCross;
-    if (layout.counterAlign === 'center') crossAt = padCross + (cross - pc - c) / 2;
-    else if (layout.counterAlign === 'end') crossAt = cross - padCrossEnd - c;
+    if (based !== null) crossAt = padCross + based.tops[index]!;
+    else if (align === 'center') crossAt = padCross + (cross - pc - c) / 2;
+    else if (align === 'end') crossAt = cross - padCrossEnd - c;
     const offset = offsets[index]!;
     if (mainAxis === 'horizontal') moveBoxTo(env, child, offset, crossAt);
     else moveBoxTo(env, child, crossAt, offset);

@@ -25,6 +25,7 @@ import {
 } from './edit-support.js';
 import { deepFreeze } from './freeze.js';
 import { rotatedBounds } from './geometry.js';
+import { paintOrder } from './paint-order.js';
 import { documentTree, nodePath, pageOf } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
@@ -43,6 +44,8 @@ const LAYOUT_KEYS = [
   'counterAlign',
   'wrap',
   'counterGap',
+  'strokesInLayout',
+  'firstOnTop',
 ] as const;
 const AXES = ['horizontal', 'vertical'] as const;
 
@@ -69,9 +72,15 @@ function targets(
   return unique.map((id) => document.nodes[id]!);
 }
 
-/** `node` without `autoLayout`, its hug axes fixed (section 4.2). */
-function withoutAutoLayout(node: NodeV8): NodeV8 {
-  const copy = { ...node } as LayoutNode & { autoLayout?: unknown };
+/**
+ * `node` of `document` without `autoLayout`, its hug axes fixed (section 4.2), its children in the
+ * order in which they were drawn (V169-S6).
+ */
+function withoutAutoLayout(document: DocumentV8, node: NodeV8): NodeV8 {
+  const copy = {
+    ...node,
+    children: paintOrder(node, (id) => document.nodes[id]),
+  } as LayoutNode & { autoLayout?: unknown };
   delete copy.autoLayout;
   return withSizing(copy, unhug(layoutSizingOf(node)));
 }
@@ -169,10 +178,10 @@ export function setLayout(
     let node = original;
     const current = autoLayoutOf(node);
     if (layout === null) {
-      if (current !== null) node = withoutAutoLayout(node);
+      if (current !== null) node = withoutAutoLayout(document, node);
     } else if (layout !== undefined && current !== null) {
       const next: Record<string, unknown> = { ...current, ...layout };
-      // V78-E7: `null` removes the line gap (the model drops a false `wrap`).
+      // V78-E7: `null` removes the line gap (the model drops a flag that is false).
       if (next.counterGap === null) delete next.counterGap;
       node = { ...node, autoLayout: next } as unknown as NodeV8;
     }
@@ -211,7 +220,9 @@ export function removeAutoLayout(
 ): EditResult {
   const nodes = targets(document, command.ids, context);
   if ('ok' in nodes) return nodes;
-  const changed = nodes.filter((node) => autoLayoutOf(node) !== null).map(withoutAutoLayout);
+  const changed = nodes
+    .filter((node) => autoLayoutOf(node) !== null)
+    .map((node) => withoutAutoLayout(document, node));
   return commit(document, changed, custom, finish);
 }
 

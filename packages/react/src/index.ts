@@ -113,6 +113,11 @@ export {
   sidedStroke,
   plainStroke,
   /**
+   * The children of a layer in the order in which they are drawn, the last on top (V-169 contract,
+   * V169-Z1): not `children` where a frame's or component's auto layout has `firstOnTop`.
+   */
+  paintOrder,
+  /**
    * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
    * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
    */

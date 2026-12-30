@@ -601,13 +601,16 @@ export type ImageAssetInput = Readonly<{
 }>;
 
 /**
- * `setLayout`'s patch of a frame's auto layout: `wrap: false` turns wrapping off, and
- * `counterGap: null` makes the space between lines follow `gap` (V-78 contract, V78-E7).
+ * `setLayout`'s patch of a frame's auto layout: `false` turns wrapping, the room of the strokes or
+ * the reverse stacking off, and `counterGap: null` makes the space between lines follow `gap`
+ * (V-78 contract, V78-E7; V-169 contract, V169-E1).
  */
 export type AutoLayoutPatch = Readonly<
-  Partial<Omit<AutoLayout, 'wrap' | 'counterGap'>> & {
+  Partial<Omit<AutoLayout, 'wrap' | 'counterGap' | 'strokesInLayout' | 'firstOnTop'>> & {
     wrap?: boolean;
     counterGap?: number | null;
+    strokesInLayout?: boolean;
+    firstOnTop?: boolean;
   }
 >;
 
@@ -822,8 +825,9 @@ export type DocumentCommand =
   /**
    * V-34 contract, section 5: patches the auto layout of the listed frames and components (V-125
    * contract, V125-C1) that have it (`null`
-   * removes it; in a patch `wrap: false` and `counterGap: null` remove those keys, V-78 contract,
-   * V78-E7) and the `layoutSizing` of every listed node, in one transaction.
+   * removes it; in a patch `false` for a flag and `counterGap: null` remove those keys, V-78
+   * contract, V78-E7; removing the auto layout of one with `firstOnTop` writes its children in the
+   * order in which they were drawn, V-169 contract, V169-S6) and the `layoutSizing` of every listed node, in one transaction.
    */
   | Readonly<{
       type: 'setLayout';

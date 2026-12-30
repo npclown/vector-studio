@@ -2,6 +2,7 @@ import type { BooleanResults } from './boolean-result.js';
 import type { DocumentV8 } from '@vector-studio/model';
 import { apply, invertRigid } from './geometry.js';
 import { boundsOf } from './hit-test.js';
+import { paintOrder } from './paint-order.js';
 import {
   ancestors,
   childrenOf,
@@ -45,7 +46,12 @@ function frameIn(
   exclude: ReadonlySet<string>,
   sets = false,
 ): string | null {
-  const children = childrenOf(tree, owner);
+  const container = tree.node(owner);
+  // V169-Z2: in the order in which they are drawn.
+  const children =
+    container === undefined
+      ? childrenOf(tree, owner)
+      : paintOrder(container, (id) => tree.node(id));
   for (let i = children.length - 1; i >= 0; i -= 1) {
     const id = children[i]!;
     const node = document.nodes[id];

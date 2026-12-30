@@ -2336,7 +2336,12 @@ const PRIMARY_ALIGNS: readonly AutoLayout['primaryAlign'][] = [
   'end',
   'spaceBetween',
 ];
-const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = ['start', 'center', 'end'];
+const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = [
+  'start',
+  'center',
+  'end',
+  'baseline',
+];
 /** The greatest size limit (V78-S3). */
 export const MAX_LAYOUT_LIMIT = 100000;
 const LAYOUT_POSITIONS = ['auto', 'absolute'] as const;
@@ -2362,15 +2367,18 @@ function readLayoutFields(
   if (Object.hasOwn(value, 'autoLayout')) {
     const at = [...path, 'autoLayout'];
     if (node.type !== 'frame' && node.type !== 'symbol') invalid(at);
-    // V78-S1: `wrap` and `counterGap` are optional; a false `wrap` is dropped.
+    // V78-S1: `wrap` and `counterGap` are optional, and so are `strokesInLayout` and `firstOnTop`
+    // (V169-S2); a false flag is dropped.
     if (!isPlainObject(autoLayout)) invalid(at);
-    const { wrap, counterGap, ...required } = autoLayout;
+    const { wrap, counterGap, strokesInLayout, firstOnTop, ...required } = autoLayout;
     const record = readRecord(
       required,
       ['direction', 'gap', 'padding', 'primaryAlign', 'counterAlign'],
       at,
     );
-    const wraps = Object.hasOwn(autoLayout, 'wrap') && readBoolean(wrap, [...at, 'wrap']);
+    const flag = (key: 'wrap' | 'strokesInLayout' | 'firstOnTop', stored: unknown) =>
+      Object.hasOwn(autoLayout, key) && readBoolean(stored, [...at, key]);
+    const wraps = flag('wrap', wrap);
     const padding = record.padding;
     if (!Array.isArray(padding) || padding.length !== 4) invalid([...at, 'padding']);
     const pad = readArray(padding, [...at, 'padding'], (entry, entryPath) =>
@@ -2395,6 +2403,8 @@ function readLayoutFields(
               ),
             }
           : {}),
+        ...(flag('strokesInLayout', strokesInLayout) ? { strokesInLayout: true as const } : {}),
+        ...(flag('firstOnTop', firstOnTop) ? { firstOnTop: true as const } : {}),
       },
     };
   }

@@ -1143,16 +1143,20 @@ export type Bindings = Readonly<Partial<Record<BindingKey, BindingRef>>>;
 /**
  * A frame's auto layout (V34-S1): padding is top, right, bottom, left. `wrap` and `counterGap`
  * (V78-S1) take effect only while `direction` is `horizontal`; `counterGap`, the space between
- * lines, is `gap` when absent.
+ * lines, is `gap` when absent. `counterAlign` is `baseline` in effect only in a row (V169-S1,
+ * `crossAlignOf`). With `strokesInLayout` the strokes of the frame itself take room inside it, and
+ * with `firstOnTop` the first child of the flow is drawn above the ones after it (V169-S2).
  */
 export type AutoLayout = Readonly<{
   direction: 'horizontal' | 'vertical';
   gap: number;
   padding: readonly [number, number, number, number];
   primaryAlign: 'start' | 'center' | 'end' | 'spaceBetween';
-  counterAlign: 'start' | 'center' | 'end';
+  counterAlign: 'start' | 'center' | 'end' | 'baseline';
   wrap?: true;
   counterGap?: number;
+  strokesInLayout?: true;
+  firstOnTop?: true;
 }>;
 
 /** One axis of a node's sizing (V34-S2). */

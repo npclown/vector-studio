@@ -173,6 +173,8 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'isTextLink',
       // V-122 (nested instances, V122-U6).
       'overridePath',
+      // V-169 (first on top, Z1): the order in which children are drawn.
+      'paintOrder',
       'pickImageFiles',
       'placeImageFiles',
       'placeImagesFromPicker',
@@ -210,6 +212,7 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'imageAdjustCoefficients',
       'isTextLink',
       'overridePath',
+      'paintOrder',
       'plainStroke',
       'resolvedVariableValue',
       'shownArc',

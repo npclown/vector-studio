@@ -2,6 +2,8 @@
 
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): a stroke whose sides differ in width is written as a border, which lies inside the box and gives a `box-shadow` no reach (V160-P6, P7; V167-X2).
 
+Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: a baseline row, the room of the strokes and the first layer on top are written by V169-C2 to C4 (V160-P3).
+
 Status: implemented 2026-12-29 (KST), [#795](https://github.com/npclown/vector-studio/pull/795); the clipboard tests on the main PC (V160-A6, `test:v104-copy-as`) and the user's hand check are owed. The contract was approved the same day under the standing rule (independent reviews r1 and r2, all findings applied; record in section 7). Full tier (a public query, a new value of a public type and user-visible behavior). Visualization-track item [V-160](d9-visualization-track.md#status-index), item 16 of the ranked gap audit of 2026-12-28, picked by the coordinator under the user's standing instruction of 2026-12-25 to keep going with the next step. The questions of section 6 take the recommended option (추천안 자동 채택, recommended option auto-adopted, 2026-12-29).
 
 ## 1. Need

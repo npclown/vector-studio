@@ -50,6 +50,7 @@ import {
   isAbsolute,
   layoutFrame,
   layoutSizingOf,
+  isBaselineRow,
   linesOf,
   NoTextLayoutError,
   participantsOf,
@@ -84,6 +85,7 @@ import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-nam
 import { refitGroup, resizeContainer, type Size, type WritableTree } from './resize.js';
 import { mapValues, type NodeAt } from './override-paths.js';
 import { overrideNeeds } from './strokes.js';
+import { sameRoom, strokeRoom } from './stroke-room.js';
 import { refitFrame, type TextLayouter } from './text.js';
 import {
   ancestors,
@@ -1249,6 +1251,8 @@ export class Draft implements WritableTree {
           !sameValue((old as LayoutFields).autoLayout, (now as LayoutFields).autoLayout) ||
           !sameValue(layoutSizingOf(old), layoutSizingOf(now)) ||
           !sameLimits(old, now) ||
+          // V169-K3.
+          !sameRoom(strokeRoom(old), strokeRoom(now)) ||
           old.frame.width !== now.frame.width ||
           old.frame.height !== now.frame.height ||
           !sameChildren(old, now)
@@ -1300,6 +1304,7 @@ export class Draft implements WritableTree {
       }
       if (old !== undefined && !wasFree && old.parent !== now?.parent) seed(old.parent);
     }
+    this.seedBaselineRows(floating, seed);
     for (const [owner, ids] of candidates) this.dropOrder(owner, ids, fresh, before);
     const laidOut = new Set<string>();
     const hugs = (node: InstanceNodeV8) => hugsInEffect(node, this.nodes.get(node.symbol));
@@ -1309,6 +1314,7 @@ export class Draft implements WritableTree {
       measure,
       floating,
       laidOut,
+      valid: (node: TextNodeV8) => !this.unchecked.has(node.id) || validateNode(node).ok,
       hugs,
       onLayout: () => this.countLayout(),
       ...(onUnmeasured === undefined ? {} : { onUnmeasured }),
@@ -1338,6 +1344,8 @@ export class Draft implements WritableTree {
         if (changed && parent !== undefined) {
           if (!outOfFlow(this.nodes.get(deepest)!, this.nodes.get(parent))) consider(parent);
         }
+        // V169-B5: its first line can have moved in a frame that did not change.
+        if (autoLayoutOf(node) !== null) this.considerBaselineRows(deepest, floating, consider);
       }
     };
     pass();
@@ -1360,6 +1368,57 @@ export class Draft implements WritableTree {
       }
     }
     this.placeAbsolutes(env, commanded, origin);
+  }
+
+  /** Whether `node` stands in the flow of its parent, a frame with auto layout. */
+  private stands(node: NodeV8, floating: ReadonlySet<string>): boolean {
+    return node.visible && !isAbsolute(node) && !floating.has(node.id);
+  }
+
+  /**
+   * V169-B5: seeds the baseline rows whose line can have moved: those of a touched text, and those
+   * with a touched node in an auto-layout frame that is their participant. A floating layer and
+   * what is inside it seed none.
+   */
+  private seedBaselineRows(
+    floating: ReadonlySet<string>,
+    seed: (owner: string | undefined) => void,
+  ): void {
+    // Whether a node visited before is a floating layer or inside one.
+    const floats = new Map<string, boolean>();
+    for (const id of this.touched) {
+      const path: string[] = [];
+      const rows: string[] = [];
+      let inside = false;
+      for (let node = this.nodes.get(id); node !== undefined; node = this.nodes.get(node.parent)) {
+        const known = floats.get(node.id) ?? (floating.has(node.id) ? true : undefined);
+        if (known !== undefined) {
+          inside = known;
+          break;
+        }
+        path.push(node.id);
+        if (node.type !== 'text' && autoLayoutOf(node) === null) continue;
+        if (this.stands(node, floating) && isBaselineRow(this.nodes.get(node.parent))) {
+          rows.push(node.parent);
+        }
+      }
+      for (const visited of path) floats.set(visited, inside);
+      if (!inside) for (const row of rows) seed(row);
+    }
+  }
+
+  /** V169-B5: considers the baseline rows reached from frame `id`, which was laid out. */
+  private considerBaselineRows(
+    id: string,
+    floating: ReadonlySet<string>,
+    consider: (owner: string | undefined) => void,
+  ): void {
+    for (let node = this.nodes.get(id)!; this.stands(node, floating);) {
+      const parent = this.nodes.get(node.parent);
+      if (parent === undefined || autoLayoutOf(parent) === null) return;
+      if (isBaselineRow(parent)) consider(parent.id);
+      node = parent;
+    }
   }
 
   /**

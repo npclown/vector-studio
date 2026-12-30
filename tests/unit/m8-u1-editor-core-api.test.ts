@@ -141,6 +141,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'layoutGridLines',
       // V-122 (nested instances, V122-U6): the keys the override commands take.
       'overridePath',
+      // V-169 (first on top, Z1): the order in which children are drawn.
+      'paintOrder',
       // V-167 (strokes for each side, S3), with `sidedStroke` and `strokeSideWidths`.
       'plainStroke',
       // V-138 (variable aliases, A-S2).
@@ -152,6 +154,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'starExtension',
       // V-167 (strokes for each side, G1).
       'strokeBand',
+      // V-169 (strokes in layout, K1): the room of a holder's strokes.
+      'strokeRoom',
       'strokeSideWidths',
       'svgToFragment',
       'withShownArc',

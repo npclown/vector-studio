@@ -248,6 +248,8 @@ function nodeV8(value: NodeV8): Ordered {
       counterAlign: a.counterAlign,
       ...(a.wrap === true ? { wrap: true } : {}),
       ...(a.counterGap === undefined ? {} : { counterGap: a.counterGap }),
+      ...(a.strokesInLayout === true ? { strokesInLayout: true } : {}),
+      ...(a.firstOnTop === true ? { firstOnTop: true } : {}),
     };
   }
   if (layout.layoutSizing !== undefined) {

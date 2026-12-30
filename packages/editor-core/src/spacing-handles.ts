@@ -8,6 +8,7 @@ import {
 } from '@vector-studio/model';
 import {
   autoLayoutOf,
+  insetsOf,
   layoutSizingOf,
   placedLines,
   takesFill,
@@ -15,6 +16,7 @@ import {
 } from './auto-layout.js';
 import { apply, localTransform, multiply, rotate, type Matrix } from './geometry.js';
 import { anyLocked } from './hit-test.js';
+import { strokeRoom } from './stroke-room.js';
 import { documentTree, spaceOf } from './tree.js';
 import type {
   DocumentCommand,
@@ -89,7 +91,7 @@ function usesGap(node: NodeV8, layout: AutoLayout, lines: Lines, line: Lines[num
   if (layoutSizingOf(node)[direction] !== 'hug') {
     return line.some((part) => takesFill(part.node, direction));
   }
-  const { padding } = layout;
+  const padding = insetsOf(node, layout);
   const pads = direction === 'horizontal' ? padding[3] + padding[1] : padding[0] + padding[2];
   const lengths = lines.map((parts) =>
     parts.reduce(
@@ -159,11 +161,20 @@ function gapHandles(node: NodeV8, layout: AutoLayout, lines: Lines, zoom: number
   return handles;
 }
 
-/** V148-H2: the handle of the padding `value` of `side`. */
+/** V169-K4: the box of `node` inside its stroke room, no side past the opposite one. */
+function insideStrokes(node: NodeV8): Frame {
+  const { width, height } = node.frame;
+  const [top, right, bottom, left] = strokeRoom(node);
+  const x = Math.min(left, width);
+  const y = Math.min(top, height);
+  return { x, y, width: Math.max(0, width - right - x), height: Math.max(0, height - bottom - y) };
+}
+
+/** V148-H2: the handle of the padding `value` of `side` of `box`. */
 function paddingHandle(
   side: SpacingSide,
   value: number,
-  { width, height }: Frame,
+  { x, y, width, height }: Frame,
   zoom: number,
 ): LocalHandle {
   const vertical = side === 0 || side === 2;
@@ -174,10 +185,10 @@ function paddingHandle(
   const start = side === 0 || side === 3 ? 0 : across - depth;
   return {
     ref: { kind: 'padding', index: side },
-    point: vertical ? { x: width / 2, y: at } : { x: at, y: height / 2 },
+    point: vertical ? { x: x + width / 2, y: y + at } : { x: x + at, y: y + height / 2 },
     band: vertical
-      ? { x: 0, y: start, width, height: depth }
-      : { x: start, y: 0, width: depth, height },
+      ? { x, y: y + start, width, height: depth }
+      : { x: x + start, y, width: depth, height },
   };
 }
 
@@ -199,11 +210,12 @@ export function spacingTarget(
   const { frame } = node;
   if (!dragging && !(Math.min(frame.width, frame.height) * zoom >= SPACING_MIN_SIDE)) return null;
   const space = spaceOf(documentTree(document), node.parent);
+  const inner = insideStrokes(node);
   return {
     id,
     layout,
     handles: [
-      ...SIDES.map((side) => paddingHandle(side, layout.padding[side], frame, zoom)),
+      ...SIDES.map((side) => paddingHandle(side, layout.padding[side], inner, zoom)),
       ...gapHandles(node, layout, placedLines(document.nodes, node), zoom),
     ],
     matrix: multiply(space.matrix, localTransform(frame, node.rotation)),

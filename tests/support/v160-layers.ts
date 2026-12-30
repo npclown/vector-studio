@@ -479,6 +479,32 @@ export function laidOutCases(): LaidOutCase[] {
         c: item(40, 20),
       },
     ),
+    // V-169: a baseline row, the room of the strokes and the first layer on top.
+    {
+      ...one(
+        'a baseline row with room for its border, the first on top',
+        root(
+          300,
+          120,
+          layout({
+            ...{ ...pad, wrap: true, counterAlign: 'baseline' },
+            ...{ strokesInLayout: true, firstOnTop: true },
+          }),
+          { stroke: stroke(4, { align: 'inside', sides: { left: 10, bottom: 0 } }) },
+        ),
+        {
+          a: item(50, 30),
+          n: frameOf(box(0, 0, 60, 40), ['x', 'y'], {
+            ...layout({ padding: [6, 0, 4, 0], counterAlign: 'baseline' }),
+          }),
+          c: item(40, 50),
+          d: item(30, 10, sizing('fixed', 'fill')),
+          e: item(130, 20),
+        },
+        { x: item(20, 24), y: item(20, 8) },
+      ),
+      layouts: { n: 10, root: 10 },
+    },
     one('an absolute child under a text', root(300, 80, layout(pad)), {
       a: item(280, 60, { frame: box(10, 10, 280, 60), layoutPosition: 'absolute' }),
       t: text(box(0, 0, 100, 24), [run('Button')]),

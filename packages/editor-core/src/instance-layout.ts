@@ -4,12 +4,13 @@ import {
   type InstanceNodeV8,
   type NodeV8,
   type SymbolNodeV8,
-  type TextNodeV8,
 } from '@vector-studio/model';
 import {
   anchoredResize,
   autoLayoutOf,
   constrainAbsolute,
+  insetsOf,
+  isBaselineRow,
   isAbsolute,
   layoutFrame,
   layoutSizingOf,
@@ -19,6 +20,7 @@ import {
 } from './auto-layout.js';
 import { samePlacement } from './draft.js';
 import type { NodeAt } from './override-paths.js';
+import { sameRoom, strokeRoom } from './stroke-room.js';
 import { refitGroup, type Size, type WritableTree } from './resize.js';
 import { refitFrame, type TextLayouter } from './text.js';
 import { isContainer, isGroup } from './tree.js';
@@ -132,7 +134,8 @@ function layoutEnv(
         : (node) => {
             const result = validateNode(node);
             if (!result.ok) throw new InvalidTextError(node.id);
-            return measure(result.node as TextNodeV8);
+            // The node itself, whose request the text cache keeps.
+            return measure(node);
           },
     onUnmeasured,
     laidOut,
@@ -144,6 +147,21 @@ function layoutEnv(
 function seeds(old: NodeV8, now: NodeV8): boolean {
   if (isAbsolute(now)) return false;
   return old.visible !== now.visible || (now.visible && !samePlacement(old, now));
+}
+
+/**
+ * The baseline rows above node `id` that it can move the line of (V169-B5, X2): those with a
+ * participant that is the node or holds it. With `reached` only through frames with auto layout,
+ * each in the flow of the next, as a layout of the node moves them.
+ */
+function* baselineRows(tree: WritableTree, id: string, reached: boolean): Generator<string> {
+  for (let node = tree.node(id); node !== undefined;) {
+    const parent = tree.node(node.parent);
+    const stands = node.visible && !isAbsolute(node);
+    if (reached && (!stands || autoLayoutOf(parent) === null)) return;
+    if (stands && isBaselineRow(parent)) yield node.parent;
+    node = parent;
+  }
 }
 
 /**
@@ -246,6 +264,11 @@ export function layoutStep(
     depths.set(old.id, (depths.get(old.parent) ?? 0) + 1);
     const now = tree.node(old.id)!;
     if (now === old) continue;
+    // V169-X2: another stroke room, and a baseline row around any change.
+    if (autoLayoutOf(now) !== null && !sameRoom(strokeRoom(old), strokeRoom(now))) {
+      pending.add(old.id);
+    }
+    for (const row of baselineRows(tree, old.id, false)) if (row !== root?.id) pending.add(row);
     const parent = tree.node(old.parent);
     if (isGroup(parent)) {
       if (!samePlacement(old, now)) pending.add(old.parent);
@@ -266,8 +289,10 @@ export function layoutStep(
       }
       pending.delete(id);
       const before = tree.node(id)!;
-      if (autoLayoutOf(before) !== null) layoutFrame(env, id);
-      else refitGroup(tree, id);
+      if (autoLayoutOf(before) !== null) {
+        layoutFrame(env, id);
+        for (const row of baselineRows(tree, id, true)) if (row !== root?.id) pending.add(row);
+      } else refitGroup(tree, id);
       const after = tree.node(id)!;
       if (samePlacement(before, after) || after.parent === root?.id) continue;
       const parent = tree.node(after.parent);
@@ -290,7 +315,8 @@ export function layoutStep(
  * Whether the content of an instance of `source`, a component with auto layout, lays out in the
  * instance's box of `size` (V125-X2), `hugs` telling the axes on which the instance hugs in effect,
  * where its size decides nothing: `now` gives the direct children after the overrides and the
- * step, `storedAt` as the component holds them.
+ * step, `storedAt` the component's nodes as it holds them, and `changed` the direct children in
+ * whose subtree the instance changes anything. `source` has the strokes the instance shows.
  */
 export function rootPending(
   source: SymbolNodeV8,
@@ -298,10 +324,19 @@ export function rootPending(
   hugs: Hugs,
   now: NodeAt,
   storedAt: NodeAt,
+  changed: ReadonlySet<string>,
 ): boolean {
   if (!hugs.horizontal && size.width !== source.frame.width) return true;
   if (!hugs.vertical && size.height !== source.frame.height) return true;
   if (source.children.some((id) => seeds(storedAt(id)!, now(id)!))) return true;
+  // V169-X2.
+  if (!sameRoom(strokeRoom(storedAt(source.id)!), strokeRoom(source))) return true;
+  if (isBaselineRow(source)) {
+    for (const id of changed) {
+      const child = now(id)!;
+      if (child.visible && !isAbsolute(child)) return true;
+    }
+  }
   // The box has room for a child that fills an axis on which the component hugs.
   const sizing = layoutSizingOf(source);
   return (['horizontal', 'vertical'] as const).some(
@@ -320,8 +355,8 @@ export function rootPending(
  * box of `size`, or on an axis of `hugs` in the box its content makes, where `rootPending` holds
  * (V125-X1, X2), and then places the absolute children of
  * every frame laid out, by it or by the steps (`laidOut`), and the component's own. `tree` holds
- * the subtrees of all direct children after their steps, `storedAt` the component's nodes. The
- * caller validates what changed.
+ * the subtrees of all direct children after their steps, `storedAt` the component's nodes, `source`
+ * and `changed` as for `rootPending`. The caller validates what changed.
  */
 export function layoutRoot(
   tree: WritableTree,
@@ -329,6 +364,7 @@ export function layoutRoot(
   size: Size,
   hugs: Hugs,
   storedAt: NodeAt,
+  changed: ReadonlySet<string>,
   laidOut: Iterable<string>,
   stepEnv: StepEnv,
 ): RootResult {
@@ -343,7 +379,7 @@ export function layoutRoot(
     waiting,
   );
   tree.set(effectiveFrame(source, size, hugs));
-  const pending = rootPending(source, size, hugs, (id) => tree.node(id), storedAt);
+  const pending = rootPending(source, size, hugs, (id) => tree.node(id), storedAt, changed);
   try {
     if (pending) layoutFrame(env, source.id);
     placeAbsolutes(env, waiting, (id) => storedAt(id)!.frame);
@@ -370,7 +406,7 @@ function effectiveFrame(source: SymbolNodeV8, size: Size, hugs: Hugs): SymbolNod
     ...(hugs.vertical && minHeight !== undefined ? { minHeight } : {}),
     ...(hugs.vertical && maxHeight !== undefined ? { maxHeight } : {}),
   };
-  const [top, right, bottom, left] = autoLayoutOf(source)!.padding;
+  const [top, right, bottom, left] = insetsOf(source, autoLayoutOf(source)!);
   const width = hugs.horizontal ? withinLimits(source, 'horizontal', left + right) : size.width;
   const height = hugs.vertical ? withinLimits(source, 'vertical', top + bottom) : size.height;
   return {

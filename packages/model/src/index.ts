@@ -93,6 +93,7 @@ export {
 } from './envelope.js';
 export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-scan.js';
 export { serializeDocument } from './serialize.js';
+export { crossAlignOf } from './cross-align.js';
 export {
   ownsEverySide,
   plainStroke,

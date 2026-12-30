@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import {
+  paintOrder,
   useEditor,
   type DocumentV8,
   type Editor,
@@ -51,7 +52,8 @@ function instancesUnder(document: DocumentV8, group: string): readonly string[] 
     if (node === undefined || !node.visible) return;
     if (node.type === 'instance') found.push(id);
     else if (node.type === 'group' || node.type === 'maskGroup' || node.type === 'frame') {
-      for (let i = node.children.length - 1; i >= 0; i -= 1) visit(node.children[i]!);
+      const children = paintOrder(node, (child) => nodeAt(document, child));
+      for (let i = children.length - 1; i >= 0; i -= 1) visit(children[i]!);
     }
   };
   visit(group);

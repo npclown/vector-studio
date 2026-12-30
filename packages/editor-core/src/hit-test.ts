@@ -28,6 +28,7 @@ import { equalPath } from './boolean-path.js';
 import { BooleanResults } from './boolean-result.js';
 import { contentBounds, contentCorners, hasInnerContentBox } from './content-box.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
+import { paintOrder } from './paint-order.js';
 import { clampedRadii } from './projector.js';
 import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
@@ -702,7 +703,7 @@ function visitHits(
       // Outside the box of an instance that clips nothing inside hits, so it is not expanded.
       const expansion = shown ? view.content(id) : undefined;
       if (expansion !== undefined) {
-        content = expansion.children;
+        content = paintOrder(source!, (child) => expansion.nodes.get(child));
         within = expansionTree(document, expansion);
         as = owner ?? id;
         if (owner !== null) under = [...above, id];
@@ -710,7 +711,7 @@ function visitHits(
     } else {
       fill = hasVisibleFill(node.fills);
       strokes = layerStrokes(node);
-      content = node.children;
+      content = paintOrder(node, (child) => view.node(child));
       shown ||= isOpen(node);
     }
     const unit = unitOf(local.x, local.y, node.frame);
@@ -931,7 +932,9 @@ export function marqueeHits(
   const tree = documentTree(document);
   const lookup = (id: string) => tree.node(id);
   if (scope !== null && isLocked(document, scope)) return [];
-  return childrenOf(tree, scope ?? page).filter((id) => {
+  const owner = scope === null ? undefined : tree.node(scope);
+  const children = owner === undefined ? childrenOf(tree, page) : paintOrder(owner, lookup);
+  return children.filter((id) => {
     const node = tree.node(id);
     // V31-E1: candidates are never effectively locked (the scope's own chain is checked above).
     if (node === undefined || !node.visible || node.locked === true) return false;
