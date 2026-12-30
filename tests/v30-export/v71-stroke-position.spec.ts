@@ -15,6 +15,7 @@ import {
   shape,
   type Outcome,
 } from '../support/v71-stroke-oracle.js';
+import { sidedFixtures } from '../support/v167-stroke-documents.js';
 import { strokeListFixtures } from '../support/v86-stroke-documents.js';
 
 // V-71 contract (docs/plans/viz-v71-stroke-position-contract.md), V71-A09: the PNG that the studio
@@ -199,6 +200,8 @@ for (const [name, fixturesOf] of [
   ['V71-A09 outside strokes', () => positions('outside')],
   // V-86 contract (docs/plans/viz-v86-multiple-strokes-contract.md).
   ['V86-A06 three strokes of a layer', strokeListFixtures],
+  // V-167 contract (docs/plans/viz-v167-stroke-sides-contract.md).
+  ['V167-A07 strokes with a width for each side', sidedFixtures],
 ] as const) {
   test(`${name} in an exported PNG and SVG`, async ({ page }) => {
     // Up to 27 fixtures; the outside strokes took over 5 minutes in a run with 4 workers (V-133 U2).
@@ -267,3 +270,18 @@ for (const [name, fixturesOf] of [
     expect(failures, JSON.stringify(failures, null, 2)).toEqual({});
   });
 }
+
+test('V167-A07 the SVG of a stroke on one side is one filled path', async ({ page }) => {
+  await page.goto('/?test=1&layout=studio');
+  await page.waitForFunction(
+    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
+  );
+  await expect(page.getByTestId('export-panel')).toBeVisible();
+  const { document, root } = sidedFixtures().find(({ id }) => id === 'sides, bottom centred')!;
+  await ok(page, { type: 'loadDocument', document });
+  await ok(page, { type: 'setSelection', ids: [root] });
+  const svg = (await exportFile(page, 'svg', 1)).toString();
+  expect(svg.match(/<(path|rect|ellipse|polygon|line|use|image)\b/gu)).toEqual(['<path']);
+  expect(svg).toMatch(/<path[^>]* fill="#00ff00"/iu);
+  expect(svg).not.toMatch(/ stroke="(?!none)/u);
+});

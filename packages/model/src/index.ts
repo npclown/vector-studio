@@ -94,6 +94,13 @@ export {
 export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-scan.js';
 export { serializeDocument } from './serialize.js';
 export {
+  ownsEverySide,
+  plainStroke,
+  sidedStroke,
+  STROKE_SIDES,
+  strokeSideWidths,
+} from './stroke-sides.js';
+export {
   isLetterSpacing,
   isTextCase,
   isTextLink,

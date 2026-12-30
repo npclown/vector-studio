@@ -21,7 +21,7 @@ import {
   type ModelSubpath,
 } from './paths.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
-import { nodeStrokes } from './strokes.js';
+import { layerStrokes } from './strokes.js';
 import { documentTree, pageOf, spaceOf } from './tree.js';
 import type {
   PagePoint,
@@ -333,7 +333,7 @@ export function pathTargetAt(
   const tolerance = 0.25 / zoom;
   // V86-E3: the widest reach of the path's strokes.
   best = 4 / zoom;
-  for (const stroke of nodeStrokes(node)) {
+  for (const stroke of layerStrokes(node)) {
     const align = effectiveStrokeAlign(stroke, node.path.verbs);
     const inside = align !== undefined && insidePath(geometry, point, tolerance);
     best = Math.max(best, strokeHitRadius(stroke.width, align, inside, 4 / zoom));

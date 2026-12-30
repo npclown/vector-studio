@@ -1,4 +1,10 @@
-import type { DocumentV8, NodeV8 } from '@vector-studio/react';
+import {
+  plainStroke,
+  sidedStroke,
+  strokeSideWidths,
+  type DocumentV8,
+  type NodeV8,
+} from '@vector-studio/react';
 import { strokeOf } from './appearance-model.js';
 import { EN_MESSAGES, type Messages } from './messages.js';
 
@@ -52,17 +58,20 @@ function fillKey(node: NodeV8): string | null {
   return fills.length === 0 ? null : stable(fills);
 }
 
-/** V102-P2: every stroke, bottom first, by paint, width, position and dashes. */
+/** V102-P2: every stroke, bottom first, by paint, width or side widths, position and dashes. */
 function strokeKey(node: NodeV8): string | null {
   const first = strokeOf(node);
   if (first === null) return null;
   const more = 'moreStrokes' in node ? (node.moreStrokes ?? []) : [];
   return stable(
-    [first, ...more].map(({ color, width, align, dash }) => ({
-      color,
-      width,
-      align: align ?? 'center',
-      dash,
+    [first, ...more].map((stroke) => ({
+      color: stroke.color,
+      // V167-S3: sides that are all equal, or on a layer without sides, are one width.
+      width: sidedStroke(stroke, node.type)
+        ? strokeSideWidths(stroke)
+        : plainStroke(stroke, node.type).width,
+      align: stroke.align ?? 'center',
+      dash: stroke.dash,
     })),
   );
 }

@@ -466,11 +466,9 @@ function readFields(
             ] as const
           ).find((field) => Object.hasOwn(raw, field))
         : undefined;
-    // So is a stroke's `align` (V71-S2).
-    const alignWritten =
-      schemaVersion < 8 && isRecord(raw) && isRecord(raw.stroke)
-        ? Object.hasOwn(raw.stroke, 'align')
-        : false;
+    // So are a stroke's `align` (V71-S2) and `sides` (V167-S1).
+    const ofStroke = schemaVersion < 8 && isRecord(raw) && isRecord(raw.stroke) ? raw.stroke : {};
+    const strokeWritten = ['align', 'sides'].find((field) => Object.hasOwn(ofStroke, field));
     if (older) {
       const rest = { ...(candidate as Record<string, unknown>) };
       delete rest.textOverrides;
@@ -515,7 +513,9 @@ function readFields(
     if (layoutWritten !== undefined) {
       return fail('document.invalid-field', mapPath(name, key, `/${layoutWritten}`));
     }
-    if (alignWritten) return fail('document.invalid-field', mapPath(name, key, '/stroke/align'));
+    if (strokeWritten !== undefined) {
+      return fail('document.invalid-field', mapPath(name, key, `/stroke/${strokeWritten}`));
+    }
     // So is a shadow's `spread` (V109-S2), read from what was written: the model drops a 0.
     if (schemaVersion < 8 && isRecord(raw) && Array.isArray(raw.effects)) {
       const index = raw.effects.findIndex(

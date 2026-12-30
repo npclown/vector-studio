@@ -646,6 +646,128 @@ describe('V160-A2 the box (P4 to P8)', () => {
     expect(two.notes).toEqual(['the strokes under the top one (Copy as SVG keeps them)']);
   });
 
+  // V-167 contract (docs/plans/viz-v167-stroke-sides-contract.md), V167-A08.
+  describe('V167-A08 a stroke with a width for each side', () => {
+    const BORDER = 'the stroke is written as a border, which takes room in a page';
+    const PLACE = 'the position of the stroke (a border lies inside the box)';
+    const sides = { top: 8, right: 2, bottom: 0 };
+    const inside = { align: 'inside', sides };
+    const { outline: _outline, ...bare } = stroked(4, { align: 'outside' }).css;
+    void _outline;
+
+    it('is a border, for each position', () => {
+      const border = {
+        ...bare,
+        'border-style': 'solid',
+        'border-width': '8px 2px 0 4px',
+        'border-color': '#000000',
+        'box-sizing': 'border-box',
+      };
+      const found = stroked(4, inside);
+      expect(found.css).toEqual(border);
+      expect(found.notes).toEqual([BORDER]);
+      for (const align of [{}, { align: 'outside' }]) {
+        const other = stroked(4, { ...align, sides });
+        expect(other.css).toEqual(border);
+        expect(other.notes).toEqual([BORDER, PLACE]);
+      }
+      const frame = rule({ a: frameOf(BOX, [], { ...layout(), stroke: stroke(4, inside) }) }).css;
+      expect(frame).toMatchObject({ 'border-width': '8px 2px 0 4px', 'box-sizing': 'border-box' });
+      expect(frame).not.toHaveProperty('outline');
+    });
+
+    it('keeps the place of the fills, and notes what a border has not', () => {
+      expect(stroked(4, inside, red).css).toMatchObject({
+        background: '#ff0000',
+        'background-origin': 'border-box',
+      });
+      const faded = stroked(4, { ...inside, color: gradient('linear', [1, 0, 0, 1, 0, 0]) });
+      expect(faded.css['border-color']).toBe('#ff0000');
+      expect(faded.notes).toContain('the gradient of the stroke (Copy as SVG keeps it)');
+      const dashed = stroked(4, { ...inside, dash: { pattern: [4, 2], phase: 0 } });
+      expect(dashed.notes).toEqual([BORDER]);
+      const corners = 'the round corners of the stroke';
+      const join = { sides, join: 'round' };
+      // Outside, 8 and 2 meet at one corner and 8 and 4 at another.
+      expect(stroked(4, { ...join, align: 'outside' }).notes).toContain(corners);
+      expect(stroked(4, { ...join, align: 'inside' }).notes).not.toContain(corners);
+      const one = { ...join, align: 'outside', sides: { ...sides, top: 0 } };
+      expect(stroked(4, one).notes).not.toContain(corners);
+      expect(
+        stroked(4, { ...join, align: 'outside' }, { cornerRadii: [5, 5, 5, 5] }).notes,
+      ).not.toContain(corners);
+    });
+
+    it('writes a bound width for the sides that follow it', () => {
+      const variables = {
+        modes: [{ id: 'm', name: 'M' }],
+        mode: 'm',
+        items: [{ id: 'n8', name: 'Gap', type: 'number', values: { m: 8 } }],
+      };
+      const node = (own: Values) =>
+        one(
+          rectangle(BOX, {
+            stroke: stroke(8, { align: 'inside', sides: own }),
+            bindings: { strokeWidth: { variable: 'n8' } },
+          }),
+          { variables },
+        ).css['border-width'];
+      expect(node({ top: 0, bottom: 3 })).toBe('0 var(--gap, 8px) 3px var(--gap, 8px)');
+      expect(node({ top: 0, right: 1, bottom: 3, left: 2 })).toBe('0 1px 3px 2px');
+    });
+
+    it('is the top stroke only', () => {
+      const two = (first: Values, second: Values) =>
+        one(rectangle(BOX, { stroke: stroke(4, first), moreStrokes: [stroke(4, second)] }));
+      const under = 'the strokes under the top one (Copy as SVG keeps them)';
+      expect(two({}, inside).notes).toEqual([under, BORDER]);
+      const plain = two(inside, {});
+      expect(plain.css).toMatchObject({ outline: '4px solid #000000' });
+      expect(plain.css).not.toHaveProperty('border-width');
+      expect(plain.notes).toEqual([under]);
+    });
+
+    it('gives the shadows no reach, also under another stroke', () => {
+      const drop = { ...red, effects: [shadow({ spread: 3 })] };
+      const wide = '4px 6px 12px 3px rgba(0, 0, 0, 0.5)';
+      expect(stroked(20, { align: 'outside', sides }, drop).css['box-shadow']).toBe(wide);
+      for (const side of ['left', 'right']) {
+        const least = { top: 0, right: 0, bottom: 0, left: 0, [side]: 20 };
+        const both = one(
+          rectangle(BOX, {
+            ...red,
+            effects: [shadow()],
+            stroke: stroke(4, { align: 'outside', sides: least }),
+            moreStrokes: [stroke(2, { align: 'outside' })],
+          }),
+        );
+        expect(both.css['box-shadow']).toBe('4px 6px 12px 2px rgba(0, 0, 0, 0.5)');
+      }
+      const within = stroked(4, inside, { ...red, effects: [inner()] });
+      expect(within.css['box-shadow']).toBe('inset 4px 6px 12px rgba(0, 0, 0, 0.5)');
+      expect(within.notes).toEqual([
+        BORDER,
+        'the inner shadow starts inside the border',
+        'the inner shadow over the stroke and the content',
+      ]);
+    });
+
+    it('notes a child over the border by the side it is on', () => {
+      const over = 'the stroke over the content; a page draws the content over it';
+      const notes = (child: object) =>
+        rule({ a: frameOf(BOX, ['b'], { stroke: stroke(4, inside) }), b: rectangle(child) }).notes;
+      expect(notes(box(4, 8, 94, 42))).not.toContain(over);
+      expect(notes(box(3, 8, 90, 40))).toContain(over);
+      expect(notes(box(4, 8, 95, 40))).toContain(over);
+      expect(notes(box(4, 7, 90, 40))).toContain(over);
+    });
+
+    it('is the outline of one width when the four are equal', () => {
+      const equal = { top: 8, right: 8, bottom: 8, left: 8 };
+      expect(stroked(1, { sides: equal, join: 'round' })).toEqual(stroked(8, { join: 'round' }));
+    });
+  });
+
   it('notes a child on the stroke or in the inner shadow', () => {
     const holding = (child: object, more: Values) =>
       rule({ a: frameOf(BOX, ['b'], more), b: rectangle(child) }).notes;

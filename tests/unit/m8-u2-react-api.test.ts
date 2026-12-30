@@ -176,13 +176,17 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'pickImageFiles',
       'placeImageFiles',
       'placeImagesFromPicker',
+      // V-167 (strokes for each side, S3), with `sidedStroke` and `strokeSideWidths`.
+      'plainStroke',
       'raiseImageNotice',
       'readImageHeader',
       // V-138 (variable aliases, A-S2).
       'resolvedVariableValue',
       // V-131 (polygons and arcs, S5).
       'shownArc',
+      'sidedStroke',
       'splitOverridePath',
+      'strokeSideWidths',
       'subscribeCopyAsNotices',
       'subscribeImageNotices',
       'useActivePage',
@@ -206,9 +210,12 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'imageAdjustCoefficients',
       'isTextLink',
       'overridePath',
+      'plainStroke',
       'resolvedVariableValue',
       'shownArc',
+      'sidedStroke',
       'splitOverridePath',
+      'strokeSideWidths',
       'withShownArc',
     ]);
     // The first value re-export is editor-core's builder itself.

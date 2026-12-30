@@ -53,7 +53,7 @@ import {
 import { equalPath } from './boolean-path.js';
 import { BooleanResults, type BooleanOutcome, type SourceLookup } from './boolean-result.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
-import { localTransform, multiply, type Matrix } from './geometry.js';
+import { localTransform, multiply, QUARTER_ARC_HANDLE, type Matrix } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
 import { lineDashes, type LineDash } from './line-dash.js';
 import {
@@ -67,7 +67,8 @@ import {
   type OutlineBox,
 } from './shadow-spread.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
-import { nodeStrokes } from './strokes.js';
+import { strokeBand } from './stroke-band.js';
+import { drawnStrokes, layerStrokes, nodeStrokes } from './strokes.js';
 import { displayText } from './text-case.js';
 import { layoutMarkers } from './text-lists.js';
 import type { TextLayouter } from './text.js';
@@ -420,8 +421,7 @@ function boxOutlined(strokes: readonly Stroke[], width: number, height: number):
   );
 }
 
-/** `4(√2 − 1)/3`, the cubic handle length of a quarter circle of radius 1 (M4-P4). */
-export const QUARTER_ARC_HANDLE = 0.5522847498307936;
+export { QUARTER_ARC_HANDLE };
 
 /**
  * M4-P4: the outline of a `w × h` rectangle with clamped radii `[tl, tr, br, bl]`, from
@@ -1068,6 +1068,25 @@ function mirroredText(
   };
 }
 
+/**
+ * V167-K1: what a stroke with uneven sides draws on a `w × h` box with clamped `radii`: its band,
+ * filled with its paint, or null when it has none.
+ */
+function bandContent(
+  stroke: Stroke,
+  width: number,
+  height: number,
+  radii: CornerRadii,
+): LeafContent | null {
+  const geometry = strokeBand({ width, height }, radii, stroke);
+  if (geometry === null) return null;
+  return {
+    kind: 'path',
+    geometry,
+    style: { fill: composePaint(stroke.color, width, height), stroke: null },
+  };
+}
+
 /** The scene ID of fill `index` of an expanded leaf (V35-P2). */
 export function fillLeafId(nodeId: string, index: number): string {
   return `${nodeId}\u0000fill${index}`;
@@ -1392,7 +1411,7 @@ export function projectLeaf(
         const content = filledContent(node, custom, paint, node.stroke);
         return content === null ? null : [{ ...base, ...content }];
       }
-      const strokes = nodeStrokes(node);
+      const strokes = layerStrokes(node);
       // V109-R5: a rectangle or ellipse that shows spread is a container of its shadow nodes
       // and a body holding its fill and stroke leaves.
       const shadows =
@@ -1419,6 +1438,8 @@ export function projectLeaf(
       if (
         shadows === null &&
         strokes.length < 2 &&
+        // V167-K2: a rectangle with a sided stroke expands.
+        strokes[0]?.sides === undefined &&
         (drawing.length === 0 ||
           (drawing.length === 1 &&
             drawing[0]!.fill.blendMode === 'normal' &&
@@ -1427,7 +1448,7 @@ export function projectLeaf(
         const first = drawing[0]?.fill;
         const paint =
           first === undefined ? null : composeFillPaint(first, width, height, emit.images ?? null);
-        const content = filledContent(node, custom, paint, node.stroke);
+        const content = filledContent(node, custom, paint, strokes[0] ?? null);
         return content === null
           ? null
           : [{ ...base, ...blendField(node.blendMode, false, blend), ...content }];
@@ -1454,6 +1475,14 @@ export function projectLeaf(
         });
       }
       for (const [index, stroke] of strokes.entries()) {
+        if (stroke.sides !== undefined && node.type === 'rectangle') {
+          const radii = clampedRadii(node.cornerRadii, width, height);
+          const band = bandContent(stroke, width, height, radii);
+          if (band !== null) {
+            leaves.push({ id: strokeLeafId(node.id, index), ...inner, ...within, ...band });
+          }
+          continue;
+        }
         const content = filledContent(node, custom, null, stroke);
         if (content === null) return null;
         leaves.push({ id: strokeLeafId(node.id, index), ...inner, ...within, ...content });
@@ -1563,9 +1592,14 @@ function roundedClip(
   radii: CornerRadii,
   strokes: readonly Stroke[],
 ): SceneClip {
+  // V167-K5: not a sided one, which can be 0 wide on a side and leave the content uncovered there.
   const covering = strokes.filter(
-    ({ align, dash, color }) =>
-      align === 'outside' && dash === null && !('stops' in color) && color.a === 1,
+    ({ align, dash, color, sides }) =>
+      sides === undefined &&
+      align === 'outside' &&
+      dash === null &&
+      !('stops' in color) &&
+      color.a === 1,
   );
   const grow = Math.max(0, ...covering.map((stroke) => stroke.width / 2));
   const [tl, tr, br, bl] = radii;
@@ -1583,8 +1617,8 @@ function roundedClip(
 /**
  * The scene nodes of a frame (section 5), outer first: the outer container, its content
  * container (rect clip, none when the frame is open: V84-R1) holding the background and `children`,
- * and a border per stroke. The paints are composed in the unit's own box (M4-P1): an instance's in
- * the instance's frame, not the source's.
+ * and a border per stroke, a sided one as its band (V167-K1). The paints are composed in the
+ * unit's own box (M4-P1): an instance's in the instance's frame, not the source's.
  * With a border inside or outside the edge the background is the border's outline too, below the
  * content container instead of in it, whose clip has other edges (V71-R2).
  * Round corners (V87-R1, R2) are cut from a clipping frame's content, the square background with
@@ -1606,7 +1640,7 @@ function frameSnapshots(
   const open = node.clipContent === false;
   const box = (cornerRadii: CornerRadii) =>
     ({ kind: 'rectangle', width, height, cornerRadii }) as const;
-  const strokes = nodeStrokes(node);
+  const strokes = drawnStrokes(nodeStrokes(node), 'frame');
   const outlined = boxOutlined(strokes, width, height);
   const outline = () => rectangleOutline(width, height, radii);
   // V109-R5: a clipping unit that shows spread holds its shadow nodes and a body with the rest.
@@ -1642,22 +1676,29 @@ function frameSnapshots(
     });
   });
   // M4-P3: a border is a primitive as a rectangle is, else the M4-P4 outline with no fill.
-  const borders = strokes.map((stroke, index): RenderNodeSnapshot => ({
-    id: frameBorderId(node.id, index),
-    parentId: holder,
-    ...inner,
-    ...(rectanglePrimitive(stroke, width, height)
-      ? {
-          kind: 'primitive',
-          geometry: box(radii),
-          style: { fill: null, stroke: primitiveStroke(stroke, width, height) },
-        }
-      : {
-          kind: 'path',
-          geometry: outline(),
-          style: { fill: null, stroke: boxStroke(stroke, width, height) },
-        }),
-  }));
+  const borders = strokes.flatMap((stroke, index): RenderNodeSnapshot[] => {
+    const common = { id: frameBorderId(node.id, index), parentId: holder, ...inner };
+    if (stroke.sides !== undefined) {
+      const band = bandContent(stroke, width, height, radii);
+      return band === null ? [] : [{ ...common, ...band }];
+    }
+    return [
+      {
+        ...common,
+        ...(rectanglePrimitive(stroke, width, height)
+          ? {
+              kind: 'primitive',
+              geometry: box(radii),
+              style: { fill: null, stroke: primitiveStroke(stroke, width, height) },
+            }
+          : {
+              kind: 'path',
+              geometry: outline(),
+              style: { fill: null, stroke: boxStroke(stroke, width, height) },
+            }),
+      },
+    ];
+  });
   const backgroundIds = backgrounds.map((background) => background.id);
   const own = [...(outlined ? backgroundIds : []), content, ...borders.map((border) => border.id)];
   const snapshots: RenderNodeSnapshot[] = [

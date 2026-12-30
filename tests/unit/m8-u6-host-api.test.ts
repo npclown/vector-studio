@@ -104,17 +104,28 @@ const AT_17A2B0A: Readonly<Record<'editor-core' | 'react' | 'ui', readonly strin
 /** The re-exports M8 added that carry a comment of their own at the re-export. */
 const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   // V-122 (V122-U6): the keys of the override commands, from the model; V-138 (A-S2): the value of
-  // a variable; V-161 (K1): the check of a link.
-  'editor-core': ['isTextLink', 'overridePath', 'resolvedVariableValue', 'splitOverridePath'],
+  // a variable; V-161 (K1): the check of a link; V-167 (S3): the sides of a stroke.
+  'editor-core': [
+    'isTextLink',
+    'overridePath',
+    'plainStroke',
+    'resolvedVariableValue',
+    'sidedStroke',
+    'splitOverridePath',
+    'strokeSideWidths',
+  ],
   // V-134: the coefficients of the image adjustments, from the contracts.
   react: [
     'extensionCommand',
     'imageAdjustCoefficients',
     'isTextLink',
     'overridePath',
+    'plainStroke',
     'resolvedVariableValue',
     'shownArc',
+    'sidedStroke',
     'splitOverridePath',
+    'strokeSideWidths',
     'withShownArc',
   ],
   ui: [],
@@ -200,8 +211,13 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'joinedDashes',
     'layoutGridLines',
     'overridePath',
+    'plainStroke',
     'resolvedVariableValue',
+    'sidedStroke',
     'splitOverridePath',
+    // V-167 (strokes for each side) adds the drawn shape of a sided stroke.
+    'strokeBand',
+    'strokeSideWidths',
     'svgToFragment',
   ],
   react: [
@@ -245,6 +261,10 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'isSvgFile',
     'isTextLink',
     'overridePath',
+    // V-167 (strokes for each side), from the model.
+    'plainStroke',
+    'sidedStroke',
+    'strokeSideWidths',
     'resolvedVariableValue',
     'shownArc',
     'withShownArc',

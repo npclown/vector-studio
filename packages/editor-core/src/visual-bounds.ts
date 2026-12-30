@@ -14,7 +14,8 @@ import { apply, boundsOfPoints, localTransform } from './geometry.js';
 import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
 import { isOpen } from './tree.js';
-import { nodeStrokes, withStrokes } from './strokes.js';
+import { sideReach, widerSides } from './stroke-band.js';
+import { drawnStrokes, layerStrokes, nodeStrokes, withStrokes } from './strokes.js';
 import type { PagePoint } from './types.js';
 
 // M7 contract, section 5.1 (M7-U6 hands-on check, 2026-10-30): the visual bounds of a node in its
@@ -147,8 +148,26 @@ function lineBox(node: Extract<NodeV8, { type: 'line' }>): Box {
 }
 
 /** How far a rectangular border reaches out of its frame (V71-G2). */
-function borderGrowth(stroke: Stroke | null): number {
-  return stroke === null ? 0 : outerWidth(stroke.width, effectiveStrokeAlign(stroke, null)) / 2;
+function borderGrowth(stroke: Stroke): number {
+  return outerWidth(stroke.width, effectiveStrokeAlign(stroke, null)) / 2;
+}
+
+/**
+ * V167-E5: `box` grown on each side by the largest outset there of `strokes`, the borders of a box
+ * as it draws them.
+ */
+function withBorders(box: Box, strokes: readonly Stroke[]): Box {
+  const even = Math.max(0, ...strokes.filter(({ sides }) => sides === undefined).map(borderGrowth));
+  const { top, right, bottom, left } = strokes
+    .filter(({ sides }) => sides !== undefined)
+    .map((stroke) => sideReach(stroke).outset)
+    .reduce(widerSides, { top: even, right: even, bottom: even, left: even });
+  return {
+    minX: box.minX - left,
+    minY: box.minY - top,
+    maxX: box.maxX + right,
+    maxY: box.maxY + bottom,
+  };
 }
 
 /** Where a node's children are looked up: the document, or the expansion of an instance. */
@@ -200,7 +219,7 @@ function withChildren(
 /** A node's visual box in its own unrotated frame (coordinates of its parent's space). */
 function ownBox(scope: Scope, node: NodeV8): Box {
   // V86-E3: the box over every stroke. An open frame's content (V84-R3) is measured once below.
-  const strokes = nodeStrokes(node);
+  const strokes = layerStrokes(node);
   if (strokes.length > 1 && !('children' in node)) {
     return strokes
       .map((stroke) => ownBox(scope, withStrokes(node, [stroke]) as NodeV8))
@@ -213,8 +232,9 @@ function ownBox(scope: Scope, node: NodeV8): Box {
       // A dash end on a curve (an ellipse, a rounded corner) turns a square cap's corner up to
       // w/2·√2 from the outline (M4-U2 review, S1); otherwise the stroke reaches w/2 past the
       // box, a sharp corner's miter tip included.
-      const stroke = node.stroke;
-      if (stroke === null) return boxOf(node.frame);
+      const [stroke] = strokes;
+      if (stroke === undefined) return boxOf(node.frame);
+      if (stroke.sides !== undefined) return withBorders(boxOf(node.frame), strokes);
       const square = stroke.dash !== null && stroke.cap === 'square';
       return grow(boxOf(node.frame), borderGrowth(stroke) * (square ? Math.SQRT2 : 1));
     }
@@ -226,13 +246,13 @@ function ownBox(scope: Scope, node: NodeV8): Box {
     case 'symbol':
     case 'symbolSet': {
       // Content is clipped to the frame unless it is open (V84-R3); a border follows its edge.
-      const box = grow(boxOf(node.frame), Math.max(0, ...strokes.map(borderGrowth)));
+      const box = withBorders(boxOf(node.frame), strokes);
       return isOpen(node) ? withChildren(scope, box, node.frame, node.children, false) : box;
     }
     case 'instance': {
       const source = scope.sourceOf(node);
       const drawn = source?.type === 'symbol' ? nodeStrokes(sourceAppearance(node, source)) : [];
-      const box = grow(boxOf(node.frame), Math.max(0, ...drawn.map(borderGrowth)));
+      const box = withBorders(boxOf(node.frame), drawnStrokes(drawn, 'symbol'));
       if (!isOpen(source)) return box;
       const expansion = scope.contentAt(node.id);
       if (expansion === undefined) return box;

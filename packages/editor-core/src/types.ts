@@ -51,6 +51,7 @@ import type {
   ShapeRecipe,
   Stroke,
   StrokeAlign,
+  StrokeSide,
   TextStyleKey,
   TextTraits,
   Typography,
@@ -542,9 +543,15 @@ export type NodeProps = Readonly<{
  * `DEFAULT_SHAPE_STROKE` (other types) when it has none.
  */
 export type StrokePatch = Readonly<
-  Partial<Omit<Stroke, 'align'>> & {
+  Partial<Omit<Stroke, 'align' | 'sides'>> & {
     /** V71-E1: `center` removes the position. */
     align?: 'center' | StrokeAlign;
+    /**
+     * V167-E1: merged side by side. A number is a side's own width and `null` removes it, so the
+     * side takes `width` again; `null` for `sides` removes every own width; `'own'` gives each side
+     * without one its present width.
+     */
+    sides?: Readonly<Partial<Record<StrokeSide, number | null>>> | 'own' | null;
   }
 >;
 

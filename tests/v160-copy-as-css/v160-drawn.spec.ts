@@ -21,7 +21,7 @@ import {
 const PROPERTIES = `
   -webkit-background-clip -webkit-box-orient -webkit-line-clamp align-content align-items
   align-self backdrop-filter background background-blend-mode background-clip
-  border-radius box-shadow box-sizing clip-path color
+  background-origin border-color border-radius border-style border-width box-shadow box-sizing clip-path color
   display filter flex flex-direction flex-shrink
   flex-wrap font-family font-size font-style font-weight
   gap height isolation justify-content left

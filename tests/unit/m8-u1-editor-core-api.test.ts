@@ -43,9 +43,18 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
   const reached = reach.names.filter((name) => name.owner === MODEL || name.owner === CONTRACTS);
   const reachedTypes = reached.filter((name) => name.viaType);
   const typeofOnly = reached.filter((name) => !name.viaType);
-  // V-122 (V122-U6), V-138 (A-S2) and V-161 (K1): the override keys, the value of a variable and
-  // the check of a link are the only values among them, pinned below.
-  const keys = ['isTextLink', 'overridePath', 'resolvedVariableValue', 'splitOverridePath'];
+  // V-122 (V122-U6), V-138 (A-S2), V-161 (K1) and V-167 (S3): the override keys, the value of a
+  // variable, the check of a link and the sides of a stroke are the only values among them, pinned
+  // below.
+  const keys = [
+    'isTextLink',
+    'overridePath',
+    'plainStroke',
+    'resolvedVariableValue',
+    'sidedStroke',
+    'splitOverridePath',
+    'strokeSideWidths',
+  ];
   const reExports = reach.exports.filter(
     (entry) => (entry.owner === MODEL || entry.owner === CONTRACTS) && !keys.includes(entry.name),
   );
@@ -132,12 +141,18 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'layoutGridLines',
       // V-122 (nested instances, V122-U6): the keys the override commands take.
       'overridePath',
+      // V-167 (strokes for each side, S3), with `sidedStroke` and `strokeSideWidths`.
+      'plainStroke',
       // V-138 (variable aliases, A-S2).
       'resolvedVariableValue',
       // V-131 (polygons and arcs, S5).
       'shownArc',
+      'sidedStroke',
       'splitOverridePath',
       'starExtension',
+      // V-167 (strokes for each side, G1).
+      'strokeBand',
+      'strokeSideWidths',
       'svgToFragment',
       'withShownArc',
     ]);

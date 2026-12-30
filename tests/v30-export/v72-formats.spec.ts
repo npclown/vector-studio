@@ -555,6 +555,31 @@ const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unkn
     await style(page, card, { strokes });
     await rectangle(page, card, { x: 40, y: 25, width: 40, height: 40 }, TEAL);
   },
+  // V-167 (docs/plans/viz-v167-stroke-sides-contract.md): a width for each side of a box.
+  'sided-strokes': async (page, root) => {
+    const sides = { top: 10, right: 3, bottom: 0, left: 6 };
+    const square = await rectangle(page, root, { x: 25, y: 25, width: 60, height: 40 }, TEAL, 0.3);
+    await style(page, square, { stroke: stroke(BLUE, 1, { sides }) });
+    const card = await ok(page, {
+      type: 'createFrame',
+      frame: { x: 115, y: 20, width: 65, height: 50 },
+      fill: WHITE,
+      parent: root,
+    });
+    await ok(page, { type: 'setNodeProps', id: card, props: { cornerRadii: [12, 12, 12, 12] } });
+    await style(page, card, { stroke: stroke(RED, 1, { sides, align: 'outside' }) });
+    await rectangle(page, card, { x: 140, y: 40, width: 60, height: 40 }, GOLD);
+    const round = await rectangle(page, root, { x: 25, y: 95, width: 65, height: 45 }, GOLD);
+    await ok(page, { type: 'setNodeProps', id: round, props: { cornerRadii: [20, 4, 20, 0] } });
+    await style(page, round, {
+      stroke: stroke({ ...BLUE, a: 0.5 }, 1, { sides, align: 'inside' }),
+    });
+    const under = await rectangle(page, root, { x: 120, y: 100, width: 55, height: 30 }, TEAL);
+    await style(page, under, {
+      fill: null,
+      strokes: [stroke(RED, 1, { sides: { ...sides, bottom: 12 } }), stroke(BLACK, 2)],
+    });
+  },
   'clips-and-mask': async (page, root) => {
     const outer = await ok(page, {
       type: 'createFrame',

@@ -8,6 +8,7 @@ import {
   type NodeV8,
   type FillPaint,
   type Stroke,
+  type StrokeSides,
   type TextNodeV8,
   takesCorners,
   type CornerRadii,
@@ -180,17 +181,40 @@ export function mirrorPaint<P extends FillPaint>(paint: P, mx: boolean, my: bool
   };
 }
 
-/** Fills and strokes whose paints are mirrored in the unit box. */
+/** Fills whose paints are mirrored in the unit box. */
 export function mirrorFills(fills: readonly Fill[], mx: boolean, my: boolean): readonly Fill[] {
   return fills.map((fill) => ({ ...fill, paint: mirrorPaint(fill.paint, mx, my) }));
 }
 
+/** V167-E3: the own widths of a stroke's sides, swapped as the sides turn over. */
+function mirrorSides({ top, right, bottom, left }: StrokeSides, mx: boolean, my: boolean) {
+  const swapped = {
+    top: my ? bottom : top,
+    right: mx ? left : right,
+    bottom: my ? top : bottom,
+    left: mx ? right : left,
+  };
+  return Object.fromEntries(
+    Object.entries(swapped).filter(([, width]) => width !== undefined),
+  ) as StrokeSides;
+}
+
+/**
+ * Strokes whose paints are mirrored in the unit box by `mx` and `my`, and whose sides turn over
+ * by `sideX` and `sideY`: those are the flips themselves, also on an axis of size 0 (V167-E3).
+ */
 export function mirrorStrokes(
   { stroke, moreStrokes }: StrokeFields,
   mx: boolean,
   my: boolean,
+  sideX: boolean,
+  sideY: boolean,
 ): StrokeFields {
-  const mirror = (value: Stroke) => ({ ...value, color: mirrorPaint(value.color, mx, my) });
+  const mirror = (value: Stroke): Stroke => ({
+    ...value,
+    color: mirrorPaint(value.color, mx, my),
+    ...(value.sides === undefined ? {} : { sides: mirrorSides(value.sides, sideX, sideY) }),
+  });
   return {
     stroke: stroke === null ? null : mirror(stroke),
     ...(moreStrokes === undefined ? {} : { moreStrokes: moreStrokes.map(mirror) }),
@@ -293,7 +317,9 @@ export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: b
     next = { ...next, fills: mirrorFills(next.fills, px, py) };
   }
   if ('stroke' in next && next.stroke !== null) {
-    next = { ...next, ...mirrorStrokes(next, px, py) };
+    // On a layer that is no box the sides have no effect and stay as they are (V167-S3).
+    const boxed = next.type === 'rectangle' || isFrameLike(next);
+    next = { ...next, ...mirrorStrokes(next, px, py, boxed && mx, boxed && my) };
   }
   if (next.type === 'path') {
     next = {

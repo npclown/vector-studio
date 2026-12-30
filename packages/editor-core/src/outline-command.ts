@@ -9,7 +9,7 @@ import type {
   PathNodeV8,
   Stroke,
 } from '@vector-studio/model';
-import { contoursPath, remapPaint } from './boolean-command.js';
+import { contoursPath, outlineContours, remapPaint } from './boolean-command.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -35,7 +35,15 @@ import {
   type OutlineResult,
 } from './stroke-outline.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
-import { nodeStrokes, overriddenStrokes, withStrokes } from './strokes.js';
+import { strokeBand } from './stroke-band.js';
+import {
+  drawnStrokes,
+  hasWidth,
+  layerStrokes,
+  nodeStrokes,
+  overriddenStrokes,
+  withStrokes,
+} from './strokes.js';
 import { childrenOf, documentTree, nodePath, subtree, treeDepthViolation } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
@@ -56,7 +64,7 @@ function isStroked(node: NodeV8 | undefined): node is Stroked {
     case 'line':
     case 'path':
     case 'custom':
-      return nodeStrokes(node).some((stroke) => stroke.width > 0);
+      return layerStrokes(node).some(hasWidth);
     default:
       return false;
   }
@@ -87,7 +95,7 @@ export function outlineTargets(document: DocumentV8, ids: readonly string[]): re
   });
 }
 
-/** V75-O2: the node-local region of `stroke` on `node`. */
+/** V75-O2: the node-local region of `stroke`, one of `layerStrokes`, on `node`. */
 function strokeRegion(node: Stroked, stroke: Stroke, custom: CustomRules): OutlineResult {
   const { width, height } = node.frame;
   const nothing: OutlineResult = { ok: false, code: 'empty' };
@@ -96,6 +104,13 @@ function strokeRegion(node: Stroked, stroke: Stroke, custom: CustomRules): Outli
     case 'ellipse':
       // An empty box draws nothing (P1's degenerate rule, M4-P3).
       if (width === 0 || height === 0) return nothing;
+      if (node.type === 'rectangle' && stroke.sides !== undefined) {
+        // V167-E6: the band, whose hole runs against its outline.
+        const band = strokeBand(node.frame, clampedRadii(node.cornerRadii, width, height), stroke);
+        return band === null
+          ? nothing
+          : { ok: true, contours: outlineContours(band, [1, 0, 0, 1, 0, 0]) };
+      }
       return strokeOutline(
         node.type === 'ellipse'
           ? ellipseOutline(width, height)
@@ -357,11 +372,12 @@ function movedOverrides(
     // V86-E5: each outline whose stroke the override changes takes the paint it draws there.
     const own = nodeStrokes(node);
     const drawn = nodeStrokes(overriddenStrokes(node, override));
+    const widths = drawnStrokes(drawn, node.type);
     for (const [i, { index, paint }] of outlines.entries()) {
       const next = drawn[index];
       if (JSON.stringify(next) === JSON.stringify(own[index])) continue;
       const fill: Fill[] =
-        next === undefined || next.width === 0 ? [] : [paintFill(paint(next.color))];
+        next === undefined || !hasWidth(widths[index]!) ? [] : [paintFill(paint(next.color))];
       add(outlineIds[i]!, { fills: fill });
     }
   }
@@ -384,8 +400,8 @@ export function outlineStrokes(
   for (const id of outlineTargets(document, ids)) {
     const node = document.nodes[id] as Stroked;
     const outlines: Outlined[] = [];
-    for (const [index, stroke] of nodeStrokes(node).entries()) {
-      if (!(stroke.width > 0)) continue;
+    for (const [index, stroke] of layerStrokes(node).entries()) {
+      if (!hasWidth(stroke)) continue;
       const region = strokeRegion(node, stroke, custom);
       if (!region.ok) {
         if (region.code === 'empty') continue;

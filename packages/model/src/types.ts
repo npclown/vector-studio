@@ -352,6 +352,15 @@ export type Dash = Readonly<{ pattern: readonly number[]; phase: number }>;
 /** The side of a closed outline a stroke lies on (V71-S1); a centred stroke has none. */
 export type StrokeAlign = 'inside' | 'outside';
 
+/** One side of a box. */
+export type StrokeSide = 'top' | 'right' | 'bottom' | 'left';
+
+/**
+ * The sides of a box a stroke has a width of its own on, in page units (V167-S1); a side without
+ * one takes the stroke's `width`.
+ */
+export type StrokeSides = Readonly<Partial<Record<StrokeSide, number>>>;
+
 /** The one stroke type of every stroked node (M4-S3, M4-Q1 (a)); `color` holds a paint. */
 export type Stroke = Readonly<{
   color: Paint;
@@ -362,6 +371,11 @@ export type Stroke = Readonly<{
   dash: Dash | null;
   /** v8 only (V71-S1); absent: centred on the outline. */
   align?: StrokeAlign;
+  /**
+   * v8 only (V167-S1); absent: `width` on every side. It has an effect on a rectangle, a frame, a
+   * component and a component set (`sidedStroke`) and is kept on other layers.
+   */
+  sides?: StrokeSides;
 }>;
 
 export type RectangleNodeV6 = NodeBaseV2 &

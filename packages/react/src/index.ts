@@ -106,6 +106,13 @@ export {
   /** Whether a run of a text can hold a value as its `link` (V-161 contract, V161-K1). */
   isTextLink,
   /**
+   * What a stroke's `sides` give (V-167 contract, V167-S3): the width of each side, whether the
+   * stroke is drawn with uneven ones on a layer of a type, and the stroke it is drawn as when not.
+   */
+  strokeSideWidths,
+  sidedStroke,
+  plainStroke,
+  /**
    * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
    * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
    */
@@ -356,6 +363,8 @@ export type {
   StrokeCap,
   StrokeJoin,
   StrokePatch,
+  StrokeSide,
+  StrokeSides,
   StyleProps,
   SvgImport,
   SvgImportOptions,

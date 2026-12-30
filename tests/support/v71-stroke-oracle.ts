@@ -382,6 +382,8 @@ export type Fixture = Readonly<{
   seamLimit?: number;
   /** Records the seam instead of checking it. */
   recorded?: true;
+  /** The middle of the view at zoom 3; `CLOSE` by default. */
+  close?: Point;
 }>;
 
 const single = (id: string, outline: Outline, options: ShapeOptions, seams = true): Fixture => {
