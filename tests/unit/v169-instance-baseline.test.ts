@@ -314,6 +314,65 @@ describe('V169-A07 inside an instance (X4)', () => {
     }
   });
 
+  it.each([
+    ['override', 'fixed'],
+    ['override', 'hugs'],
+    ['property', 'fixed'],
+    ['property', 'hugs'],
+  ])('a component of the mode that comes in by a swap (%s, %s)', (via, kind) => {
+    const small = { frame: box(0, 0, 26, 22), ...HUG };
+    const byKey = via === 'property';
+    const of = (label: Specs) => button(10, { children: label });
+    const document = loaded({
+      ...laidOut({
+        plain: of({ still: words('Go', 10) }),
+        vary: of({ moving: words('Go', 10, { bindings: { fontSize: { variable: 'type' } } }) }),
+        mid: symbol(
+          {
+            part: instance('plain', {
+              ...small,
+              ...(byKey ? { propertyRefs: { symbol: 'kind' } } : {}),
+            }),
+          },
+          {
+            ...small,
+            frame: box(600, 200, 26, 22),
+            autoLayout: row({}, {}).autoLayout,
+            ...(byKey ? { properties: [{ id: 'kind', name: 'Kind', type: 'instanceSwap' }] } : {}),
+          },
+        ),
+        card: symbol(
+          {
+            line: row(
+              { ...BASELINE, gap: 10 },
+              {
+                ct: words('Card', 20),
+                cm: instance('mid', {
+                  ...(kind === 'hugs' ? small : { frame: box(0, 0, 60, 50) }),
+                  ...(byKey
+                    ? { properties: { kind: { symbol: 'vary' } } }
+                    : { overrides: { part: { symbol: 'vary' } } }),
+                }),
+              },
+              { frame: box(0, 0, 200, 90) },
+            ),
+          },
+          { frame: box(700, 0, 200, 90) },
+        ),
+        c: instance('card', { frame: box(0, 200, 200, 90) }),
+      }),
+      variables: variables([numberOf('type', 10, 30)]),
+    });
+    const editor = editorOf(document);
+    const read = (now: DocumentV8) => ['ct', 'cm'].map((id) => inside(now, 'c', id));
+    const before = read(documentOf(editor));
+    expect(before.map(({ y }) => y)).toEqual([0, 3]);
+    ok(editor, { type: 'setNodeVariableMode', ids: ['c'], mode: 'compact' });
+    ok(editor, { type: 'setNodeVariableMode', ids: ['card'], mode: 'comfy' });
+    expect(topOf(documentOf(editor), 'ct')).toBe(13);
+    expect(read(documentOf(editor))).toEqual(before);
+  });
+
   it('a fixed button whose text follows the mode of the place', () => {
     const editor = editorOf(cards());
     const stage = onStage(editor);

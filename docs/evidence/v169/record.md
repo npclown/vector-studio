@@ -92,10 +92,10 @@ Linux container, 4 cores, no GPU, Node 24.22.1, on main 183a87d. `editor-core` o
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/unit/v169-instance-baseline.test.ts`: the baselines of X4; the rows laid out again after an edit of the component, an override, a swap, a flip, a gesture's commit and a mode; 300 random components against the frame that a detach makes of the instance; 100 random sequences of edits with instances in the rows, each step compared with a fresh layout and a new cache; an instance in a mode other than that of its component's place, against the oracle of V147-X1 | A07 | 17 passed |
+| `tests/unit/v169-instance-baseline.test.ts`: the baselines of X4; the rows laid out again after an edit of the component, an override, a swap, a flip, a gesture's commit and a mode; 300 random components against the frame that a detach makes of the instance; 100 random sequences of edits with instances in the rows, each step compared with a fresh layout and a new cache; an instance in a mode other than that of its component's place, against the oracle of V147-X1, also where a swap brings in the bound component | A07 | 21 passed |
 | `tests/unit/v169-copied-css.test.ts`: the note of a flipped instance alone, and the notes of what gives the line inside an instance | A08 (C2) | 18 passed |
 | `test:v160-copy-as-css`, headless, without V160-A6 | A09 | 6 passed |
-| `vitest run`, the whole unit suite | A09 | @UNIT@ |
+| `vitest run`, the whole unit suite | A09 | 13,465 passed, 20 skipped, one failed at 5eb889d: V157-A04 passed its time limit of 5 s while the second review ran beside it. Alone it passes in 2.5 to 2.7 s, here and at 88c31d0c. After the last fix the files of V-124, V-125, V-138, V-147 and V-169 ran again: 791 passed, 6 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
 
 Each cause of X4 was taken out of the code in turn, and at least one of these tests failed each time: the rows considered after a measuring step, the instances followed though they do not hug, a flip, the placed source of a fixed instance and its mark, the mark of a changed instance, the reuse of an instance that only moved, and the record of a nested instance read for its line.
@@ -110,7 +110,7 @@ The limited nest of V78-A09 (ten deep, bound 1 ms), its own document timed for 5
 | 6 to 100 | 0.60 to 0.83 | 0.65 to 0.96 | 0.61 to 0.80 |
 | after 500 | 0.40 to 0.51 | 0.41 to 0.51 | 0.38 to 0.47 |
 
-No slowdown against U1 shows (the commit between, V-168 U2, changes `ui` only). The runs are from before the fix after the first review, which touches only components shown in a mode. The difference lies within the spread of the runs. A first version of U3 looked for the baseline rows above each laid-out frame anew and was slower in five runs of five; the rows are now looked up once for each node in a refit.
+No slowdown against U1 shows (the commit between, V-168 U2, changes `ui` only). The runs are from before the fixes after the reviews, which touch components shown in a mode, and before a shortcut that gives a layer without auto layout its height at once. The difference lies within the spread of the runs. A first version of U3 looked for the baseline rows above each laid-out frame anew and was slower in five runs of five; the rows are now looked up once for each node in a refit.
 
 `V169_COST=1 npx vitest run tests/unit/v169-cost.test.ts --reporter=verbose`, six runs of U1 (88c31d0c) and U3 in turn: plain 1.13 to 1.45 and 0.93 to 1.52 ms, `baseline` 1.22 to 1.41 and 1.22 to 1.40 times that (bound 1.5), `strokesInLayout` 0.92 to 1.13 and 0.96 to 1.12 times.
 
@@ -119,6 +119,8 @@ A row of 1,000 instances whose component is edited, medians in this container: 1
 ### Reviews
 
 The independent review at 973eeb7 was NOT READY; the finding and what was done are in section 15 of the contract. Its random probes of the draft (600 sequences with 3,646 steps, 1,153 gesture updates) and of a font that arrives (4,193 expansions) found no fault. The two tests of the finding fail without the fix.
+
+The second review at 5eb889d was NOT READY: the fix missed a bound component that a swap stored inside the component brings in. Four tests hold that case. The review's random documents against its own oracle of V147-X1 (120 documents, 5,760 comparisons, with such swaps) show no difference after the fix.
 
 ### Main PC
 

@@ -1689,7 +1689,8 @@ export class ExpansionCache {
       const at = rootMode(node, inner.node, modes.get(node.id)) ?? null;
       const level = this.level(document, last?.levels.get(node.id), node, inner, 1, null, at, true);
       levels.set(node.id, level);
-      const elsewhere = inner.bound && rootMode(node, inner.node, home(node.id)) !== at;
+      const bound = [inner, ...level.swapped.values()].some((state) => state.bound);
+      const elsewhere = bound && rootMode(node, inner.node, home(node.id)) !== at;
       if (elsewhere || level.differs) other.add(node.id);
       failed ||= sized && 'failed' in level.expansion;
     }
