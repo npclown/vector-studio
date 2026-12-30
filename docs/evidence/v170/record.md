@@ -37,6 +37,23 @@ The independent code review at 77123d3 was READY WITH FOLLOW-UPS, with no blocki
 
 ### Main PC
 
-NOT RUN yet: headed Chrome and Edge.
+Headed Chrome and Edge at b50ce698 (before the second sync), in a fresh clone, 2026-12-31 03:46 to 04:23 KST: 418 of 418 passed, no test repeated.
+
+| Suite | Chrome + Edge |
+| --- | --- |
+| `test:v170-corners` | 4 + 4 |
+| `test:v30-export` | 131 + 131, with the six V-45 tests that fail in the cloud |
+| `test:v71-stroke-position` | 1 + 1 |
+| `test:v87-frame-corners` | 8 + 8 |
+| `test:v107-corner-handles` | 2 + 2, with the frame's case |
+| `test:v109-shadow-spread` | 28 + 28 |
+| `test:v131-shapes` | 5 + 5 |
+| `test:v160-copy-as-css` without V160-A6 | 6 + 6 |
+| `test:v167-stroke-sides` | 6 + 6 |
+| `test:m8-next-host` with the baseline | 18 + 18 |
+
+It ran on ports 4196, 4217 and 4231, with `--trace off` and the geometry WASM of the main checkout. The suites where V-169 U3 and this unit meet (`v170-corners`, `v169-layout-options`, `v124-instance-layout`, `v160-copy-as-css` without V160-A6) run again at the synced head 29957e31 before the merge; their counts are in the description of [#833](https://github.com/npclown/vector-studio/pull/833).
+
+NOT RUN: V160-A6, which writes to the system clipboard and waits for the user's yes (it passed headless in the cloud); the observation of A09b, which the contract asks for in the cloud only.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U3.
