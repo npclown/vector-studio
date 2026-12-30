@@ -377,6 +377,39 @@ describe('V168-A05 the kept outlines (K4)', () => {
     expect(drawn()).toEqual(united);
   });
 
+  it('unite a line with a newer head for an export, and keep one with the older kinds', () => {
+    const lineOf = (startArrow: Arrow, endArrow: Arrow, dash: typeof DASH | null = null) =>
+      docOf({
+        p: {
+          ...{ type: 'line', frame: FRAME, points: [0, 0, 1, 1], startArrow, endArrow },
+          stroke: { ...STROKE, dash },
+        },
+      });
+    const drawn = (document: DocumentV8, united = false) => pathAt(scene(document, united), 'p');
+    for (const [start, end] of [
+      ['triangle', 'reversedTriangle'],
+      ['circle', 'diamond'],
+      ['diamond', 'none'],
+    ] as const) {
+      const document = lineOf(start, end);
+      const pieces = drawn(document);
+      const united = drawn(document, true);
+      expect(pieces.geometry.verbs.filter((verb) => verb === 'move').length).toBeGreaterThan(1);
+      expect(united.geometry.verbs.filter((verb) => verb === 'move')).toHaveLength(1);
+      expect(united.style).toEqual(pieces.style);
+      expect(drawn(document, true).geometry).toBe(united.geometry);
+      expect(drawn(document)).toEqual(pieces);
+    }
+    for (const document of [
+      lineOf('triangle', 'triangle'),
+      lineOf('triangle', 'line', DASH),
+      lineOf('line', 'line'),
+      lineOf('circle', 'diamond', { pattern: [0.1, 0.1], phase: 0 }),
+    ]) {
+      expect(drawn(document, true)).toEqual(drawn(document));
+    }
+  });
+
   it('take at most half of the time of the united outline', { timeout: 60_000 }, () => {
     const fixture = JSON.parse(
       readFileSync(new URL('../fixtures/v168/zigzag.json', import.meta.url), 'utf8'),

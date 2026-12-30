@@ -48,6 +48,7 @@ import {
   MAX_EFFECTS,
   MAX_FILLS,
   MAX_STROKES,
+  OLDER_ARROWS,
   isImagePaint,
   storedReferences,
 } from '@vector-studio/model';
@@ -82,7 +83,7 @@ import {
 } from './shadow-spread.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
 import { strokeBand } from './stroke-band.js';
-import { headedOutline, headedPieces } from './stroke-outline.js';
+import { fillOutline as unitedPieces, headedOutline, headedPieces } from './stroke-outline.js';
 import { drawnStrokes, layerStrokes, nodeStrokes } from './strokes.js';
 import { displayText } from './text-case.js';
 import { layoutMarkers } from './text-lists.js';
@@ -1128,6 +1129,18 @@ export function forgetHeadedOutlines(): void {
   headedOutlines.clear();
 }
 
+/** The outline kept under `key`, made by `make` when it is not there. */
+function keptOutline(key: string, make: () => ScenePathGeometry | null): ScenePathGeometry | null {
+  let geometry = headedOutlines.get(key);
+  if (geometry === undefined) geometry = make();
+  else headedOutlines.delete(key);
+  headedOutlines.set(key, geometry);
+  if (headedOutlines.size > HEADED_OUTLINES) {
+    headedOutlines.delete(headedOutlines.keys().next().value!);
+  }
+  return geometry;
+}
+
 /** V168-K1: the filled outline of `stroke` on `node` with its heads, in pieces or `united`. */
 function headedGeometry(
   node: PathNodeV8,
@@ -1139,22 +1152,37 @@ function headedGeometry(
   const kinds = endKinds(node);
   const { verbs, points, fillRule } = node.path;
   const of = [verbs, points, fillRule, width, height, w, cap, join, miterLimit, dash, kinds];
-  const key = JSON.stringify([united, ...of]);
-  let geometry = headedOutlines.get(key);
-  if (geometry !== undefined) {
-    headedOutlines.delete(key);
-  } else {
+  return keptOutline(JSON.stringify([united, ...of]), () => {
     const source = pathSource(node);
     const region = united ? headedOutline(source, stroke, kinds) : null;
     const contours = region?.ok === true ? region.contours : headedPieces(source, stroke, kinds);
-    geometry =
-      contours === null ? null : { kind: 'path', ...contoursPath(contours), fillRule: 'nonzero' };
-  }
-  headedOutlines.set(key, geometry);
-  if (headedOutlines.size > HEADED_OUTLINES) {
-    headedOutlines.delete(headedOutlines.keys().next().value!);
-  }
-  return geometry;
+    return contours === null
+      ? null
+      : { kind: 'path', ...contoursPath(contours), fillRule: 'nonzero' };
+  });
+}
+
+/** The most pieces of a line that an export unites; more, of a line of many dashes, take seconds. */
+const UNITED_LINE_PIECES = 256;
+
+/**
+ * V168-K1: what a line draws, with one of the newer heads as united contours for an export; a
+ * line with the older kinds or many dashes keeps its pieces.
+ */
+function lineLeaf(node: LineNodeV8, united: boolean): PathContent {
+  const content = lineContent(node);
+  const { geometry, style } = content;
+  const older = OLDER_ARROWS.includes(node.startArrow) && OLDER_ARROWS.includes(node.endArrow);
+  if (!united || older || style.stroke !== null) return content;
+  if (geometry.verbs.filter((verb) => verb === 'move').length > UNITED_LINE_PIECES) return content;
+  const width = node.stroke?.width ?? 0;
+  const kept = keptOutline(JSON.stringify(['line', geometry.verbs, geometry.points, width]), () => {
+    const region = unitedPieces(geometry, width);
+    return region.ok
+      ? { kind: 'path', ...contoursPath(region.contours), fillRule: 'nonzero' }
+      : null;
+  });
+  return kept === null ? content : { geometry: kept, style };
 }
 
 /**
@@ -1468,7 +1496,7 @@ export function projectLeaf(
             id: strokeLeafId(node.id, index),
             ...inner,
             kind: 'path',
-            ...lineContent({ ...node, stroke }),
+            ...lineLeaf({ ...node, stroke }, emit.united === true),
           })),
         );
       }
@@ -1477,7 +1505,7 @@ export function projectLeaf(
           ...base,
           ...blendField(node.blendMode, false, blend),
           kind: 'path',
-          ...lineContent(node),
+          ...lineLeaf(node, emit.united === true),
         },
       ];
     }

@@ -4,7 +4,7 @@ Contract: [V-168](../../plans/viz-v168-arrowheads-contract.md).
 
 ## U1 (format, drawing, hits, bounds, outlines, commands, exports, copied CSS), cloud, 2026-12-30 KST
 
-Linux container, no GPU, Node 24.22.1, on main 98593039.
+Linux container, no GPU, Node 24.22.1. The unit suite, the static checks, the V168 browser tests and the PDF scene ran again on the final code, with main 8f456fc7 (V-167 U2) merged in; the other browser rows are from main 98593039, before the merge and before the export of lines changed (see below).
 
 | Check | Criterion | Result |
 | --- | --- | --- |
@@ -12,18 +12,27 @@ Linux container, no GPU, Node 24.22.1, on main 98593039.
 | `tests/unit/v168-ends.test.ts`, `v168-scene.test.ts`, `v168-region.test.ts`, `v168-shape.test.ts` | A02 to A05, A07 | passed |
 | `tests/unit/v168-baseline.test.ts` against [digests](../../../tests/fixtures/v168/baseline.json) written at 98593039: scenes, export scenes and outlines of documents without the keys | A02, A03 | passed |
 | `tests/unit/v160-copy-as-css.test.ts`, with the case of X2 | A09 | 51 passed |
-| `vitest run`, the whole unit suite | A10 | 13,284 passed, 20 skipped |
+| `vitest run`, the whole unit suite | A10 | 13,315 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A10 | passed |
-| `test:v71-swiftshader -g V168`, 17 fixtures at two zooms | A08 as amended | passed ([pictures](u1-swiftshader.png)); 8 single pixels let pass in 5 of 34 pictures, at most 4 in one |
-| `test:v30-export -g V168`, PNG and SVG at 1x and 2x | A09 as amended | passed; worst 0.5/255, and 23/255 for the line with a triangle |
+| `test:v71-swiftshader -g V168`, 17 fixtures at two zooms | A08 as amended | passed ([pictures](u1-swiftshader.png)); 7 single pixels let pass in 4 of 34 pictures, at most 4 in one |
+| `test:v30-export -g V168`, PNG and SVG at 1x and 2x | A09 | passed; worst 0.5/255 |
 | `test:v30-export`, the other 129 tests | A09, A10 | 123 passed, 6 failed: V45-A03/A05 (five scenes) and V45-A05b, shadows and blurs, which fail with the same values at 98593039 in this container; the main PC decides |
 | `tooling/compare-export-pdf.py`, scene `arrowheads` | A09 | passed; worst pixel 2.0/255, worst block 2.1/255; the other scenes passed too |
 | `test:v75-outline-simplify`, `test:v86-multiple-strokes`, `test:v54-copy-style`, `test:v160-copy-as-css`, `test:v37-next-host`, `test:m8-next-host`, headless | A10 | 5, 1, 1, 6, 1 and 18 passed |
 
-**Two limits were amended after a failing run.** The first run of A08 and A09 failed, and the contract now says what they allow.
+**A08 was amended after a failing run.** Its first run failed on single pixels 63/255 off, one of four samples uncovered. The independent review counted light single pixels inside shapes at 150 cameras each:
 
-- A08: single pixels 63/255 off, one of four samples uncovered, in three limited fixtures and in the tight loop. A probe that is not committed drew scenes at 24 cameras each and counted light single pixels inside a shape: 9 for the curve with triangles (9 too with its outline united), 11 for a line with today's triangles, 12 for a plain filled zigzag, none for the curve without heads, stroked or outlined. So they are the cracks of the renderer's fill meshes (A01 of the P3 exit), not a gap between the pieces. At most eight a picture may pass, and only when off by no more than one sample. The report counts them.
-- A09: 23/255 along the base of the line's triangle at 2x. Its shaft ends where the triangle begins, as in every line with a triangle before this item, which G5 keeps. Only that fixture has the wider limit of 32/255; a path's shaft runs into its triangle and stays within 0.5/255.
+| Shape | Light pixels | Most in one picture |
+| --- | --- | --- |
+| Before this item: line with two triangles | 75 | 5 |
+| Before this item: plain filled zigzag band | 218 | 8 |
+| Curve with triangles, pieces / united | 2 / 1 | 1 / 1 |
+| Bent path with triangles, pieces / united | 14 / 1 | 2 / 1 |
+| Tight loop, pieces / united | 47 / 0 | 4 / 0 |
+
+So the fault, the cracks of the renderer's fill meshes (A01 of the P3 exit), is older than this item, and drawing the pieces without uniting them adds to it. Uniting them on every canvas change costs four to seven times as much (below). At most eight such pixels a picture may pass, on fixtures with a filled head only, and only when they hold three quarters of their colour and one quarter of what shows without one of the layers there. The report counts them.
+
+**The export of a line changed after the review.** A09 first failed on the line with a triangle and a reversed triangle: pixels up to 23/255 off where its pieces touch or overlap. It was then allowed a wider limit; the review asked for a narrower one, and that showed pixels at the new head too. The export scene now unites a line with a new kind, as it does a path, and A09 holds with its own limit of 6/255 and no cracks allowed. A line with old kinds only is exported as before. The union of a dashed line with round caps took 0.5 s for 423 pieces and 6 s for a line of 5,657 units, so lines of more than 256 pieces keep them; 211 pieces took 0.2 s.
 
 The tight loop, drawn without a limit on the canvas: its largest difference was 63/255, on one pixel.
 

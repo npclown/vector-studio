@@ -111,6 +111,8 @@ const path = (
 ) =>
   fixture(id, (run) => run(createPath(outline, stroke, kinds)), [headed(outline, stroke, kinds)], {
     close: START,
+    // Heads of the kind `line` on a solid stroke draw no filled path.
+    ...(kinds.start === 'line' && kinds.end === 'line' ? { cracks: 0 } : {}),
     ...more,
   });
 
@@ -131,9 +133,7 @@ function straight(kinds: Kinds): DocumentFixture[] {
       `line, ${name}`,
       (run) => run({ ...make, startArrow: kinds.start, endArrow: kinds.end }),
       shapes,
-      // A line's triangle only touches its shaft, as before V-168 (V168-G5), which shows where a
-      // file is drawn smoothed.
-      { close: START, ...(kinds.start === 'triangle' ? { exportTolerance: 32 } : {}) },
+      { close: START },
     ),
   ];
 }
@@ -219,6 +219,6 @@ export function arrowFixtures(): readonly DocumentFixture[] {
       },
       [headed(inner, slim, pair, ROTATED)],
     ),
-    path('tight loop', LOOP, line({ width: 8 }), both('triangle'), { unlimited: true }),
+    path('tight loop', LOOP, line({ width: 8 }), both('triangle'), { unlimited: true, cracks: 0 }),
   ];
 }

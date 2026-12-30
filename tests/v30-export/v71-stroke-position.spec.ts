@@ -238,6 +238,8 @@ for (const [name, fixturesOf] of [
           const { failures: failed, ...outcome } = check(
             {
               ...fixture,
+              // The cracks are the canvas renderer's; a file has none.
+              cracks: 0,
               // The corners of the rotated rectangle; see the oracle's `corners`.
               ...(format === 'png' && fixture.id.startsWith('rotated')
                 ? { corners: ROTATED_CORNERS }
@@ -245,7 +247,7 @@ for (const [name, fixturesOf] of [
               ...(format === 'svg' || !fixture.oneNode ? { recorded: true } : {}),
             },
             { ...drawing, scale, origin },
-            fixture.exportTolerance ?? TOLERANCE,
+            TOLERANCE,
           );
           report[key] = outcome;
           if (failed.length > 0) failures[key] = failed;
