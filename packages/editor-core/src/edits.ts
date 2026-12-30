@@ -73,6 +73,7 @@ import {
   type Failure,
   type GestureOrigin,
 } from './draft.js';
+import { setAspectLock } from './aspect-lock-command.js';
 import { fitFrames } from './fit-command.js';
 import { setExportSettings } from './export-settings-command.js';
 import { flattenNodes } from './flatten-command.js';
@@ -529,6 +530,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return convertToPath(document, command, context, finish);
     case 'setLayerState':
       return setLayerState(document, command, context, custom, finish);
+    case 'setAspectLock':
+      return setAspectLock(document, command, context, custom, finish);
     case 'setExportSettings':
       return setExportSettings(document, command, context, custom, finish);
     case 'setStyle':
@@ -1309,6 +1312,8 @@ function create(
         symbol: source!.id,
         textOverrides: {},
         ...hugOf(source!, command.frame),
+        // V166-C3: once, at this moment; from then on the instance's lock is its own.
+        ...(source!.aspectLock === true ? { aspectLock: true } : {}),
       };
       break;
     }

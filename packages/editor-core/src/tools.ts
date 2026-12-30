@@ -242,6 +242,11 @@ function boxModifierKey(event: InputEvent): Modifiers | null {
   return isModifierKey(event, 'Shift') || isModifierKey(event, 'Alt') ? event.modifiers : null;
 }
 
+/** The modifiers a resize works with: with Shift when it is in ratio (V166-G1). */
+function resizeModifiers({ inRatio }: { inRatio: boolean }, modifiers: Modifiers): Modifiers {
+  return inRatio ? { ...modifiers, shift: true } : modifiers;
+}
+
 /** Whether `modifiers` shape the box differently from the pointer event `last`. */
 function reshapes(last: LastPointer, modifiers: Modifiers): boolean {
   return last.modifiers.shift !== modifiers.shift || last.modifiers.alt !== modifiers.alt;
@@ -1158,7 +1163,15 @@ type SelectState =
        * content from its pre-gesture state, so dragging back unflips it.
        */
       flipped: boolean;
-      /** The pointer of the last update; null before the first movement (V47-K1). */
+      /**
+       * V166-G1: whether a resized node was locked in ratio at the press; every update then runs as
+       * with Shift held.
+       */
+      inRatio: boolean;
+      /**
+       * The pointer of the last update, with the Shift it worked with; null before the first
+       * movement (V47-K1).
+       */
       last: LastPointer | null;
       /** The pre-gesture page-aligned bounds when the handle box is page-aligned, else null. */
       bounds: Box | null;
@@ -2099,15 +2112,17 @@ export function createSelectTool(
         // and a `single` box whose page rotation normalizes to 0.
         const aligned = handles.mode !== 'single' || normalizeRotation(handles.turn) === 0;
         const bounds = aligned ? boundsOf(document, selection, results) : null;
+        const frames = framesOf(context, selection);
         state = {
           kind: 'resize',
           start: event.point,
-          frames: framesOf(context, selection),
+          frames,
           handles,
           handle,
           moved: false,
           edge: onEdge ? event : null,
           flipped: false,
+          inRatio: [...frames.keys()].some((id) => document.nodes[id]!.aspectLock === true),
           last: null,
           bounds: bounds === null ? null : boxOfFrame(bounds),
           candidates: lazySnapSet(context, selection, results),
@@ -2669,7 +2684,8 @@ export function createSelectTool(
       return;
     }
     if (state.kind === 'resize') {
-      const { point, modifiers } = event;
+      const { point } = event;
+      const modifiers = resizeModifiers(state, event.modifiers);
       if (state.last !== null && reshapes(state.last, modifiers)) {
         // Shift or Alt changed: start again from the pre-gesture document, so what an update with
         // the old modifiers made fixed (an auto-layout or text sizing) does not stay (V47-K1).
@@ -3028,7 +3044,7 @@ export function createSelectTool(
         if (state.kind === 'deep') return true;
         if (state.kind !== 'resize') return false;
         const { last } = state;
-        if (last !== null && reshapes(last, modifiers)) {
+        if (last !== null && reshapes(last, resizeModifiers(state, modifiers))) {
           pointerMove({ kind: 'pointermove', point: last.point, modifiers }, context);
         }
         return true;

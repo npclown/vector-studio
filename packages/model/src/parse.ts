@@ -1084,6 +1084,8 @@ type Schema = Readonly<{
   shapes?: 'read';
   /** V-165 (V165-S1): the optional `exportSettings` of any node, read only at v8. */
   exportSettings?: 'read';
+  /** V-166 (V166-S1): the optional `aspectLock` of any node, read only at v8. */
+  aspectLock?: 'read';
 }>;
 
 const V4_TYPES = Object.keys(NODE_KEYS_V2) as (keyof typeof NODE_KEYS_V2)[];
@@ -1164,6 +1166,7 @@ const V8: Schema = {
   nesting: 'read',
   shapes: 'read',
   exportSettings: 'read',
+  aspectLock: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
@@ -1931,6 +1934,15 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     raw = rest;
     settings = exportSettings;
   }
+  // V166-S1: on any node the optional `aspectLock`, read after the node's own fields.
+  let ratio: unknown;
+  const hasRatio =
+    schema.aspectLock === 'read' && isPlainObject(raw) && Object.hasOwn(raw, 'aspectLock');
+  if (hasRatio) {
+    const { aspectLock, ...rest } = raw as Record<string, unknown>;
+    raw = rest;
+    ratio = aspectLock;
+  }
   // V122-P1 to P3: the optional keys of component properties, read after the node's own fields.
   // `properties` on another type stays an unknown key.
   const propertyKeys: Record<string, unknown> = {};
@@ -2029,11 +2041,15 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   const shown = hasMode ? { variableMode: mode as string } : {};
   const rows = hasSettings ? readExportSettings(settings, [...path, 'exportSettings']) : [];
   const exported = rows.length === 0 ? {} : { exportSettings: rows };
+  // As `locked`: `false` normalizes to no key.
+  const kept =
+    hasRatio && readBoolean(ratio, [...path, 'aspectLock']) ? { aspectLock: true as const } : {};
   const result = {
     ...withFills,
     blendMode,
     effects,
     ...lock,
+    ...kept,
     ...flip,
     ...optional,
     ...own,

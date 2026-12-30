@@ -169,6 +169,11 @@ function exportField({ exportSettings }: NodeV8): Pick<NodeV8, 'exportSettings'>
   return exportSettings === undefined ? {} : { exportSettings };
 }
 
+/** V166-C2: and its ratio lock. */
+function ratioField({ aspectLock }: NodeV8): Pick<NodeV8, 'aspectLock'> {
+  return aspectLock === undefined ? {} : { aspectLock };
+}
+
 function outlined(
   node: Stroked,
   stroke: Stroke,
@@ -207,6 +212,7 @@ function outlined(
       visible: node.visible,
       ...positionField(node),
       ...(node.locked === undefined ? {} : { locked: node.locked }),
+      ...ratioField(node),
       ...exportField(node),
       effects: node.effects,
       blendMode: node.blendMode,
@@ -273,12 +279,14 @@ function grouped(
     const {
       layoutPosition: _outlinePosition,
       locked: _locked,
+      aspectLock: _aspectLock,
       exportSettings: _outlineSettings,
       bindings: outlineBindings = {},
       ...path
     } = outline;
     void _outlinePosition;
     void _locked;
+    void _aspectLock;
     void _outlineSettings;
     return {
       ...path,
@@ -302,6 +310,7 @@ function grouped(
       visible: node.visible,
       ...positionField(node),
       ...(locked === undefined ? {} : { locked }),
+      ...ratioField(node),
       ...exportField(node),
       effects: node.effects,
       blendMode: node.blendMode === 'normal' ? 'passThrough' : node.blendMode,

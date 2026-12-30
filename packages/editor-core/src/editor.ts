@@ -506,6 +506,7 @@ const DOCUMENT_COMMANDS = new Set([
   'setNodeShape',
   'convertToPath',
   'setLayerState',
+  'setAspectLock',
   'setExportSettings',
   'setStyle',
   'pasteStyle',
