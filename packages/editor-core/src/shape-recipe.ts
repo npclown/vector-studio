@@ -180,12 +180,8 @@ export function shapePath(shape: ShapeRecipe, size?: Size): PathData {
   };
 }
 
-/**
- * Whether `path` is what G writes for `shape` in a frame of `size`: the same verbs, bit-equal
- * points, `nonzero`.
- */
-export function inStep(path: PathData, shape: ShapeRecipe, size?: Size): boolean {
-  const made = shapePath(shape, size);
+/** Whether two paths have the same verbs, bit-equal points and the same fill rule. */
+function samePath(path: PathData, made: PathData): boolean {
   return (
     path.fillRule === made.fillRule &&
     path.verbs.length === made.verbs.length &&
@@ -193,6 +189,11 @@ export function inStep(path: PathData, shape: ShapeRecipe, size?: Size): boolean
     path.points.length === made.points.length &&
     path.points.every((value, i) => Object.is(value, made.points[i]))
   );
+}
+
+/** Whether `path` is what G writes for `shape` in a frame of `size`. */
+export function inStep(path: PathData, shape: ShapeRecipe, size?: Size): boolean {
+  return samePath(path, shapePath(shape, size));
 }
 
 /** Whether two recipes have the same values and flips. */
@@ -211,8 +212,9 @@ export function isRoundedPolygon(node: NodeV8): node is PathNodeV8 & Readonly<{ 
 
 /** `node` with the points G gives for its frame; itself unless a rounded polygon out of step. */
 export function followFrame<T extends NodeV8>(node: T): T {
-  if (!isRoundedPolygon(node) || inStep(node.path, node.shape, node.frame)) return node;
-  return { ...node, path: shapePath(node.shape, node.frame) };
+  if (!isRoundedPolygon(node)) return node;
+  const path = shapePath(node.shape, node.frame);
+  return samePath(node.path, path) ? node : { ...node, path };
 }
 
 /**

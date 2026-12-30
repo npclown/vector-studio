@@ -14,6 +14,7 @@ import { buildExportScene, exportSceneToSvg } from '../../packages/editor-core/s
 import { boundsOf, hitsAt } from '../../packages/editor-core/src/hit-test.js';
 import type { DocumentCommand } from '../../packages/editor-core/src/index.js';
 import { inStep, shapePath } from '../../packages/editor-core/src/shape-recipe.js';
+import { starExtension } from '../../packages/editor-core/src/star.js';
 import { visualBounds } from '../../packages/editor-core/src/visual-bounds.js';
 import { REVISION_RULES, requiredRevision } from '../../packages/model/src/format-revision.js';
 import { parseDocumentAt } from '../../packages/model/src/parse.js';
@@ -157,6 +158,19 @@ describe('V170-A10 the keys in the format', () => {
     bad('a', { ...arc(0, 90), radius: 0 });
   });
 
+  it('are stored where the drawn radius stays the same, and an equal recipe is no edit', () => {
+    const editor = editorOn(documentWith({ p: shaped(round(5, 1000), box(0, 0, 60, 60)) }));
+    const set = { type: 'setNodeShape', id: 'p', shape: round(5, 2000) } as const;
+    const { path } = pathNode(documentOf(editor), 'p');
+    ok(editor, set);
+    const next = documentOf(editor);
+    expect(pathNode(next, 'p')).toMatchObject({ shape: round(5, 2000), path });
+    const depth = editor.getSnapshot().history.undoDepth;
+    ok(editor, set);
+    expect(documentOf(editor)).toBe(next);
+    expect(editor.getSnapshot().history.undoDepth).toBe(depth);
+  });
+
   it('are taken by `ext.star.create`, which writes the key only above 0', () => {
     const editor = editorOn(documentWith({}));
     const create = (args: object) =>
@@ -175,6 +189,9 @@ describe('V170-A10 the keys in the format', () => {
     expect(dataOf({})).toEqual(plain);
     expect(create({ cornerRadius: -1 }).ok).toBe(false);
     expect(create({ cornerRadius: '7' }).ok).toBe(false);
+    const { validate } = starExtension.nodeTypes![0]!;
+    expect(validate({ ...plain, cornerRadius: 7 })).toBe(true);
+    expect(validate({ ...plain, cornerRadius: Infinity })).toBe(false);
   });
 });
 
@@ -207,6 +224,7 @@ describe('V170-A12 a rounded polygon follows its frame', () => {
     s: symbol({ e: shaped(round(6, 4), inner) }, box(0, 500, 100, 80)),
     same: instance('s', box(200, 500, 100, 80)),
     wide: instance('s', box(400, 500, 250, 80)),
+    tall: instance('s', box(900, 500, 100, 200)),
     flipped: instance('s', { ...box(700, 500, 100, 80), flipX: true }),
     outer: symbol(
       { nested: instance('s', { ...box(0, 0, 50, 90), ...BOTH }) },
@@ -221,11 +239,11 @@ describe('V170-A12 a rounded polygon follows its frame', () => {
   };
 
   it('starts in step, with circular corners in the copies of other sizes', () => {
-    expect(expectInStep(page)).toBe(11);
+    expect(expectInStep(page)).toBe(12);
     const { path } = pathNode(page, 'e');
     // At the component's size it has the component's very points.
     expect(copyOf(page, 'same')).toBe(page.nodes.e);
-    for (const id of ['wide', 'deep']) {
+    for (const id of ['wide', 'tall', 'deep']) {
       const copy = copyOf(page, id);
       expect(copy.path, id).not.toEqual(path);
       expect(copy.path, id).toEqual(shapePath(round(6, 4), copy.frame));
@@ -247,7 +265,7 @@ describe('V170-A12 a rounded polygon follows its frame', () => {
     const next = documentOf(editor);
     expect(pathNode(next, id).path).not.toEqual(pathNode(page, id).path);
     expect(pathNode(next, id).shape).toEqual(pathNode(page, id).shape);
-    expect(expectInStep(next)).toBe(11);
+    expect(expectInStep(next)).toBe(12);
     ok(editor, { type: 'undo' });
     expect(documentOf(editor)).toEqual(page);
     ok(editor, { type: 'redo' });
@@ -446,7 +464,7 @@ describe('V170-A12 a rounded polygon follows its frame', () => {
     ok(editor, { type: 'duplicateNodes', ids: ['p', 'g'] });
     ok(editor, { type: 'detachInstances', ids: ['wide', 'flipped'] });
     ok(editor, { type: 'duplicatePage', id: 'page-1' });
-    expect(expectInStep(documentOf(editor))).toBe(26);
+    expect(expectInStep(documentOf(editor))).toBe(28);
     ok(editor, { type: 'copy', ids: ['p', 'deep'] });
     const into = editorOn(documentWith({}));
     ok(into, { type: 'paste', text: editor.query({ type: 'clipboard' })! });
@@ -518,14 +536,20 @@ describe('V170-A13 what reads the rounded points', () => {
   });
 
   it('rounds a star in an instance in the size it has there', () => {
-    const [own, wide] = ['s', 'wide'].map((id) => {
+    const outline = (width: number) =>
+      custom(
+        documentWith({ s: star({ cornerRadius: 6 }, box(0, 0, width, 100)) }).nodes.s as never,
+      );
+    for (const [id, width] of [
+      ['s', 100],
+      ['i', 100],
+      ['wide', 200],
+    ] as const) {
       const made = JSON.stringify(
         [...drawn(page).nodes].filter(([key]) => key === id || key.startsWith(`${id}\u0000`)),
       );
-      return (made.match(/"cubic"/gu) ?? []).length;
-    });
-    expect(own).toBeGreaterThanOrEqual(15);
-    expect(wide).toBeGreaterThanOrEqual(10);
+      expect(made, id).toContain(JSON.stringify(outline(width)!.points));
+    }
   });
 
   it('draws a rounded star in an empty frame as a plain one', () => {
