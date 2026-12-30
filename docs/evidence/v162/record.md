@@ -320,7 +320,7 @@ Independent review of the diff at 92ad63ff: READY WITH FOLLOW-UPS, no blocking f
 
 ## L7 (the studio's own words and the choice of a language), cloud, 2026-12-30 KST
 
-Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geometry WASM built. "The base" is main 5a66e884.
+Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geometry WASM built. "The base" is main 5a66e884. The results are those of the first commit, 224329a7, unless a row or the review names another. After the style of the padding sign (54dfd426) these ran again: v62, v78, v146 and v148, 41 passed; the 1,123 unit tests that read `ui`, of which two passed their time limit of 5 s beside other runs and pass alone; `format:check`, `lint`, `typecheck` and `build`; CI runs every unit test.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
@@ -335,7 +335,7 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geom
 | `pnpm test:unit` | A01 | 12,663 passed, 20 skipped, 0 failed. The test files changed are V-162's own |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed. Three files join the list of `tsconfig.json`, since tests import them |
 | `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
-| Main PC, headed Chrome and Edge | A01, A03 to A06 | NOT RUN yet; it follows the review, with `pnpm test:headed --tier 2` and the v* suites. The result goes to the pull request |
+| Main PC, headed Chrome and Edge | A01, A03 to A06 | `test:v162-theme` at f2af9779: 239 of 244, the same in a second run; the causes stand below. OWED at the final code (54dfd426; later commits change documents only): `test:v162-theme`, `pnpm test:headed --tier 2` and the v* suites. Their results go to the pull request |
 
 ![The Korean studio with a frame selected, light](l7-korean-light.png)
 
@@ -346,7 +346,7 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geom
 ### What the screen showed
 
 - The older layout's toolbar broke Korean names inside a word at 1280 px; its buttons now break between words, which changes nothing in English.
-- The first headed run (v162-theme at f2af9779, Chrome and Edge: 239 of 244) found the padding signs 상, 우, 하 and 좌 1 px wider than their box with the fonts of Windows. In `property-panel.tsx` the box now has 12 px as its `flex-basis` in place of its `width`, so it grows with a wider sign; the box of every element of the English panel is as before. The fifth failure was the test's own: it did not know the address `edge://`.
+- The first headed run (v162-theme at f2af9779, Chrome and Edge: 239 of 244) found the padding signs 상, 우, 하 and 좌 1 px wider than their box with the fonts of Windows. In `property-panel.tsx` the box now has 12 px as its `flex-basis` in place of its `width`, so it grows with a wider sign; at the studio's font size the box of every element of the English panel is as before. W in the Transform grid keeps its `width`: it fits on Windows, and a change could move the English panel. The fifth failure was the test's own: it did not know the address `edge://`.
 - The note under Language touched the title of Theme; the second group has a margin.
 
 ### Limits
@@ -361,4 +361,4 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geom
 
 ### Review
 
-Independent review of the evidence at cde1336e: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the 172 English strings with the base by an own script and ran `preferences.spec.ts` and `korean.spec.ts`. Applied: a long Korean file name without spaces left the Files dialog, since Korean text breaks between words only; it now breaks where it must, with a test. Clearer Korean for a file saved in another tab and one word for "Copied"; the panel's new mount in the guide; four more limits above. Not applied: the entries of an open command search and the names in the check for English words, both listed as limits. No review after these edits.
+Independent review of the evidence at cde1336e: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the 172 English strings with the base by an own script and ran `preferences.spec.ts` and `korean.spec.ts`. Applied: a long Korean file name without spaces left the Files dialog, since Korean text breaks between words only; it now breaks where it must, with a test. Clearer Korean for a file saved in another tab and one word for "Copied"; the panel's new mount in the guide; four more limits above. Not applied: the entries of an open command search and the names in the check for English words, both listed as limits. A second reviewer read the difference up to 54dfd426, with the repairs after the headed run: READY WITH FOLLOW-UPS, no blocking finding; the English padding grid was measured at six widths and without the studio's stylesheet, with no difference. Its two findings on this record are applied; no review after them.
