@@ -578,6 +578,13 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     // V-171: the sections of an exposed button, and of an icon that shows a variant.
     ok(components, { type: 'setInstanceExposed', ids: ['btn', 'ico'], exposed: true });
     ok(components, overrideCommand('two', 'ico', { symbol: 'chipL' }));
+    // And a swap property with a preferred component.
+    ok(components, {
+      type: 'setPreferredValues',
+      id: 'button',
+      property: 's',
+      values: ['star'],
+    });
     for (const [name, editor] of [
       ['components', components],
       ['shapes', layered()],
@@ -651,7 +658,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
       // Shown after a press; the next test and the browser test look at them, at the ZIP file's only the
       // source test above.
       ...['path.simplifyNote', 'export.artboards', 'export.nothing', 'export.failed'],
-      ...['export.noneSaved', 'export.changed'],
+      ...['export.noneSaved', 'export.changed', 'property.prefer'],
       ...['export.pdfTooLarge', 'export.imageTooLarge', 'export.zipTooLarge'],
       // A path of one point, and a flip of a layer whose type an extension draws.
       ...['path.points.one', 'transform.flipNote'],

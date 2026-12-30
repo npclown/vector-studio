@@ -144,6 +144,26 @@ test('V159-A4 a drag changes the order, and instances show it', async ({ page })
   await expect.poll(async () => (await read(page, source).catch(() => null))?.order).toBe('B C A');
 });
 
+test('V171-A12 a drag with the list of preferred values open', async ({ page }) => {
+  const { source } = await open(page);
+  const menu = panel(page).getByTestId('component-property-preferred');
+  const values = panel(page).getByTestId('component-property-preferred-list');
+  await menu.selectOption('C');
+  await expect(values).toBeVisible();
+  const before = await read(page, source);
+  await drag(page, 'C', await edge(page, 'A', 'top'));
+  await expect(row(page, 'A')).toHaveAttribute('data-property-drop', 'before');
+  await page.mouse.up();
+  expect(await read(page, source)).toEqual({ order: 'C A B', undo: before.undo + 1 });
+  // Past the last row, just above the menu below the list.
+  const box = (await menu.boundingBox())!;
+  await drag(page, 'C', { x: box.x + 20, y: (await edge(page, 'B', 'bottom')).y + 8 });
+  await page.mouse.up();
+  expect(await read(page, source)).toEqual({ order: 'A B C', undo: before.undo + 2 });
+  await expect(menu.locator('option:checked')).toHaveText('C');
+  await expect(values).toBeVisible();
+});
+
 test('V159-A5 drags that change nothing', async ({ page }) => {
   const { source, ids } = await open(page);
   await handle(page, 'B').scrollIntoViewIfNeeded();

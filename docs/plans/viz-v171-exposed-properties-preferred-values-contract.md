@@ -89,11 +89,11 @@ The studio criteria have a new spec, `tests/v171-exposed-preferred/`, with its o
 | `exposed.value` | Property {name} of {layer} | 속성 {name}: {layer} |
 | `exposed.reset` | Reset property {name} of {layer} | 속성 {name} 초기화: {layer} |
 | `property.preferred` | Preferred values | 선호 값 |
-| `property.prefer` | Prefer {component} for {name} | {name}에 {component} 선호 |
+| `property.prefer` | Prefer {component} for {name} | {component} 선호: {name} |
 | `property.group.preferred` | Preferred | 선호 |
-| `property.group.other` | Other components | 다른 컴포넌트 |
+| `property.group.others` | Other components | 다른 컴포넌트 |
 
-Amended in U2 (2026-12-31): the five Korean `exposed.*` strings put the layer's name after a colon. As first written ("{layer}의 속성") they broke V162-L7, which allows no particle after a name and which the unit test of the catalogues checks.
+Amended in U2 (2026-12-31): the five Korean `exposed.*` strings put the layer's name after a colon. As first written ("{layer}의 속성") they broke V162-L7, which allows no particle after a name and which the unit test of the catalogues checks. Amended in U3 (2026-12-31) for the same rule: the Korean `property.prefer` was "{name}에 {component} 선호"; and `property.group.others` was `property.group.other`, an ending that the catalogues keep for the plural of a number.
 
 | ID | Criterion | Evidence | Unit |
 | --- | --- | --- | --- |
@@ -167,3 +167,4 @@ Hard to undo once documents are saved: the name `exposed`, its only value `true`
 - 2026-12-31 (KST): independent contract review r3 at 6002f58 (fresh context, the whole file against the code; nothing run), READY WITH FOLLOW-UPS, no blocking finding; round 2's two findings closed (the ID draw skips every ID of the document before the command; K3 can be computed at the end of `Draft.finish`'s structural steps, which every command that removes a component reaches). Two should-fix and four nits applied: a list that K4 empties loses its key; "listed already" means the ID itself; the Korean legend; a cut and paste disclosed; the menu after an undo; A12's evidence. No review after these last edits. Never checked by any review: V-146's committed control list and base heights against the new controls, the 239 px width, the Korean words, V-170 U2's unmerged code, and how Figma behaves. Nothing was run in any round, since no code exists.
 - 2026-12-31 (KST): U1 implemented ([evidence](../evidence/v171/record.md)), with format revision 27 on top of V-170 U2.
 - 2026-12-31 (KST): U2 implemented ([evidence](../evidence/v171/record.md)). The Korean `exposed.*` words of W1 changed to keep V162-L7; nothing else of the contract did.
+- 2026-12-31 (KST): U3 implemented ([evidence](../evidence/v171/record.md)). One Korean word and one key of W1 changed; nothing else of the contract did.
