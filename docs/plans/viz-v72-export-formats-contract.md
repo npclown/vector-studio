@@ -82,7 +82,7 @@ An export without a kept background blur gives the same SVG text as before.
 
 ## 6. UI (`ui`)
 
-**V72-U1.** The format choice lists PNG, JPEG, SVG, PDF; the scale is disabled for SVG and PDF. With two or more targets a checkbox, off at first, reads `Each artboard separately` with nothing selected and `Each layer separately` with a selection. With fewer than two targets the box is gone and the export is a single one. Checked, the button reads `Export <n> artboards` or `Export <n> layers` (visible targets), and its title is the file name. V45-U1's note adds up the omissions and reads `Background blur is left out of SVG (<n> layers). Use PNG to keep it.` as before.
+**V72-U1.** The format choice lists PNG, JPEG, SVG, PDF; the scale is disabled for SVG and PDF. With two or more targets a checkbox, off at first, reads `Each artboard separately` with nothing selected and `Each layer separately` with a selection. With fewer than two targets the box is gone and the export is a single one. Checked, the button reads `Export <n> artboards` or `Export <n> layers` (visible targets), and its title is the file name. V45-U1's note adds up the omissions and reads `Background blur is left out of SVG (<n> layers). Use PNG to keep it.` as before. Since V-165 U2 (2026-12-30) this holds for no selection and for layers without export settings ([V-165 contract](viz-v165-export-settings-contract.md#5-the-export-section-u2-u3)).
 
 ## 7. Acceptance criteria
 
