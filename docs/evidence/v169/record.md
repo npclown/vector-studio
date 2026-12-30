@@ -110,7 +110,7 @@ NOT RUN: headed Chrome and Edge on the main PC, until its counts arrive. No test
 
 V-168's record names two tests that failed by timing on the main PC.
 
-- "V162-L2 a mounted toolbar and its lines follow the language" now stops the page's clock, so the lines that show for 4 s stay. With a wait of 6 s put before the change of language, the old test failed in 6 of 6 runs and the new one passed in 6 of 6.
+- "V162-L2 a mounted toolbar and its lines follow the language" now stops the page's clock, so the lines that show for 4 s stay. With a wait of 6 s put before the change of language, the old test failed in 6 of 6 runs and the new one passed in 6 of 6. The first repair paused the clock at 1 s and failed once on the main PC at 7a4af8c3 ("Cannot fast-forward to the past"), where opening the page took longer than that. It now pauses at an hour. With a wait of 3 s put before the pause the first repair failed in 5 of 5 runs, and the present test passed in 5 of 5 with both waits.
 - The file list's surface, which the light, dark and Korean specs share, now waits for the row of the file and not only for the dialog. It passed 5 of 5 times in each of the light and dark specs. The failure itself was not reproduced here.
 
 ### Hand check

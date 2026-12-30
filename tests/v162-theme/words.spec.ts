@@ -125,7 +125,8 @@ test('V162-L2 a mounted toolbar and its lines follow the language', async ({ pag
   // The refusal and the notice show for 4 s, so the page's time stands still.
   await page.clock.install({ time: 0 });
   await page.goto('about:blank');
-  await page.clock.pauseAt(1000);
+  // It runs until here, however long the page takes to open; the hour is past any such time.
+  await page.clock.pauseAt(3_600_000);
   await page.setContent('<div id="root"></div>');
   await page.addScriptTag({ content: script });
   const select = page.getByTestId('tool-select');
