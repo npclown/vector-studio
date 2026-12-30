@@ -10,6 +10,8 @@ Amended 2026-12-30 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U
 
 Amended 2026-12-30 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U3: a text with a run that has a letter spacing of its own equals no text style, and applying or following a style removes such values (S2, E1, E3; V161-R4).
 
+Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U1: a `typography` in an instance's overrides may name a text style and then holds its values (S2; V172-S2); `updateTextStyle` rewrites and `removeTextStyle` frees it on every instance (E3; V172-K2). E5 is unchanged: it is about the runs of text overrides.
+
 A text style is a third table beside colour styles and variables, and applying one is a V-39 binding. Every V-39 rule holds for it unless this contract says otherwise. As there, a styled text keeps its concrete values, so the projector, layout, renderer and exports do not change.
 
 ## 1. What a user can do

@@ -129,6 +129,12 @@ export {
   ARROWS,
   pathEnds,
   /**
+   * How a text layer of an instance shows, before the scale of the instance: the text, the
+   * typography that the instances above it give it and its text style (V-172 contract, V172-X1
+   * and X5).
+   */
+  layerTypography,
+  /**
    * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
    * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
    */
@@ -265,6 +271,7 @@ export type {
   JsonValue,
   KeyBinding,
   LayerBlurEffect,
+  LayerTypography,
   LayoutLimits,
   LayoutLimitsPatch,
   LayoutSizing,
@@ -293,6 +300,7 @@ export type {
   NodeLock,
   NodeLayoutGrids,
   NodeOverride,
+  OverrideTypography,
   NodePropertyRefs,
   NodeSizing,
   NodeProps,

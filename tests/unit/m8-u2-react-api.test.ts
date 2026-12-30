@@ -175,6 +175,8 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'isSvgFile',
       // V-161 (text links, K1).
       'isTextLink',
+      // V-172 (text styles in instances, X1).
+      'layerTypography',
       // V-122 (nested instances, V122-U6).
       'overridePath',
       // V-169 (first on top, Z1): the order in which children are drawn.
@@ -218,6 +220,7 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'extensionCommand',
       'imageAdjustCoefficients',
       'isTextLink',
+      'layerTypography',
       'overridePath',
       'paintOrder',
       'pathEnds',
