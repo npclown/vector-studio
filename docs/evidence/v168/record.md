@@ -16,7 +16,7 @@ Linux container, no GPU, Node 24.22.1. The unit suite, the static checks, the V1
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A10 | passed |
 | `test:v71-swiftshader -g V168`, 17 fixtures at two zooms | A08 as amended | passed ([pictures](u1-swiftshader.png)); 7 single pixels let pass in 4 of 34 pictures, at most 4 in one |
 | `test:v30-export -g V168`, PNG and SVG at 1x and 2x | A09 | passed; worst 0.5/255 |
-| `test:v30-export`, the other 129 tests | A09, A10 | 123 passed, 6 failed: V45-A03/A05 (five scenes) and V45-A05b, shadows and blurs, which fail with the same values at 98593039 in this container; the main PC decides |
+| `test:v30-export`, the other 129 tests | A09, A10 | 123 passed, 6 failed: V45-A03/A05 (five scenes) and V45-A05b, shadows and blurs, which fail with the same values at 98593039 in this container and pass on the main PC |
 | `tooling/compare-export-pdf.py`, scene `arrowheads` | A09 | passed; worst pixel 2.0/255, worst block 2.1/255; the other scenes passed too |
 | `test:v75-outline-simplify`, `test:v86-multiple-strokes`, `test:v54-copy-style`, `test:v160-copy-as-css`, `test:v37-next-host`, `test:m8-next-host`, headless | A10 | 5, 1, 1, 6, 1 and 18 passed |
 
@@ -44,7 +44,17 @@ A05's times in this container, medians of five rounds, in ms:
 | Solid | 20.2 | 107.9 |
 | Dash 4 and 4 | 32.7 | 221.0 |
 
-NOT RUN: headed Chrome and Edge, which need the main PC's GPU.
+Main PC, headed Chrome and Edge at 32457c16, 2026-12-30 22:35 to 23:16 KST, first run, 348 of 348 passed:
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/gpu/v71-stroke-position.spec.ts` with `playwright.gpu.config.ts` | A08 as amended | 8 passed in Chrome; with `VS_GPU_EDGE=1` 8 and 8; "V168-A08" passed in both browsers |
+| `test:v30-export`, with "V168-A09" and the V45 tests that fail in the cloud container | A09, A10 | 131 passed in each browser |
+| `test:v75-outline-simplify`, `test:v86-multiple-strokes`, `test:v54-copy-style`, `test:v37-next-host`, `test:m8-next-host` (with `M8_N3_BASELINE`) | A10 | 5, 1, 1, 1 and 18 passed in each browser |
+| `test:v160-copy-as-css` without V160-A6 | A10 | 5 passed in each browser |
+| "V160-A6" of `test:v160-copy-as-css` | A10 | NOT RUN: it uses the PC's clipboard and waits for the user's yes; it passed headless above |
+
+The run differed from the committed setup in the port (4196), `--trace off` and a geometry WASM copied from the main checkout.
 
 The PDF scene `arrowheads` was changed once: with two strokes that end in circles it differed by 25/255 on one edge pixel, where the two discs touch at the tip and the thin rest of the wider one is smoothed differently. That path now ends in a "Line" head; A09 checks two strokes with filled heads in PNG and SVG.
 
