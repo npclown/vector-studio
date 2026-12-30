@@ -83,10 +83,10 @@ describe('V166-A06 one locked layer', () => {
   });
 
   it('a path scales by its curve box, which is inside its frame', () => {
-    // The curve spans the upper three quarters of the frame.
+    // The curve spans the lower three quarters of the frame.
     const path = {
       verbs: ['move', 'cubic'],
-      points: [0, 0, 0, 1, 1, 1, 1, 0],
+      points: [0, 1, 0, 0, 1, 0, 1, 1],
       fillRule: 'nonzero',
     };
     const editor = editorOn(
@@ -98,6 +98,9 @@ describe('V166-A06 one locked layer', () => {
     type(editor, 'height', 90);
     near(targetOf(editor).box, { x: before.x, y: before.y, width: 150, height: 90 });
     near(frameOf(editor, 'p'), { width: 150, height: 120 });
+    type(editor, 'width', 50);
+    near(targetOf(editor).box, { x: before.x, y: before.y, width: 50, height: 30 });
+    near(frameOf(editor, 'p'), { width: 50, height: 40 });
   });
 
   it('takes the ratio from the size itself, not from the two decimals a field shows', () => {

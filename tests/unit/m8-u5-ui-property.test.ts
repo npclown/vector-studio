@@ -652,7 +652,8 @@ describe('M8-A11 markup: one node editable, several read-only (V-25: transform a
         `<div role="group" aria-label="${name}" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><span>${name}</span><button type="button">Reset text</button></div>`,
       );
     // E41-U7: the Effects section's add buttons carry test IDs; they are not section 7.3's, nor
-    // are V-53's flip buttons, V-166's ratio lock, V-88's Effect style menu and V-147's variable buttons.
+    // are V-53's flip buttons, V-166's ratio lock, V-88's Effect style menu and V-147's variable
+    // buttons.
     const buttons = (html.match(/<button[^>]*>/gu) ?? []).filter(
       (tag) =>
         !/data-testid="(?:effects-add|instance-layer|flip|aspect|effect-style|bind)-/u.test(tag),

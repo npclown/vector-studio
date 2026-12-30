@@ -45,7 +45,7 @@ Linux container, no GPU, Node 24.22.1, headless Chromium, on main 811dd920. The 
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/unit/v166-aspect-lock-panel.test.ts` | A06 | passed |
+| `tests/unit/v166-aspect-lock-panel.test.ts` | A06 | 20 passed |
 | `test:v166-aspect-lock` | A07 | 5 passed |
 | The section's height and the widths of W and H at 811dd920, read by the same spec from a build of it | A07 | 120.5625, 82.5 and 84.40625 px, equal to this build's in both languages and both states. The spec itself compares the section with and without the button, so it needs no older build |
 | `tests/unit/v146-panel-order.test.ts` with the button in its list, `tests/unit/v162-words.test.ts` with a locked layer among its selections, so that both words are read | A06, A08 | passed |
@@ -56,5 +56,7 @@ Linux container, no GPU, Node 24.22.1, headless Chromium, on main 811dd920. The 
 The whole unit suite ran once: 12,860 passed, 20 skipped, 1 failed, the count of buttons without a test ID in `m8-u5-ui-property.test.ts`, which now leaves the new button out as it does the flip buttons; that file then passed. `format:check`, `lint`, `typecheck`, `check:boundaries` and `build` passed.
 
 The user's hand check (P5) is `v166/hand-checks-ko.md` in the project files; its steps were walked through once in the Korean studio of this build, headless, and gave the numbers it names.
+
+Independent code review at 5cd59af1: READY WITH FOLLOW-UPS, no blocking finding; it broke 21 rules one at a time in a scratch copy. Applied: the path of A06 has its curve below the top of its frame and takes W too, since the offset of its box was untested; a pointer in the V-146 contract; words of the hand check. With the lock on it also tried the arrow keys, `50%`, `200*2` and a drag of the name W, which no test repeats: all kept the ratio.
 
 Headed Chrome and Edge on the main PC: NOT RUN yet.
