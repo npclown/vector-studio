@@ -777,10 +777,11 @@ export type LineNodeV8 = LineNodeV6 &
  * V-131 contract (docs/plans/viz-v131-editable-polygons-arcs-contract.md), V131-S1: the shape a
  * path was made from, a polygon by its sides or an arc of the ellipse in the frame by its angles
  * (degrees, clockwise from three o'clock) and the ratio of its inner to its outer radius. The
- * path stays what is drawn; `flipX` and `flipY` say on which axes it was mirrored.
+ * path stays what is drawn; `flipX` and `flipY` say on which axes it was mirrored. A polygon's
+ * `radius` (V-170 contract, V170-P1) rounds every corner, in page units, above 0; absent is none.
  */
 export type ShapeRecipe = (
-  | Readonly<{ kind: 'polygon'; sides: number }>
+  | Readonly<{ kind: 'polygon'; sides: number; radius?: number }>
   | Readonly<{ kind: 'arc'; start: number; sweep: number; ratio: number }>
 ) &
   Readonly<{ flipX?: true; flipY?: true }>;

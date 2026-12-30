@@ -142,6 +142,11 @@ export function scaleFields(node: NodeV8, k: number): NodeV8 {
   if ('cornerRadii' in node && node.cornerRadii !== undefined) {
     next.cornerRadii = node.cornerRadii.map((radius) => radius * k);
   }
+  // V170-P4: a product that is not above 0 is no radius.
+  if (node.type === 'path' && node.shape?.kind === 'polygon' && node.shape.radius !== undefined) {
+    const { radius, ...sharp } = node.shape;
+    next.shape = radius * k > 0 ? { ...node.shape, radius: radius * k } : sharp;
+  }
   if (node.effects.length > 0) next.effects = node.effects.map((effect) => scaledEffect(effect, k));
   if (node.type === 'text') {
     next.runs = scaledRuns(node.runs, k);

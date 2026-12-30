@@ -1,7 +1,17 @@
-import type { PathData, PathNodeV8, PathVerb, ShapeRecipe } from '@vector-studio/model';
+import {
+  validateShapeRecipe,
+  type NodeV8,
+  type PathData,
+  type PathNodeV8,
+  type PathVerb,
+  type ShapeRecipe,
+} from '@vector-studio/model';
+import type { Size } from './resize.js';
+import { rounded } from './rounded-corners.js';
 
 // V-131 contract (docs/plans/viz-v131-editable-polygons-arcs-contract.md): the generator G of
-// section 4, which writes the path of a recipe, and the shown values of an arc (S5).
+// section 4, which writes the path of a recipe, and the shown values of an arc (S5). The points of a
+// polygon with a radius depend on its frame's size too (V-170 contract, V170-P4).
 
 /** The recipe of a part of an ellipse. */
 export type ArcRecipe = Extract<ShapeRecipe, { kind: 'arc' }>;
@@ -137,17 +147,31 @@ function arcOutline({ start, sweep, ratio }: ArcRecipe): Outline {
   return outline;
 }
 
-function polygonOutline(sides: number): Outline {
+type Polygon = Extract<ShapeRecipe, { kind: 'polygon' }>;
+
+function polygonOutline({ sides, radius }: Polygon, size: Size | undefined): Outline {
   const outline = new Outline();
-  polygonOffsets(sides).forEach((offset, i) => outline.to(i === 0 ? 'move' : 'line', offset));
+  const offsets = polygonOffsets(sides);
+  if (radius !== undefined && size !== undefined && size.width > 0 && size.height > 0) {
+    const { width, height } = size;
+    const vertices = offsets.map(({ x, y }) => ({ x: x * width, y: y * height }));
+    const { verbs, points } = rounded(vertices, radius, Math.max(width, height) / GRID);
+    outline.verbs.push(...verbs);
+    outline.points.push(...points.map((value, i) => unit(value / (i % 2 === 0 ? width : height))));
+    return outline;
+  }
+  offsets.forEach((offset, i) => outline.to(i === 0 ? 'move' : 'line', offset));
   outline.close();
   return outline;
 }
 
-/** G: the path of a valid recipe, in the unit box of its frame. */
-export function shapePath(shape: ShapeRecipe): PathData {
+/**
+ * G: the path of a valid recipe, in the unit box of its frame. `size` is the frame's, which only a
+ * polygon with a radius reads; without a width or a height its corners are sharp (V170-P4).
+ */
+export function shapePath(shape: ShapeRecipe, size?: Size): PathData {
   const { verbs, points } =
-    shape.kind === 'polygon' ? polygonOutline(shape.sides) : arcOutline(shape);
+    shape.kind === 'polygon' ? polygonOutline(shape, size) : arcOutline(shape);
   const { flipX, flipY } = shape;
   return {
     verbs,
@@ -156,9 +180,12 @@ export function shapePath(shape: ShapeRecipe): PathData {
   };
 }
 
-/** Whether `path` is what G writes for `shape`: the same verbs, bit-equal points, `nonzero`. */
-export function inStep(path: PathData, shape: ShapeRecipe): boolean {
-  const made = shapePath(shape);
+/**
+ * Whether `path` is what G writes for `shape` in a frame of `size`: the same verbs, bit-equal
+ * points, `nonzero`.
+ */
+export function inStep(path: PathData, shape: ShapeRecipe, size?: Size): boolean {
+  const made = shapePath(shape, size);
   return (
     path.fillRule === made.fillRule &&
     path.verbs.length === made.verbs.length &&
@@ -171,10 +198,35 @@ export function inStep(path: PathData, shape: ShapeRecipe): boolean {
 /** Whether two recipes have the same values and flips. */
 export function sameShape(a: ShapeRecipe, b: ShapeRecipe): boolean {
   if (a.flipX !== b.flipX || a.flipY !== b.flipY) return false;
-  if (a.kind === 'polygon' || b.kind === 'polygon') {
-    return a.kind === b.kind && (a as { sides: number }).sides === (b as { sides: number }).sides;
+  if (a.kind === 'polygon') {
+    return a.kind === b.kind && a.sides === b.sides && a.radius === b.radius;
   }
-  return a.start === b.start && a.sweep === b.sweep && a.ratio === b.ratio;
+  return b.kind === 'arc' && a.start === b.start && a.sweep === b.sweep && a.ratio === b.ratio;
+}
+
+/** Whether `node` is a polygon with a radius, whose points follow its frame (V170-P4). */
+export function isRoundedPolygon(node: NodeV8): node is PathNodeV8 & Readonly<{ shape: Polygon }> {
+  return node.type === 'path' && node.shape?.kind === 'polygon' && node.shape.radius !== undefined;
+}
+
+/** `node` with the points G gives for its frame; itself unless a rounded polygon out of step. */
+export function followFrame<T extends NodeV8>(node: T): T {
+  if (!isRoundedPolygon(node) || inStep(node.path, node.shape, node.frame)) return node;
+  return { ...node, path: shapePath(node.shape, node.frame) };
+}
+
+/**
+ * The recipe a command gives, read as the model reads one, but that a polygon's `radius` of 0 is
+ * none (V170-P1); null when it is refused.
+ */
+export function commandShape(value: unknown): ShapeRecipe | null {
+  let given = value;
+  if (typeof value === 'object' && value !== null) {
+    const { radius, ...rest } = value as Readonly<Record<string, unknown>>;
+    if (rest.kind === 'polygon' && radius === 0) given = rest;
+  }
+  const read = validateShapeRecipe(given);
+  return read.ok ? read.value : null;
 }
 
 /** The node without its recipe: a plain path (S3). */

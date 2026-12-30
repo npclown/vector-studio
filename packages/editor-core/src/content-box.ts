@@ -1,6 +1,7 @@
 import type { Frame, NodeV8, PathData } from '@vector-studio/model';
 import type { BooleanOutcome, BooleanResults } from './boolean-result.js';
 import { apply, boundsOfPoints, corners, localTransform } from './geometry.js';
+import { isRoundedPolygon } from './shape-recipe.js';
 import type { PagePoint } from './types.js';
 
 // V-26: the box the select tool shows and works with for a node. A path's frame is the bounding
@@ -131,14 +132,16 @@ export type NodeLookup = (id: string) => NodeV8 | undefined;
 
 /**
  * A path's curve box in its own axes, or null when the curve fills its frame. An arc has the box
- * of its whole ellipse, which is its frame (V131-R2).
+ * of its whole ellipse and a polygon with a radius that of its sharp one, both the frame (V131-R2,
+ * V170-P5).
  */
 function pathBox(node: Extract<NodeV8, { type: 'path' }>): Frame | null {
   // Cached by node object, so a group's cache sees the same box object while the path is unchanged.
   const cached = pathBoxes.get(node);
   if (cached !== undefined) return cached;
   let box: Frame | null = null;
-  const b = node.shape?.kind === 'arc' ? null : pathUnitBounds(node.path);
+  const framed = node.shape?.kind === 'arc' || isRoundedPolygon(node);
+  const b = framed ? null : pathUnitBounds(node.path);
   if (b !== null && !(b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 1)) {
     const [x0, y0, x1, y1] = b;
     const { width, height } = node.frame;

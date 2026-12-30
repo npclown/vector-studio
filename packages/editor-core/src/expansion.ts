@@ -74,6 +74,7 @@ import {
   shownNode,
   shownRoot,
 } from './shown-modes.js';
+import { followFrame } from './shape-recipe.js';
 import { nodeStrokes, overriddenStrokes, withStrokes, type RootAppearance } from './strokes.js';
 import type { TextLayouter } from './text.js';
 import {
@@ -783,6 +784,20 @@ function checkedCopies(objects: readonly NodeV8[], tree: WritableTree, check: Cu
 }
 
 /**
+ * `copies` of `sources`, as an instance shows them, with each rounded polygon of another size than
+ * its source's rounded again in its own frame; one of the same size keeps its points (V170-P4).
+ */
+function roundedCopies(copies: Copies, sources: readonly NodeV8[], check: CustomCheck): Copies {
+  if ('failed' in copies) return copies;
+  const next = copies.map((copy, i) => {
+    const { width, height } = sources[i]!.frame;
+    return copy.frame.width === width && copy.frame.height === height ? copy : followFrame(copy);
+  });
+  if (sameObjects(next, copies)) return copies;
+  return checkedCopies(copies, localTree(next), check);
+}
+
+/**
  * One expansion cache per editor (M7-X4), shared by the checks, the projector and hit testing:
  * a source is compared with its last state once per symbol per document, an instance's expansion
  * is recomputed only when the instance node or a node object of its source changed, and within a
@@ -1341,7 +1356,7 @@ export class ExpansionCache {
   /** The checked copies of a root layout in the instance's space, `mirror` applied last (V125-X3). */
   private rootCopies(
     { applied, nodes }: RootLayout,
-    { node: symbol }: SourceState,
+    { node: symbol, children }: SourceState,
     mirror: Mirror | null,
   ): Copies {
     if ('failed' in nodes) return nodes;
@@ -1351,7 +1366,11 @@ export class ExpansionCache {
         mirrorSymbolChild(tree, id, mirror.width, mirror.height, mirror.x, mirror.y);
       }
     }
-    return checkedCopies(applied, tree, this.check);
+    return roundedCopies(
+      checkedCopies(applied, tree, this.check),
+      children.flatMap(({ objects }) => objects),
+      this.check,
+    );
   }
 
   /**
@@ -1484,7 +1503,11 @@ export class ExpansionCache {
           nodes:
             'failed' in objects
               ? objects
-              : mapCopies(child.id, objects, sx, sy, mirror, this.check),
+              : roundedCopies(
+                  mapCopies(child.id, objects, sx, sy, mirror, this.check),
+                  child.objects,
+                  this.check,
+                ),
           generation,
         };
       }

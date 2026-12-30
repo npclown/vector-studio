@@ -57,3 +57,33 @@ It ran on ports 4196, 4217 and 4231, with `--trace off` and the geometry WASM of
 NOT RUN: V160-A6, which writes to the system clipboard and waits for the user's yes (it passed headless in the cloud); the observation of A09b, which the contract asks for in the cloud only.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U3.
+
+## U2 (corner radius of polygons and stars), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1. Written on U1's branch at b50ce698, then moved onto U1 with V-169 U3 (a3032813, whose tree is that of main fc96258c); "after the move" says which runs are of the moved code.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v170-shape-radius.test.ts` | A10, A12, A13 | 24 passed, after the move |
+| `tests/unit/v170-rounded-shapes.test.ts`: P3 written a second time from the contract's text and compared with `rounded`; 20,000 polygons and 20,000 stars on their grids; the five committed outlines of `tests/fixtures/v170/rounded-shapes.json` | A11 | passed, after the move |
+| `tests/unit/v170-shape-radius-random.test.ts`: 1,000 seeded sequences of all document commands, with undo and redo | A12 | passed, after the move |
+| `tests/unit/v131-shape-random.test.ts` as it was, before its command table moved to `tests/support/v131-random.ts`, and after | A12 | passed both times |
+| `tests/unit/v114-star-panel.test.ts` | A13 (T2) | passed, after the move |
+| `tests/geometry/v170-rounded-kernel.test.ts` and V-131's kernel file, on the kernel built here with Rust 1.94.1 | A13 | 30 passed, no refusal |
+| Each of the four places of P4 (the step in `finish`, the step in `layOut`, both kinds of expansion copies) taken out alone | A12 | tests fail each time |
+| `test:v108-scale-tool`, `test:v110-star-tool`, `test:v131-shapes`, `test:m8-next-host`, `test:v170-corners`, `test:v121-newer-documents`, headless on SwiftShader, before the move | A09 | 2, 1, 5, 18, 4 and 4 passed |
+| `vitest run`, the whole unit suite in two shards, after the move | A09 | 13,595 passed, 20 skipped |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build`, after the move | A09 | passed |
+| `git diff --stat fc96258c -- packages/contracts packages/renderer-core packages/renderer-webgpu packages/geometry-wasm` | K5 | empty |
+
+V-114 has no browser suite; its panel's test is the unit file above.
+
+### Review
+
+PENDING.
+
+### Main PC
+
+NOT RUN yet: headed Chrome and Edge.
+
+Nothing on screen changes in this unit, so there is no hand check: the controls are U3.

@@ -665,11 +665,16 @@ const SHAPE_KINDS: readonly ShapeRecipe['kind'][] = ['polygon', 'arc'];
 const MIN_SIDES = 3;
 const MAX_SIDES = 60;
 
-/** V131-S1: `kind`, then `sides` or `start, sweep, ratio`, then the flips, which are only `true`. */
+/**
+ * V131-S1: `kind`, then `sides` or `start, sweep, ratio`, then the flips, which are only `true`. A
+ * polygon may hold a `radius` above 0 after its `sides` (V170-P1).
+ */
 function readShapeRecipe(value: unknown, path: Path): ShapeRecipe {
   if (!isPlainObject(value)) invalid(path);
   const kind = readEnum(value.kind, SHAPE_KINDS, [...path, 'kind']);
-  const own = kind === 'polygon' ? ['sides'] : ['start', 'sweep', 'ratio'];
+  const isRounded = kind === 'polygon' && Object.hasOwn(value, 'radius');
+  const own =
+    kind === 'polygon' ? ['sides', ...(isRounded ? ['radius'] : [])] : ['start', 'sweep', 'ratio'];
   const flips = FLIP_KEYS.filter((key) => Object.hasOwn(value, key));
   const record = readRecord(value, ['kind', ...own, ...flips], path);
   const number = (key: string, min: number, max: number) =>
@@ -679,6 +684,11 @@ function readShapeRecipe(value: unknown, path: Path): ShapeRecipe {
     const sides = number('sides', MIN_SIDES, MAX_SIDES);
     if (!Number.isInteger(sides)) invalid([...path, 'sides']);
     shape = { kind, sides };
+    if (isRounded) {
+      const radius = number('radius', 0, Infinity);
+      if (radius === 0) invalid([...path, 'radius']);
+      shape = { ...shape, radius };
+    }
   } else {
     const start = number('start', 0, 360);
     if (start === 360) invalid([...path, 'start']);

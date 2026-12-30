@@ -28,8 +28,8 @@ export const CREATE_STAR = extensionCommand<StarCreateArgs>('ext.star.create');
 /** Where "Create star" puts its star; the host's `star` button keeps its own frame. */
 export const PANEL_STAR_FRAME = { x: 120, y: 120, width: 120, height: 120 } as const;
 
-/** A star's data as the `ext.star` extension stores it. */
-export type StarData = Readonly<{ points: number; innerRatio: number }>;
+/** A star's data as the `ext.star` extension stores it. The panel keeps `cornerRadius` (V170-T2). */
+export type StarData = Readonly<{ points: number; innerRatio: number; cornerRadius?: number }>;
 /** A star panel field. */
 export type StarField = 'points' | 'innerRatio';
 
@@ -38,10 +38,9 @@ export function starData(node: NodeV8 | null): StarData | null {
   if (node === null || node.type !== 'custom' || node.customType !== 'ext.star') return null;
   const data = node.data;
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return null;
-  const { points, innerRatio } = data as Record<string, unknown>;
-  return typeof points === 'number' && typeof innerRatio === 'number'
-    ? { points, innerRatio }
-    : null;
+  const { points, innerRatio, cornerRadius } = data as Record<string, unknown>;
+  if (typeof points !== 'number' || typeof innerRatio !== 'number') return null;
+  return { points, innerRatio, ...(typeof cornerRadius === 'number' ? { cornerRadius } : {}) };
 }
 
 /**

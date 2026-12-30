@@ -2,6 +2,8 @@
 
 Status: ADOPTED 2026-12-25, done (#681; record in section 7). Full tier (a tool name, user-visible behaviour, the top bar's layout). Visualization-track item [V-110](d9-visualization-track.md#status-index). The coordinator picked it from the ranked inventory under the user's request of 2026-12-24 to keep going overnight; the questions in section 5 take the recommended option (추천안 자동 채택 2026-12-25).
 
+Amended 2026-12-31 by [V-170](viz-v170-corner-smoothing-rounded-polygons-contract.md), unit U2: a star's data may hold a third key, `cornerRadius`, which `ext.star.create` takes and which rounds every corner of its outline (V170-P1, T1).
+
 A star could be made only by the "Create star" button of the `ext.star` sample panel, which the studio hides since V-62. This item adds a Star tool beside the polygon tool. The document format, the commands, the `ext.star` node type and its data, the scene contract, the renderer and every threshold stay as they are.
 
 ## 1. What a user can do

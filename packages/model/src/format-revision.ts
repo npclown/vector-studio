@@ -14,7 +14,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 25;
+export const FORMAT_REVISION = 26;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -308,6 +308,26 @@ function holdsCornerSmoothing({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/**
+ * V170-P2: whether a polygon or a star rounds its corners. A star's data is its extension's, but
+ * only the revision can tell a build before this one that the third key is newer, not damaged.
+ */
+function holdsShapeRadius({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type === 'path') {
+      if (node.shape?.kind === 'polygon' && node.shape.radius !== undefined) return true;
+    } else if (node.type === 'custom' && node.customType === 'ext.star') {
+      const { data } = node;
+      if (typeof data === 'object' && data !== null && Object.hasOwn(data, 'cornerRadius')) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -342,6 +362,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 23, item: 'V-168 arrowheads', uses: holdsArrowheads },
   { revision: 24, item: 'V-169 baseline, stroke room, first on top', uses: holdsLayoutOptions },
   { revision: 25, item: 'V-170 corner smoothing', uses: holdsCornerSmoothing },
+  { revision: 26, item: 'V-170 polygon and star corner radius', uses: holdsShapeRadius },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

@@ -2,6 +2,8 @@
 
 Status: ADOPTED 2026-12-25 (record in section 6). Full tier (two public functions of `ui`, user-visible behaviour). Visualization-track item [V-114](d9-visualization-track.md#status-index), a follow-up of [V-110](viz-v110-star-tool-contract.md), whose section 6 listed both points. The coordinator picked it under the user's request of 2026-12-24 to keep going overnight; the questions in section 4 take the recommended option (추천안 자동 채택 2026-12-25).
 
+Amended 2026-12-31 by [V-170](viz-v170-corner-smoothing-rounded-polygons-contract.md), unit U2: a change of "Points" or "Inner ratio" keeps the star's `cornerRadius` (V170-T2).
+
 The star panel's two fields were plain text fields: they took one number, and the inner ratio as a factor such as 0.5, while the property panel's fields take calculations and show such values in percent (V-92, V-99). The layer list called a star "custom". The document format, the commands, the `ext.star` node type and its data stay as they are.
 
 ## 1. What a user can do

@@ -96,6 +96,7 @@ import {
   subtree,
   treeDepth,
 } from './tree.js';
+import { followFrame } from './shape-recipe.js';
 import type { CommandResult, EditorErrorCode } from './types.js';
 
 // The edit draft: a mutable copy of a document that one command changes, then validates and
@@ -549,6 +550,7 @@ export class Draft implements WritableTree {
       if (error instanceof NoTextLayoutError) return fail('editor.no-text-layout');
       throw error;
     }
+    this.roundPolygons();
     this.detachBindings();
     const invalid = this.checkFields();
     if (invalid !== null) return invalid;
@@ -581,6 +583,7 @@ export class Draft implements WritableTree {
       if (text !== null) return text;
     } else if (this.textRefits.size > 0) onUnmeasured();
     this.refit(this.base, true, layout, undefined, onUnmeasured);
+    this.roundPolygons();
     const changed = [...this.unchecked];
     const invalid = this.checkFields();
     if (invalid !== null) return invalid;
@@ -589,6 +592,20 @@ export class Draft implements WritableTree {
       if (rejected !== null) return fail(rejected.code, nodePath(id, rejected.path));
     }
     return null;
+  }
+
+  /**
+   * V170-P4: each rounded polygon the edit wrote takes the points of its frame, whatever wrote that.
+   */
+  private roundPolygons(): void {
+    for (const id of this.touched) {
+      const node = this.nodes.get(id);
+      if (node === undefined) continue;
+      const next = followFrame(node);
+      if (next === node) continue;
+      this.nodes.set(id, next);
+      this.unchecked.add(id);
+    }
   }
 
   /** Holds the nodes set from derived values to the model's field rules. */
