@@ -36,3 +36,25 @@ Independent code review at 9872cf51: READY with follow-ups, no blocking finding;
 The whole suite and `lint` on the committed revision are CI's: Validate of pull request 818 passed at b04ac826 and at 61eb6d5b, the merge with main.
 
 Nothing on screen changes in this unit, so there is no screenshot and no hand check: the button and the W and H fields are U2.
+
+## U2 (the button, W and H), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, headless Chromium, on main 811dd920. The Transform section free and locked, in English and Korean, from `V166_SHOTS=<folder> pnpm test:v166-aspect-lock`:
+
+![The Transform section](u2-transform-section.png)
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v166-aspect-lock-panel.test.ts` | A06 | passed |
+| `test:v166-aspect-lock` | A07 | 5 passed |
+| The section's height and the widths of W and H at 811dd920, read by the same spec from a build of it | A07 | 120.5625, 82.5 and 84.40625 px, equal to this build's in both languages and both states. The spec itself compares the section with and without the button, so it needs no older build |
+| `tests/unit/v146-panel-order.test.ts` with the button in its list, `tests/unit/v162-words.test.ts` with a locked layer among its selections, so that both words are read | A06, A08 | passed |
+| `test:m8-next-host`, `test:v146-panel-layout` | A08 | 18 and 28 passed. The walk of the Tab key in v146 takes the button without a change, and its base heights are as they were |
+| `test:v162-theme` | A08 | 114 passed, 8 failed: "Korean fits" finds the sign W 13 px wide in a box of 12 px with this container's fonts, as V-162's record says for main |
+| `test:v53-flip`, `test:v57-canvas-focus`, `test:v62-panel-names`, `test:v92-number-fields`, `test:v131-shapes`, `test:v150-label-drag`, `test:v156-layer-commands`, `test:v164-field-keys` | the panel's neighbours | 5, 21, 6, 10, 5, 26, 7 and 22 passed |
+
+The whole unit suite ran once: 12,860 passed, 20 skipped, 1 failed, the count of buttons without a test ID in `m8-u5-ui-property.test.ts`, which now leaves the new button out as it does the flip buttons; that file then passed. `format:check`, `lint`, `typecheck`, `check:boundaries` and `build` passed.
+
+The user's hand check (P5) is `v166/hand-checks-ko.md` in the project files; its steps were walked through once in the Korean studio of this build, headless, and gave the numbers it names.
+
+Headed Chrome and Edge on the main PC: NOT RUN yet.
