@@ -133,3 +133,20 @@ Left open, both older than this unit or out of the panel's reach:
 - A radius below what a field shows (1e-7, from a host's command) reads as 0, and typing 0 then sends nothing.
 
 Second review (fresh context) at e7b5ebd4, after the merge of main 83184112 (#836): READY WITH FOLLOW-UPS, none blocking; its notes on this record and on the hand check are applied. It ran `test:v170-corners` (12) and `test:v150-label-drag` (26) on a build of that head, all passed. The other browser counts above come from a build made before that merge.
+
+### U3, headed on the main PC, 2026-12-31 KST
+
+Run by the thread that owns the PC, reported to this one: a fresh clone at d9c76f80, headed Chrome and Edge, 07:13 to 07:34 KST, 490 of 490 passed without a repeat. The counts are for each browser.
+
+| Suite | Passed | Suite | Passed |
+| --- | --- | --- | --- |
+| `test:v170-corners` | 12 | `test:v62-panel-names` | 5 |
+| `test:v146-panel-layout` | 14 | `test:v87-frame-corners` | 8 |
+| `test:v162-theme` | 122 | `test:v107-corner-handles` | 2 |
+| `test:v150-label-drag` | 26 | `test:v110-star-tool` | 1 |
+| `test:v92-number-fields` | 10 | `test:v131-shapes` | 5 |
+| `test:v164-field-keys` | 22 | `test:m8-next-host`, with the baseline | 18 |
+
+The two suites with failures in the cloud, `test:v162-theme` ("Korean fits" included) and `test:v107-corner-handles`, pass there. Differences from the committed setup: port 4196 for all but `v162`, `v107` and `v110`, `--trace off`, and the geometry WASM (570,676 bytes) copied from the main checkout. The PC was locked.
+
+After the merge of main d4338021 (V-171 U2, #839) at 1c35a155, headless in the cloud on a build of that commit: `test:v170-corners` 12, `test:v150-label-drag` 26, `test:v146-panel-layout` 28 and `test:v171-exposed-preferred` 4 passed. The headed counts at that commit are in the pull request (#837).
