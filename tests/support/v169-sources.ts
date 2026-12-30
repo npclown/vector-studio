@@ -27,7 +27,7 @@ import {
 
 const inside = (width: number, more: object = {}) => stroke(width, { align: 'inside', ...more });
 
-/** A button whose dot stands on its bottom edge, where a baseline row has an instance until U3. */
+/** A button whose dot stands on its bottom edge, where a baseline row has a flipped instance of it. */
 const button = (size: number, x: number) =>
   symbol(
     { [`dot${size}`]: shape(6, 6), [`label${size}`]: words('Go', size) },

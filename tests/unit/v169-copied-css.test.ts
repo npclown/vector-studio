@@ -136,21 +136,44 @@ describe('V169-A08 a baseline row (C2)', () => {
     expect(rule(nodes(item(), item(turn)), 'n').notes).toEqual([]);
   });
 
-  it('notes an instance of a component with auto layout, until U3', () => {
-    const NOTE = 'the baseline of an instance (a page takes that of its content)';
-    const nodes = (own: Values): Nodes => ({
+  it('notes a flipped instance of a component with auto layout', () => {
+    const NOTE = 'the baseline of a flipped instance (a page takes that of its content)';
+    const nodes = (own: Values, more: Values): Nodes => ({
       ...holder(base, {
-        i: instance(box(0, 0, 40, 20), 'c'),
+        i: instance(box(0, 0, 40, 20), 'c', more),
         n: frameOf(box(0, 0, 60, 40), ['j'], layout()),
         z: item(),
       }),
-      j: instance(box(0, 0, 40, 20), 'c'),
+      j: instance(box(0, 0, 40, 20), 'c', more),
       c: container('symbol', box(300, 0, 40, 20), ['w'], own),
       w: item(),
     });
-    expect(rule(nodes(layout()), 'i').notes).toEqual([NOTE]);
-    expect(rule(nodes(layout()), 'n').notes).toEqual([NOTE]);
-    expect(rule(nodes({}), 'i').notes).toEqual([]);
+    for (const flip of [{ flipX: true }, { flipY: true }]) {
+      expect(rule(nodes(layout(), flip), 'i').notes).toContain(NOTE);
+      expect(rule(nodes(layout(), flip), 'n').notes).toEqual([NOTE]);
+      expect(rule(nodes({}, flip), 'i').notes).not.toContain(NOTE);
+    }
+    expect(rule(nodes(layout(), {}), 'i').notes).toEqual([]);
+    expect(rule(nodes(layout(), {}), 'n').notes).toEqual([]);
+  });
+
+  it('notes what gives the line inside an instance', () => {
+    const nodes = (first: Nodes[string], own: Values = {}): Nodes => ({
+      ...holder(base, { i: instance(box(0, 0, 40, 20), 'c'), z: item() }),
+      c: container('symbol', box(300, 0, 40, 20), ['w', 'v'], { ...layout(), ...own }),
+      w: first,
+      v: item(),
+    });
+    const notes = (...of: Parameters<typeof nodes>) => rule(nodes(...of), 'i').notes;
+    expect(notes(item({ rotation: Math.PI }))).toEqual([
+      'the baseline of a turned layer (a page keeps the unturned one)',
+    ]);
+    expect(notes(line(box(0, 0, 30, 0), [0, 0, 1, 0]))).toEqual(['the baseline of a line']);
+    const high = rectangle(box(0, 0, 10, 25));
+    expect(notes(high)).toEqual([
+      'the baseline of content outside its box (a page keeps it at the edge)',
+    ]);
+    expect(notes(high, { clipContent: false })).toEqual([]);
   });
 });
 

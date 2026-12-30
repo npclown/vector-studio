@@ -85,3 +85,37 @@ The timing command of V78-A09 there (Ryzen 7 3700X, Node 24.22.1), before the he
 The limited nest was slower in each of the three runs of U1, by about 19% between the medians (0.814 against 0.685), and stays within its bound of 1 ms. Three runs cannot size the difference exactly. The other rows show none beyond their spread. Finding the cause is in the backlog of the contract.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U2.
+
+## U3 (the baseline of instances), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, on main 183a87d8. `editor-core` only.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v169-instance-baseline.test.ts`: the baselines of X4; the rows laid out again after an edit of the component, an override, a swap, a flip, a gesture's commit and a mode; 300 random components against the frame that a detach makes of the instance; 100 random sequences of edits with instances in the rows, each step compared with a fresh layout and a new cache | A07 | 15 passed |
+| `tests/unit/v169-copied-css.test.ts`: the note of a flipped instance alone, and the notes of what gives the line inside an instance | A08 (C2) | 18 passed |
+| `test:v160-copy-as-css`, headless, without V160-A6 | A09 | @CSS@ |
+| `vitest run`, the whole unit suite | A09 | @UNIT@ |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
+
+Each cause of X4 was taken out of the code in turn, and at least one of these tests failed each time: the rows considered after a measuring step, the instances followed though they do not hug, a flip, the placed source of a fixed instance and its mark, the mark of a changed instance, the reuse of an instance that only moved, and the record of a nested instance read for its line.
+
+### Cost (A09)
+
+The limited nest of V78-A09 (ten deep, bound 1 ms), its own document timed for 500 passes in six runs of each commit in turn, medians in ms. U1 had made it slower on the main PC.
+
+| Passes | Before U1 (e35eca20) | Parent (88c31d0c) | U3 |
+| --- | --- | --- | --- |
+| first 5 | 1.19 to 2.82 | 1.32 to 2.14 | 1.63 to 2.01 |
+| 6 to 100 | 0.60 to 0.83 | 0.65 to 0.96 | 0.61 to 0.80 |
+| after 500 | 0.40 to 0.51 | 0.41 to 0.51 | 0.38 to 0.47 |
+
+No slowdown against the parent shows beyond the spread of the runs. A first version of U3 looked for the baseline rows above each laid-out frame anew and was slower in five runs of five; the rows are now looked up once for each node in a refit.
+
+`V169_COST=1 npx vitest run tests/unit/v169-cost.test.ts --reporter=verbose`: @COST@
+
+A row of 1,000 instances whose component is edited, medians in this container: 159.7 ms where the row aligns by "Start" and 158.7 ms where it aligns by "Baseline" for instances that hug, 133.6 and 134.4 ms for instances of a fixed size. A changed gap of the row: 103.3 and 105.1 ms, 112.1 and 105.8 ms. This was a script of one run, not a committed benchmark.
+
+### Main PC
+
+NOT RUN yet: the headed suites of A09 need the main PC's GPU and browsers. `test:v160-copy-as-css` runs there without V160-A6, which uses the clipboard.
