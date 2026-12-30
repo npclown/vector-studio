@@ -1,0 +1,416 @@
+import {
+  MAX_TEXT_STYLES,
+  overridePath,
+  serializeDocument,
+  type InstanceNodeV8,
+  type NamedTextStyle,
+  type NodeV8,
+  type TextNodeV8,
+} from '@vector-studio/model';
+import { describe, expect, it } from 'vitest';
+import {
+  createEditor,
+  layerTypography,
+  type Editor,
+} from '../../packages/editor-core/src/index.js';
+import { mulberry32 } from '../support/boolean-oracle.js';
+import { editorOn, fresh, onStage } from '../support/v147-instances.js';
+import { doc, instance, ok, run as send, step, symbol, valid } from '../support/v147-numbers.js';
+import { box, text, type Loose } from '../support/v78-layout-documents.js';
+import { read, write, type Json } from '../support/v157-variables.js';
+import {
+  boundTo,
+  button,
+  freed,
+  HEAD,
+  inStyle,
+  loaded,
+  records,
+  run,
+  TALL,
+} from '../support/v172-typography.js';
+
+// V-172 contract (docs/plans/viz-v172-instance-text-style-overrides-contract.md), unit U2, A08: a
+// record goes where its override goes (K1), into a detached text (K3) and into another document
+// with its text style (K4).
+
+const editorOf = (nodes: readonly Loose[], styles: readonly NamedTextStyle[] = [HEAD, TALL]) =>
+  editorOn(loaded(nodes, styles));
+const at = (editor: Editor, id: string) => doc(editor).nodes[id]!;
+const overridesOf = (editor: Editor, id: string) => (at(editor, id) as InstanceNodeV8).overrides;
+const saves = (editor: Editor) => {
+  const now = doc(editor);
+  expect(valid(JSON.parse(serializeDocument(now)))).toEqual(now);
+};
+const DEEP = overridePath(['btn', 'label']);
+const GONE = overridePath(['btn', 'gone']);
+const words = { textOverrides: { label: { runs: [run('Own', { size: 11 })] } } };
+
+/** A button, a card that holds one, and an instance of the card. */
+const card = (inner: object = {}, outer: object = {}): Loose[] => [
+  ...button(),
+  symbol('card', box(200, 0, 100, 80), ['btn']),
+  instance('btn', 'card', 'button', box(0, 40, 100, 40), inner),
+  instance('two', 'p1', 'card', box(200, 100, 100, 80), outer),
+];
+
+describe('V172-A08 K1 copies in one document', () => {
+  const record = { opacity: 0.5, typography: boundTo(HEAD) };
+  it('a duplicate, alone and with its component', () => {
+    const editor = editorOf(button({ overrides: { label: record } }));
+    const [copy] = step(editor, { type: 'duplicateNodes', ids: ['one'] });
+    expect(overridesOf(editor, copy!)).toEqual({ label: record });
+    const ids = step(editor, { type: 'duplicateNodes', ids: ['button', 'one'] });
+    const made = ids.map((id) => at(editor, id));
+    const source = made.find(({ type }) => type === 'symbol') as NodeV8 & { children: string[] };
+    const one = made.find(({ type }) => type === 'instance')!;
+    expect(overridesOf(editor, one.id)).toEqual({ [source.children[0]!]: record });
+    saves(editor);
+  });
+
+  it('a duplicated page and a pasted component', () => {
+    const editor = editorOf(button({ overrides: { label: record } }));
+    step(editor, { type: 'duplicatePage', id: 'p1' });
+    const copies = Object.values(doc(editor).nodes).filter(({ type }) => type === 'instance');
+    expect(copies).toHaveLength(2);
+    for (const { id } of copies) {
+      expect(Object.values(overridesOf(editor, id)!)).toEqual([record]);
+    }
+    ok(editor, { type: 'copy', ids: ['button', 'one'] });
+    const pasted = step(editor, { type: 'paste' });
+    const one = pasted.find((id) => at(editor, id).type === 'instance')!;
+    expect(Object.values(overridesOf(editor, one)!)).toEqual([record]);
+    saves(editor);
+  });
+
+  it('goes with its text, and with a reset', () => {
+    const held = { overrides: { label: record }, ...words };
+    const editor = editorOf(button(held));
+    ok(editor, { type: 'clearInstanceText', id: 'one' });
+    expect(overridesOf(editor, 'one')).toEqual({ label: record });
+    ok(editor, { type: 'setInstanceText', id: 'one', node: 'label', runs: [run('New')] });
+    expect(overridesOf(editor, 'one')).toEqual({ label: record });
+    step(editor, { type: 'resetInstanceOverrides', id: 'one', node: 'label' });
+    expect(at(editor, 'one')).not.toHaveProperty('overrides');
+    ok(editor, { type: 'undo' });
+    step(editor, { type: 'deleteNodes', ids: ['label'] });
+    expect(at(editor, 'one')).not.toHaveProperty('overrides');
+    saves(editor);
+  });
+});
+
+describe('V172-A08 K1 another component', () => {
+  /** An instance `one` of `button`, a component `other` with a text `text2` of the same name. */
+  const two = (held: object, label: object, name = 'label'): Loose[] => [
+    ...button(held),
+    symbol('other', box(300, 0, 100, 40), ['text2']),
+    { ...text('text2', 'other', box(10, 10, 50, 20), 'Label', label as Json), name },
+  ];
+  /** The same change by a swap and by a variant switch, and what `one` then stores. */
+  const switched = (nodes: readonly Loose[]) =>
+    ([true, false] as const).map((variants) => {
+      const stage = onStage(editorOf(nodes));
+      const { editor } = stage;
+      if (variants) {
+        ok(editor, { type: 'combineAsVariants', ids: ['button', 'other'] });
+        const { variant } = at(editor, 'other') as NodeV8 & { variant: object };
+        step(editor, { type: 'setInstanceVariant', id: 'one', values: variant });
+      } else step(editor, { type: 'swapInstance', id: 'one', symbol: 'other' });
+      expect((at(editor, 'one') as InstanceNodeV8).symbol).toBe('other');
+      saves(editor);
+      fresh(stage, 'switched');
+      return overridesOf(editor, 'one');
+    });
+
+  it('keeps the record on the text of the same path, without what that has', () => {
+    const typography = { family: 'Lora', size: 24, lineHeight: 1.2 };
+    const label = { runs: [run('Label', { size: 24 })], lineHeight: 1.2, lineHeightPx: 30 };
+    for (const now of switched(two(records({ label: typography }), label))) {
+      // The line height takes the px value of the text away.
+      expect(now).toEqual({ text2: { typography: { family: 'Lora', lineHeight: 1.2 } } });
+    }
+    const equal = { runs: [run('Label', { size: 24 })] };
+    for (const now of switched(two(records({ label: { size: 24 } }), equal))) {
+      expect(now).toBeUndefined();
+    }
+  });
+
+  it('drops it without such a text', () => {
+    for (const now of switched(two(records({ label: { size: 24 } }), {}, 'Caption'))) {
+      expect(now).toBeUndefined();
+    }
+  });
+
+  it('keeps a style that the text has only beneath words of another look', () => {
+    const bound = records({ label: boundTo(HEAD) });
+    for (const now of switched(two({ ...bound, ...words }, inStyle(HEAD)))) {
+      expect(now).toEqual({ text2: { typography: boundTo(HEAD) } });
+    }
+    for (const now of switched(two(bound, inStyle(HEAD)))) expect(now).toBeUndefined();
+    for (const now of switched(two(bound, inStyle(TALL)))) {
+      expect(now).toEqual({ text2: { typography: boundTo(HEAD) } });
+    }
+  });
+
+  it('carries keys below a nested instance, also one that names nothing', () => {
+    const held = { [DEEP]: { size: 9 }, [GONE]: boundTo(HEAD) };
+    const editor = editorOf([
+      ...card({}, records(held)),
+      symbol('card2', box(400, 0, 100, 80), ['btn2']),
+      { ...instance('btn2', 'card2', 'button', box(0, 40, 100, 40)), name: 'btn' },
+    ]);
+    step(editor, { type: 'swapInstance', id: 'two', symbol: 'card2' });
+    expect(overridesOf(editor, 'two')).toEqual(
+      records({
+        [overridePath(['btn2', 'label'])]: { size: 9 },
+        [overridePath(['btn2', 'gone'])]: boundTo(HEAD),
+      }).overrides,
+    );
+    saves(editor);
+  });
+
+  it('carries to the component that an override shows in a nested instance', () => {
+    const more = two({}, { runs: [run('Label', { size: 24 })] }).slice(-2);
+    const held = records({ [DEEP]: { size: 24, weight: 700 } });
+    const editor = editorOf([...card({}, held), ...more]);
+    const props = { symbol: 'other' };
+    step(editor, { type: 'setInstanceOverride', id: 'two', node: 'btn', props });
+    const now = overridePath(['btn', 'text2']);
+    expect(overridesOf(editor, 'two')).toEqual({
+      btn: props,
+      [now]: { typography: { weight: 700 } },
+    });
+    saves(editor);
+  });
+});
+
+describe('V172-A08 K3 detach', () => {
+  const nodes = () => card(records({ label: boundTo(HEAD) }), records({ [DEEP]: { size: 9 } }));
+  it('gives a text the look and the style it showed', () => {
+    const editor = editorOf(button(records({ label: boundTo(HEAD) })));
+    step(editor, { type: 'detachInstances', ids: ['one'] });
+    const [label] = (at(editor, 'one') as NodeV8 & { children: string[] }).children;
+    expect(at(editor, label!)).toMatchObject(inStyle(HEAD));
+    saves(editor);
+  });
+
+  it('leaves a nested instance the folded record', () => {
+    const editor = editorOf(nodes());
+    step(editor, { type: 'detachInstances', ids: ['two'] });
+    const [inner] = (at(editor, 'two') as NodeV8 & { children: string[] }).children;
+    expect(overridesOf(editor, inner!)).toEqual(
+      records({ label: { ...freed(boundTo(HEAD)), size: 9 } }).overrides,
+    );
+    saves(editor);
+  });
+});
+
+describe('V172-A08 K4 another document', () => {
+  const copied = (nodes: readonly Loose[], ids: string[], styles = [TALL, HEAD]) => {
+    const editor = editorOf(nodes, styles);
+    ok(editor, { type: 'copy', ids });
+    return editor.query({ type: 'clipboard' }) as string;
+  };
+  const bound = () => button(records({ label: boundTo(HEAD) }));
+  const both = ['button', 'one'];
+  /** The one record of the pasted instances, and the text styles after the paste. */
+  const pasted = (target: Editor, text: string) => {
+    const before = doc(target);
+    step(target, { type: 'paste', text });
+    saves(target);
+    const now = doc(target);
+    const added = Object.values(now.nodes).filter(({ id }) => !Object.hasOwn(before.nodes, id));
+    const found = added.flatMap((node) =>
+      node.type !== 'instance'
+        ? []
+        : Object.values(node.overrides ?? {}).flatMap(({ typography }) => typography ?? []),
+    );
+    return { added, found, styles: now.textStyles ?? [] };
+  };
+
+  it('brings the style that only a record names, and stays bound', () => {
+    const text = copied(bound(), both);
+    expect(read(text).tables).toEqual({ textStyles: [HEAD] });
+    const { found, styles } = pasted(editorOf([], []), text);
+    expect(styles).toEqual([{ ...HEAD, id: styles[0]!.id }]);
+    expect(found).toEqual([boundTo(styles[0]!)]);
+  });
+
+  it('binds to an equal style, and adds one beside a style of another look', () => {
+    const text = copied(bound(), both);
+    const mine = { ...HEAD, id: 'mine' };
+    const equal = pasted(editorOf([], [mine]), text);
+    expect(equal.styles).toEqual([mine]);
+    expect(equal.found).toEqual([boundTo(mine)]);
+    const other = { ...HEAD, size: 31 };
+    const added = pasted(editorOf([], [other]), text);
+    expect(added.styles).toHaveLength(2);
+    expect(added.found).toEqual([boundTo({ ...HEAD, id: added.styles[1]!.id })]);
+    expect(added.styles[1]!.id).not.toBe('head');
+  });
+
+  it('is refused by a full table, as a layer with a style is (V157-Q6)', () => {
+    const full = Array.from({ length: MAX_TEXT_STYLES }, (_, n) => ({
+      ...{ ...TALL, id: `s${n}`, name: `S${n}` },
+    }));
+    const target = editorOf([], full);
+    const before = doc(target);
+    expect(send(target, { type: 'paste', text: copied(bound(), both) })).toEqual({
+      ...{ ok: false, code: 'editor.table-limit', path: '/tables/textStyles' },
+    });
+    expect(doc(target)).toBe(before);
+    // An equal style in it takes the record.
+    const held = editorOf([], [...full.slice(1), HEAD]);
+    expect(pasted(held, copied(bound(), both)).found).toEqual([boundTo(HEAD)]);
+  });
+
+  it('keeps the values free where the fragment carries no such style', () => {
+    const { tables: _tables, ...rest } = read(copied(bound(), both));
+    void _tables;
+    // The target's own style of that ID is another entry, equal or not.
+    for (const styles of [[], [{ ...HEAD, size: 31 }]]) {
+      const { found, styles: now } = pasted(editorOf([], styles), write(rest));
+      expect(found).toEqual([freed(boundTo(HEAD))]);
+      expect(now).toEqual(styles);
+    }
+  });
+
+  it('goes with a nested instance of a copied component', () => {
+    const nodes = card(records({ label: boundTo(HEAD) }), records({ [DEEP]: boundTo(TALL) }));
+    const { found, styles } = pasted(editorOf([], []), copied(nodes, ['button', 'card', 'two']));
+    expect(styles.map(({ name }) => name).sort()).toEqual(['Head', 'Tall']);
+    const [head, tall] = ['Head', 'Tall'].map((name) => styles.find((one) => one.name === name)!);
+    expect(found).toHaveLength(2);
+    expect(found).toEqual(expect.arrayContaining([boundTo(head!), boundTo(tall!)]));
+  });
+
+  it('gives a text bound to the style where the component is missing', () => {
+    const { added, styles } = pasted(editorOf([], []), copied(bound(), ['one']));
+    expect(added.map(({ type }) => type).sort()).toEqual(['frame', 'text']);
+    expect(styles).toEqual([{ ...HEAD, id: styles[0]!.id }]);
+    const label = added.find((node): node is TextNodeV8 => node.type === 'text');
+    expect(label).toMatchObject({ ...inStyle({ ...HEAD, id: styles[0]!.id }) });
+  });
+
+  it('a detached instance keeps the style of a nested instance that stays one', () => {
+    const nodes = card(records({ label: { size: 9 } }), records({ [DEEP]: boundTo(HEAD) }));
+    // The target has the button and no card.
+    const { added, found, styles } = pasted(editorOf(button(), []), copied(nodes, ['two']));
+    expect(added.map(({ type }) => type).sort()).toEqual(['frame', 'instance']);
+    expect(styles).toEqual([{ ...HEAD, id: styles[0]!.id }]);
+    expect(found).toEqual([boundTo(styles[0]!)]);
+  });
+
+  it('adds no style for a record on a component that stays behind', () => {
+    // The target has the same card, so its copy is linked and nothing is written for it.
+    const source = card(records({ label: boundTo(HEAD) }));
+    const target = editorOf(source, [HEAD]);
+    const { styles, found } = pasted(target, copied(source, ['two'], [HEAD]));
+    expect(styles).toEqual([HEAD]);
+    expect(found).toEqual([]);
+  });
+
+  it('leaves out a style whose record no longer equals it', () => {
+    const fragment = read(copied(bound(), both));
+    const one = fragment.nodes.one as unknown as { overrides: Record<string, Json> };
+    (one.overrides.label!.typography as Json).size = 31;
+    const { found, styles } = pasted(editorOf([], []), write(fragment));
+    expect(found).toEqual([{ ...freed(boundTo(HEAD)), size: 31 }]);
+    expect(styles).toEqual([]);
+  });
+
+  it('gives the style of a trial no ID that only a record writes', () => {
+    const nodes = [
+      ...bound(),
+      instance('odd', 'p1', 'button', box(0, 200, 100, 40), records({ label: boundTo(HEAD) })),
+    ];
+    const fragment = read(copied(nodes, ['button', 'one', 'odd']));
+    const recordIn = (id: string) =>
+      (fragment.nodes[id] as unknown as { overrides: Record<string, { typography: Json }> })
+        .overrides.label!.typography;
+    // The style is carried for a record that does not equal it, so nothing keeps it.
+    recordIn('one').size = 31;
+    recordIn('odd').style = 'pending-entry-1';
+    let drawn = 0;
+    const target = createEditor({ document: loaded([]), ids: () => `n${(drawn += 1)}` });
+    const { found, styles } = pasted(target, write(fragment));
+    expect(styles).toEqual([]);
+    expect(found).toHaveLength(2);
+    for (const { style } of found) expect(style).toBeUndefined();
+    // Four layers and no style.
+    expect(drawn).toBe(4);
+  });
+
+  it('refuses a fragment with a style that nothing names', () => {
+    const fragment = read(copied(button(records({ label: { size: 9 } })), both));
+    const target = editorOf([], []);
+    const text = write({ ...fragment, tables: { textStyles: [HEAD] } });
+    expect(send(target, { type: 'paste', text })).toMatchObject({
+      ...{ ok: false, code: 'document.invalid-field', path: '/tables/textStyles/0' },
+    });
+  });
+});
+
+describe('V172-A08 random commands', () => {
+  it('leave a document that saves, and a scene as a fresh one', { timeout: 30_000 }, () => {
+    const seen = new Map<string, number>();
+    for (let seed = 1; seed <= 25; seed += 1) {
+      const random = mulberry32(seed);
+      const pick = <T>(of: readonly T[]): T => of[Math.floor(random() * of.length)]!;
+      const more = [
+        symbol('other', box(300, 0, 100, 40), ['text2']),
+        { ...text('text2', 'other', box(10, 10, 50, 20), 'Label', inStyle(HEAD)), name: 'label' },
+      ];
+      const nodes = [...card(records({ label: boundTo(HEAD) })), ...more];
+      const stages = [onStage(editorOf(nodes)), onStage(editorOf(button(), [TALL]))];
+      for (let turn = 0; turn < 30; turn += 1) {
+        const stage = pick([stages[0]!, stages[0]!, stages[1]!]);
+        const { editor } = stage;
+        const of = Object.values(doc(editor).nodes);
+        const ofType = (type: string) => of.filter((node) => node.type === type);
+        if (ofType('instance').length === 0) {
+          ok(editor, { type: 'createInstance', symbol: pick(ofType('symbol')).id });
+          continue;
+        }
+        const target = pick(ofType('instance'));
+        const texts = ofType('text').map(({ id }) => id);
+        const keys = [
+          ...texts,
+          ...ofType('instance').flatMap(({ id }) => texts.map((one) => overridePath([id, one]))),
+        ].filter((key) => layerTypography(doc(editor), target.id, key) !== null);
+        const place = { id: target.id, node: pick(keys) ?? 'none' };
+        const style = pick(doc(editor).textStyles ?? [])?.id ?? 'none';
+        const roots = doc(editor).pages[0]!.children;
+        const command = pick<() => object>([
+          () => ({ type: 'setInstanceTypography', ...place, typography: { style } }),
+          () => ({
+            ...{ type: 'setInstanceTypography', ...place },
+            typography: pick([null, { size: pick([9, 20, 30]) }, { weight: 400 }, { style: null }]),
+          }),
+          () => ({ type: 'setInstanceOverride', ...place, props: { opacity: random() } }),
+          () => ({ type: 'setInstanceText', ...place, runs: [run('New', { size: 12 })] }),
+          () => ({ type: 'clearInstanceText', ...place }),
+          () => ({ type: 'swapInstance', id: target.id, symbol: pick(ofType('symbol')).id }),
+          () => ({ type: 'duplicateNodes', ids: [pick(roots)] }),
+          () => ({ type: 'detachInstances', ids: [target.id] }),
+          () => ({ type: 'updateTextStyle', id: style, style: { size: pick([10, 30, 44]) } }),
+          () => ({ type: 'removeTextStyle', id: style }),
+          () => ({ type: 'createTextStyle', name: 'New', style: freed(boundTo(HEAD)) }),
+          () => ({ type: 'undo' }),
+          () => {
+            const from = pick(stages).editor;
+            ok(from, { type: 'copy', ids: [pick(doc(from).pages[0]!.children)] });
+            return { type: 'paste', text: from.query({ type: 'clipboard' }) as string };
+          },
+        ])() as { type: string };
+        if (of.length > 60 && ['duplicateNodes', 'paste'].includes(command.type)) continue;
+        const what = `${seed}.${turn} ${JSON.stringify(command).slice(0, 200)}`;
+        if (send(editor, command).ok) seen.set(command.type, (seen.get(command.type) ?? 0) + 1);
+        saves(editor);
+        fresh(stage, what);
+      }
+    }
+    expect(seen.size).toBe(12);
+    expect(Math.min(...seen.values())).toBeGreaterThan(5);
+  });
+});

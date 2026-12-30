@@ -1409,7 +1409,7 @@ function prepare(
   const inPlace = own && context.clipboardInPlace === true;
   const named = originals.flatMap((id) => {
     const how = resolved.get(id);
-    if (how?.kind !== 'detached') return refsOf(fragment.nodes[id]!.bindings);
+    if (how?.kind !== 'detached') return refsOf(fragment.nodes[id]!);
     return how.planned === null ? [] : detachedRefs(how.planned);
   });
   const tables =

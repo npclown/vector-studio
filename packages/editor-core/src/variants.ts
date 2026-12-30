@@ -1,14 +1,17 @@
 import {
+  boundTypography,
   isImagePaint,
   MAX_OVERRIDE_PATH,
   overridePath,
   splitOverridePath,
+  TYPOGRAPHY_KEYS,
   validateDocument,
   validateNode,
   type DocumentV8,
   type Fill,
   type InstanceNodeV8,
   type NodeV8,
+  type OverrideTypography,
   type SymbolNodeV8,
   type SymbolSetNode,
 } from '@vector-studio/model';
@@ -25,6 +28,7 @@ import {
 } from './edit-support.js';
 import type { BooleanResults } from './boolean-result.js';
 import type { ExpansionCache } from './expansion.js';
+import { freed, storedTypography } from './instance-typography.js';
 import { readAsset, withAssets } from './image-commands.js';
 import {
   applies,
@@ -33,10 +37,12 @@ import {
   layerValue,
   nodesOf,
   OVERRIDE_FIELDS,
+  typographyAt,
   unresizedAs,
   withMaps,
   type Layer,
 } from './override-paths.js';
+import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
 import { childrenOf, documentTree, nodePath, pageOf, treeDepthViolation } from './tree.js';
 import type { DocumentCommand } from './types.js';
 import { distinctVariant, valueFromName } from './variant-names.js';
@@ -44,8 +50,9 @@ import { visualBounds } from './visual-bounds.js';
 
 // Component variants and instance property overrides (V-37 contract, sections 4.1 and 4.2):
 // `combineAsVariants`, `setVariantProperties`, `setInstanceVariant`, `setInstanceOverride` and
-// `resetInstanceOverrides`. The set rules a command can break (entering and leaving a set, an
-// empty set) are `Draft.finish`'s, so every command shares them.
+// `resetInstanceOverrides`, and `setInstanceTypography` (V-172 contract, section 5).
+// The set rules a command can break (entering and leaving a set, an empty set) are
+// `Draft.finish`'s, so every command shares them.
 
 type Finish = (draft: Draft) => DocumentV8 | Failure;
 type Loose = Record<string, unknown>;
@@ -430,7 +437,8 @@ function withOverride(instance: InstanceNodeV8, node: string, override: Loose): 
  * that `props.fills` does not name; V68-C1), then an
  * image fill the table has no entry for (`editor.image-invalid`, V56-R2) and the expansion. A
  * field equal to the value the layer has without it removes that field's override; an override left
- * empty is removed. A nested instance's property values stay. A `symbol` that changes carries the instance's keys below `node` by layer path,
+ * empty is removed. A nested instance's property values and a text's typography
+ * stay. A `symbol` that changes carries the instance's keys below `node` by layer path,
  * and one that closes a reference cycle fails with `editor.symbol-cycle` at `/props/symbol`.
  */
 export function setInstanceOverride(
@@ -517,6 +525,8 @@ export function setInstanceOverride(
   }
   // V122-P3: the property values of a nested instance stay, `setInstanceProperty` writes them.
   if (valid.properties !== undefined) kept.properties = valid.properties;
+  // V172-K1: and the typography of a text, `setInstanceTypography`.
+  if (valid.typography !== undefined) kept.typography = valid.typography;
   let next = withOverride(instance, node, kept);
   if (Object.hasOwn(props, 'symbol')) {
     next = carryKeys(nodesOf(document), instance, next, splitOverridePath(node));
@@ -525,6 +535,92 @@ export function setInstanceOverride(
   return !result.ok && result.code === 'editor.symbol-cycle'
     ? fail(result.code, '/props/symbol')
     : result;
+}
+
+/** The type that a value of each key of a typography has (V172-C3). */
+const TYPOGRAPHY_TYPES: Readonly<Record<string, 'string' | 'number' | 'boolean'>> = {
+  ...{ style: 'string', family: 'string', size: 'number', weight: 'number', italic: 'boolean' },
+  ...{ letterSpacing: 'number', lineHeight: 'number', lineHeightPx: 'number' },
+};
+
+/**
+ * `setInstanceTypography { id, node, typography }` (V-172 contract, section 5): the checks in order
+ * are the shape (`editor.invalid-command` at `/id`, `/node`, `/typography` or `/typography/<key>`:
+ * an unknown key, a value of the wrong type, `style` beside another key), `editor.unknown-node`
+ * (also off the active page), `editor.not-an-instance`, `editor.invalid-override` (`node` names no
+ * layer, at `/node`), `editor.not-a-text-node` (at `/node`), `editor.unknown-style` (at
+ * `/typography/style`), the model's rules on the values (`document.invalid-field` at
+ * `/typography/<key>`), the authored size floor (`editor.invalid-command` at `/typography/size`)
+ * and the expansion. `null` removes the record, or the key it is given for; a `style` binds the
+ * record and any other key frees it. What changes nothing is not stored (V172-C2), and a command
+ * that changes nothing records no step.
+ */
+export function setInstanceTypography(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'setInstanceTypography' }>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const { id, node, typography: given } = command as Loose;
+  if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
+  if (typeof node !== 'string') return fail('editor.invalid-command', '/node');
+  if (given !== null && (!isObject(given) || Object.keys(given).length === 0)) {
+    return fail('editor.invalid-command', '/typography');
+  }
+  const patch = given ?? {};
+  for (const key of Object.keys(patch)) {
+    const type = Object.hasOwn(TYPOGRAPHY_TYPES, key) ? TYPOGRAPHY_TYPES[key] : undefined;
+    if (type === undefined || (patch[key] !== null && typeof patch[key] !== type)) {
+      return fail('editor.invalid-command', `/typography/${escaped(key)}`);
+    }
+  }
+  if (Object.hasOwn(patch, 'style') && Object.keys(patch).length > 1) {
+    return fail('editor.invalid-command', '/typography/style');
+  }
+  const found = overridable(document, context, id, node);
+  if ('ok' in found) return found;
+  const { instance } = found;
+  const beneath = typographyAt(found.layer!);
+  if (beneath === null) return fail('editor.not-a-text-node', '/node');
+
+  const overrides = instance.overrides ?? {};
+  const { typography: current = {}, ...others } = Object.hasOwn(overrides, node)
+    ? overrides[node]!
+    : {};
+  let wanted: OverrideTypography = {};
+  if (typeof patch.style === 'string') {
+    const style = document.textStyles?.find((one) => one.id === patch.style);
+    if (style === undefined) return fail('editor.unknown-style', '/typography/style');
+    wanted = boundTypography(style);
+  } else if (given !== null) {
+    const values = Object.entries(patch).filter(([, value]) => value !== null);
+    const set = Object.fromEntries(values) as OverrideTypography;
+    if (values.length > 0) {
+      const checked = validateNode({ ...instance, overrides: { [node]: { typography: set } } });
+      if (!checked.ok) {
+        const prefix = `/overrides/${escaped(node)}`;
+        return fail(checked.code, checked.path.slice(prefix.length));
+      }
+      if (set.size !== undefined && set.size < MIN_AUTHORED_TEXT_SIZE) {
+        return fail('editor.invalid-command', '/typography/size');
+      }
+    }
+    const { lineHeightPx, ...rest } = freed(current);
+    // V172-C1: a line height given alone stands over a px value.
+    const px = set.lineHeight !== undefined || lineHeightPx === undefined ? {} : { lineHeightPx };
+    const merged: OverrideTypography = { ...rest, ...px, ...set };
+    wanted = Object.fromEntries(
+      TYPOGRAPHY_KEYS.flatMap((key) =>
+        merged[key] === undefined || patch[key] === null ? [] : [[key, merged[key]] as const],
+      ),
+    );
+  }
+  const typography = storedTypography(wanted, beneath);
+  const next = withOverride(instance, node, {
+    ...others,
+    ...(typography === undefined ? {} : { typography }),
+  });
+  return writeOverrides(document, instance, next, finish);
 }
 
 /**

@@ -112,13 +112,13 @@ export function detachedOriginals(planned: Detachment): string[] {
   return out;
 }
 
-/** The references of the bindings of the frame and the copies of `planned` (V157-R2). */
+/** The references of the frame and the copies of `planned` (V157-R2). */
 export function detachedRefs(planned: Detachment): BindingRef[] {
   const { instance, source, expansion, nested } = planned;
-  const out = refsOf(detachedBindings(source, instance).bindings);
+  const out = refsOf(detachedBindings(source, instance));
   for (const [id, node] of expansion.nodes) {
     const inner = nested.get(id);
-    out.push(...(inner === undefined ? refsOf(node.bindings) : detachedRefs(inner)));
+    out.push(...(inner === undefined ? refsOf(node) : detachedRefs(inner)));
   }
   return out;
 }

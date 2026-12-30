@@ -27,7 +27,7 @@ import {
   sortedValues,
   type BoundFields,
 } from './component-properties.js';
-import { mergedTypography, withTypography } from './instance-typography.js';
+import { mergedTypography, storedTypography, withTypography } from './instance-typography.js';
 import {
   documentModes,
   followedRuns,
@@ -54,7 +54,8 @@ export type OverrideMaps = Readonly<{
 
 /**
  * The fields of an override that `setInstanceOverride` writes, in the serializer's order (V37-S3,
- * V86-S3, V122-K2). A nested instance's property values follow them, by property ID.
+ * V86-S3, V122-K2). A nested instance's property values follow them, by property ID, and a text's
+ * typography, which `setInstanceTypography` writes (V172-C1).
  */
 export const OVERRIDE_FIELDS = [
   'fills',
@@ -369,7 +370,12 @@ export function layerTypography(
   const instance = nodeAt(id);
   if (instance?.type !== 'instance') return null;
   const layer = layerAt(nodeAt, instance, splitOverridePath(key));
-  if (layer?.node.type !== 'text') return null;
+  return layer === null ? null : typographyAt(layer);
+}
+
+/** The look of `layer`, or null when it is no text. */
+export function typographyAt(layer: Layer): LayerTypography | null {
+  if (layer.node.type !== 'text') return null;
   const shown = withRuns(layer.node, layerRuns(layer)!);
   const record = own(layer.holder.overrides, layer.node.id)?.typography;
   const text = record === undefined ? shown : withTypography(shown, record);
@@ -506,10 +512,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * the nested instance that key names), with the keys below `at` carried from the component shown
  * before to the one shown now by layer path (V37-Q3, V122-K4): a key moves to the layer at the
  * same path and is dropped when there is none; a field that layer cannot take, or whose value it
- * has anyway, is dropped. A key further down moves when its first layer below `at` moves to an
- * instance that shows the same component, and is dropped otherwise. The property values stored
- * for the instance at `at`, and for each nested instance whose key moves, go to the properties of
- * the component shown now (V122-P7).
+ * has anyway, is dropped, and of a typography what V172-C2 does not store. A key further down moves
+ * when its first layer below `at` moves to an instance that shows the same component, and is
+ * dropped otherwise. The property values stored for the instance at `at`, and for each nested
+ * instance whose key moves, go to the properties of the component shown now (V122-P7).
  */
 export function carryKeys(
   nodeAt: NodeAt,
@@ -588,6 +594,13 @@ export function carryKeys(
           ? values
           : valuesFor(nodeAt, shownSource(nodeAt, before, [...at, first!]), shown, values);
       if (next !== undefined) kept.properties = next;
+    }
+    const typography = override.typography as OverrideTypography | undefined;
+    if (typography !== undefined) {
+      // V172-K1: over the words this key carries, which are in place by now.
+      const shown = layer && typographyAt(layerAt(nodeAt, current(), moved)!);
+      const next = layer === null ? typography : shown && storedTypography(typography, shown);
+      if (next) kept.typography = next;
     }
     if (Object.keys(kept).length > 0) props.set(name, kept);
   }
