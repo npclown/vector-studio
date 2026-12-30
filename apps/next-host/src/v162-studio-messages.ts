@@ -288,7 +288,7 @@ export const STUDIO_KO: StudioMessages = Object.freeze({
   'newer.stored':
     '더 새로운 버전의 Vector Studio에서 저장한 파일이라 열지 않았습니다. 저장본은 그대로 있습니다. 여기서 바꾼 내용은 저장되지 않으니 “새 파일”을 사용하세요.',
   'newer.otherTab':
-    '다른 탭의 더 새로운 버전의 Vector Studio에서 이 파일을 저장했습니다. 그 저장본은 그대로 있습니다. 여기서 바꾼 내용은 저장되지 않으니 보관하려면 “파일 저장”을 사용하세요.',
+    '다른 탭에서 더 새로운 버전의 Vector Studio가 이 파일을 저장했습니다. 그 저장본은 그대로 있습니다. 여기서 바꾼 내용은 저장되지 않으니 보관하려면 “파일 저장”을 사용하세요.',
   'persist.opening': '저장된 작업을 여는 중',
   'persist.on': '자동 저장 켜짐(이 브라우저)',
   'persist.earlier': '저장되지 않음: 전에 저장한 작업이 있습니다',
@@ -415,7 +415,7 @@ export const STUDIO_KO: StudioMessages = Object.freeze({
   'guide.alreadyOn':
     '이미 켜져 있나요? 그래픽 드라이버를 업데이트하거나 Chrome, Edge 같은 다른 브라우저에서 이 페이지를 여세요.',
   'guide.copy': '주소 복사',
-  'guide.copied': '복사했습니다',
+  'guide.copied': '복사됨',
   'guide.press': '{keys} 키를 누르세요',
 
   'star.title': '별',
@@ -427,7 +427,7 @@ export const STUDIO_KO: StudioMessages = Object.freeze({
   'pathData.heading': '패스 데이터',
   'pathData.text': '패스 데이터',
   'pathData.copy': '복사',
-  'pathData.copied': '복사함',
+  'pathData.copied': '복사됨',
   'pathData.failed': '복사 실패: 텍스트를 선택하세요',
 });
 

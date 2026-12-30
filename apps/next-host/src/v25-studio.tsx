@@ -353,7 +353,8 @@ const STUDIO_CSS = `
   ${themeCss('dark')}
 }
 /* A Korean line breaks between words, not inside one. */
-.vs-studio:lang(ko) { word-break: keep-all; }
+/* A name typed without spaces still breaks where it would leave its box. */
+.vs-studio:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
 /* The light look keeps the browser's own colours for these two (V162-T3); on dark they are faint. */
 .vs-studio[data-theme='dark'] a { color: var(--vs-accent); }
 .vs-studio[data-theme='dark'] ::placeholder { color: var(--vs-muted); }

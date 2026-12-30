@@ -1,6 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { latinWords } from '../support/v162-words.js';
-import { BOX, content, ok, open, rest, select, settled, SURFACES, type Hook } from './surfaces.js';
+import {
+  BOX,
+  content,
+  ok,
+  open,
+  rectangle,
+  rest,
+  select,
+  settled,
+  SURFACES,
+  type Hook,
+} from './surfaces.js';
 
 // V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), V162-A03 and S5: the Korean
 // studio fits its bars and panels, and shows no English word of its own. Runs in
@@ -110,6 +121,25 @@ for (const [width, height] of [
     }
   });
 }
+
+test('V162-A03 a long Korean file name stays inside the dialog', async ({ page }) => {
+  const name = '긴이름'.repeat(30);
+  await open(page, `&persist=1${KO}`);
+  await rectangle(page);
+  const dialog = page.getByTestId('files-dialog');
+  await page.getByTestId('files').click();
+  await dialog.getByRole('button', { name: '이름 바꾸기: Untitled', exact: true }).click();
+  await dialog.getByRole('textbox').fill(name);
+  await dialog.getByRole('textbox').press('Enter');
+  await dialog.getByRole('button', { name: '닫기', exact: true }).click();
+  await page.getByTestId('new-file').click();
+  await expect(page.getByTestId('files')).not.toContainText(name);
+  await page.getByTestId('files').click();
+  await dialog.getByRole('button', { name: `삭제: ${name}`, exact: true }).click();
+  await dialog.getByRole('button', { name: '삭제', exact: true }).click();
+  await expect(dialog.getByRole('paragraph').filter({ hasText: name })).toBeVisible();
+  expect(await dialog.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+});
 
 test('V162-A03 the Korean top bar keeps its heights', async ({ page }) => {
   await open(page, KO);
