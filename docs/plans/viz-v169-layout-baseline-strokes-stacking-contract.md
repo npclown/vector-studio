@@ -105,7 +105,7 @@ Not in this item (section 13): a baseline for columns, the baseline of text insi
 
 ## 10. The "Auto layout" section (`ui`, U2)
 
-- **V169-P1 "Baseline".** The select "Cross axis alignment" (`auto-layout-counter`) offers a fourth option, "Baseline", when every selected holder is a row. It shows each holder's `crossAlignOf`, and the mixed state when they differ. Choosing it sends `counterAlign: 'baseline'`.
+- **V169-P1 "Baseline".** The select "Cross alignment" (`auto-layout-counter`) offers a fourth option, "Baseline", when every selected holder is a row. It shows each holder's `crossAlignOf`, and the mixed state when they differ. Choosing it sends `counterAlign: 'baseline'`.
 - **V169-P2 two buttons on the heading line.** When at least one holder is selected, the heading line of "Auto layout" holds two icon buttons through `HeadingLine`: "Strokes take up space" (`data-testid` `auto-layout-strokes`) and "First on top" (`auto-layout-first-on-top`). Each has its words as accessible name and `title`, and `aria-pressed` `true`, `false` or `mixed` over the holders. A press sends one patch to every holder: off when all are on, else on. `ui/icons.tsx` gains the two icons (a box with a thick edge and an inner box; two overlapping squares with the first on top). Both layouts of `next-host` get them. The section gains no line: the four panels of V146-A10 are exactly as tall as at U2's parent commit, so V146-A10 and V149-A08 hold without a new base height.
 - **V169-P3 words.** Keys in both catalogues, added by U2:
 

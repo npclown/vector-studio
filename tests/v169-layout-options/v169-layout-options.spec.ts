@@ -248,7 +248,7 @@ test('V169-A10 "First on top" on the canvas, in a PNG and under a click', async 
   expect(await exported(page)).toEqual(ORDER.first);
   expect(await read(page, ids)).toEqual(places);
 
-  // A click picks the frame, and one with Ctrl the layer inside it.
+  // A click on the overlap picks the first.
   await select(page);
   const at = (await canvas(page).boundingBox())!;
   const point = await page.evaluate((id) => {
@@ -261,9 +261,6 @@ test('V169-A10 "First on top" on the canvas, in a PNG and under a click', async 
     ] as const;
   }, holder);
   await page.mouse.click(at.x + point[0], at.y + point[1]);
-  await page.keyboard.down('Control');
-  await page.mouse.click(at.x + point[0], at.y + point[1]);
-  await page.keyboard.up('Control');
   await expect
     .poll(() =>
       page.evaluate(() => {

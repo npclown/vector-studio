@@ -115,4 +115,8 @@ V-168's record names two tests that failed by timing on the main PC.
 
 ### Hand check
 
-The user's hand check for the whole item (P4) is `v169/hand-checks-ko.md` in the project files. Its main steps were walked through in the Korean studio of this build, headless, and gave what it names; the exported PNG was looked at. The Ctrl+click of its part 4 is covered by the studio spec instead.
+The user's hand check for the whole item (P4) is `v169/hand-checks-ko.md` in the project files. Its main steps were walked through in the Korean studio of this build, headless, and gave what it names; the exported PNG was looked at. After the review below, the click on the overlap and the last step after the reload were walked too.
+
+### Review
+
+Independent code review at 740f3209: READY WITH FOLLOW-UPS, no blocking finding. It broke five rules one at a time in a scratch copy: four fail unit tests, and both buttons wired to one setting is held by the studio spec alone (judged by reading). It walked the hand check with mouse and keyboard. Applied: the last step of the hand check, where a press on the canvas selects a rectangle and not the frame, now names the artboard list; the studio spec checks a plain click on the overlap, which a click with Ctrl had hidden; the hand check names the limit of groups, masks and boolean shapes; two wordings in the contracts. After them the studio spec passed again, 6 of 6; no product code changed, and no review followed.
