@@ -458,10 +458,21 @@ export function Choice<T extends string>({
   );
 }
 
-/** A titled group of the property panel. */
-export const Section = ({ legend, children }: { legend: string; children: ReactNode }) => (
+/**
+ * A titled group of the property panel. `named` is for a legend that holds a name of the document,
+ * which wraps anywhere, so that a long one does not widen the panel (V171-A15).
+ */
+export const Section = ({
+  legend,
+  named = false,
+  children,
+}: {
+  legend: string;
+  named?: boolean;
+  children: ReactNode;
+}) => (
   <fieldset>
-    <legend>{legend}</legend>
+    <legend style={named ? { overflowWrap: 'anywhere' } : undefined}>{legend}</legend>
     {children}
   </fieldset>
 );

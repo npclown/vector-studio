@@ -801,6 +801,13 @@ export const EN_WORDS = {
   'property.layerValue': 'Layer property {name}',
   'property.reset': 'Reset property {name}',
   'property.layerReset': 'Reset layer property {name}',
+  // V-171: the switch on a nested instance, and the section an exposed one has on an instance.
+  'property.expose': 'Expose properties',
+  'exposed.legend': 'Properties of {layer}',
+  'exposed.component': 'Component of {layer}',
+  'exposed.variant': 'Variant {name} of {layer}',
+  'exposed.value': 'Property {name} of {layer}',
+  'exposed.reset': 'Reset property {name} of {layer}',
 
   // Variants, instances and the layers of an instance.
   'variant.propertyName': 'Property {n} name',
