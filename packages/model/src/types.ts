@@ -875,6 +875,8 @@ export type NodeOverride = Readonly<{
   symbol?: string;
   /** V122-K2: the property values of a nested instance (V122-P3). */
   properties?: PropertyValues;
+  /** V172-S1: the look of a text layer, apart from its words. */
+  typography?: OverrideTypography;
 }>;
 
 /**
@@ -1070,6 +1072,23 @@ export type Typography = Readonly<{
   italic?: true;
   letterSpacing: number;
   lineHeight: number;
+  lineHeightPx?: number;
+}>;
+
+/**
+ * What an instance sets of a text's typography (V172-S1), one or more keys; an absent key stays as
+ * beneath, so a `weight` of 400 and an `italic` of false are stored. With `style`, a text style's
+ * ID, it holds that style's values: every key, and `lineHeightPx` exactly when the style has one
+ * (V172-S2). Sizes are in the component's space (V172-S4).
+ */
+export type OverrideTypography = Readonly<{
+  style?: string;
+  family?: string;
+  size?: number;
+  weight?: TextWeight;
+  italic?: boolean;
+  letterSpacing?: number;
+  lineHeight?: number;
   lineHeightPx?: number;
 }>;
 

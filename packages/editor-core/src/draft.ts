@@ -76,6 +76,7 @@ import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
 import { InstanceSizes, type LayoutSizes } from './instance-sizes.js';
+import { withoutStaleStyles } from './instance-typography.js';
 import {
   addWrite,
   dropWrite,
@@ -556,6 +557,7 @@ export class Draft implements WritableTree {
     this.roundPolygons();
     this.correctPreferred();
     this.detachBindings();
+    this.freeTypographies();
     const invalid = this.checkFields();
     if (invalid !== null) return invalid;
     for (const id of this.touched) {
@@ -826,6 +828,19 @@ export class Draft implements WritableTree {
       void _old;
       const next = (Object.keys(kept).length === 0 ? rest : { ...rest, bindings: kept }) as NodeV8;
       this.nodes.set(id, next);
+    }
+  }
+
+  /**
+   * V172-K5: each touched instance loses the text style of every typography that no longer equals
+   * it, as `detachBindings` drops a binding, and keeps the values.
+   */
+  private freeTypographies(): void {
+    for (const id of this.touched) {
+      const node = this.nodes.get(id);
+      if (node === undefined) continue;
+      const next = withoutStaleStyles(node, this.tableState.textStyles);
+      if (next !== node) this.nodes.set(id, next);
     }
   }
 

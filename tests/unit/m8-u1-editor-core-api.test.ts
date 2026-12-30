@@ -146,6 +146,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       // V-161 (text links, K1).
       'isTextLink',
       'joinedDashes',
+      // V-172 (text styles in instances, X1): the look of a text layer.
+      'layerTypography',
       'layoutGridLines',
       // V-122 (nested instances, V122-U6): the keys the override commands take.
       'overridePath',
