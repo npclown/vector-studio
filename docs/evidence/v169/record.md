@@ -34,16 +34,16 @@ With either seed of B5 taken out of the draft, the random sequences of A03 fail.
 
 The plain row of that test at the parent commit and here, eight runs of each in turn: 0.92 to 1.57 ms (median 0.98) and 0.97 to 1.90 ms (median 1.03). The difference lies within the spread of the parent's runs.
 
-The command of [V78-A09](../v78/a09-layout-cost.md) with `V78_COST=1`, six runs of each commit in turn:
+The command of [V78-A09](../v78/a09-layout-cost.md) with `V78_COST=1`, fourteen runs of each commit in turn, in two series:
 
 | Test (bound) | Parent e35eca20 | U1 |
 | --- | --- | --- |
-| V34-A08, 1,000 participants | 1.42 to 1.61 ms | 1.40 to 2.70 ms |
-| V78-A09, lines (5 ms) | 3.54 to 5.95 ms, median 4.44 | 3.56 to 5.43 ms, median 3.85 |
-| V78-A09, limits (5 ms) | 3.63 to 5.57 ms, median 4.59 | 4.11 to 6.16 ms, median 4.97 |
-| V78-A09, nest (1 ms) | 0.64 to 0.88 ms | 0.73 to 1.14 ms |
+| V78-A09, lines (5 ms) | 2.30 to 5.95 ms | 2.15 to 5.43 ms |
+| V78-A09, limits (5 ms) | 3.23 to 5.71 ms, median 4.5 | 3.36 to 7.09 ms, median 5.0 |
+| V78-A09, nest (1 ms) | 0.60 to 1.04 ms | 0.73 to 1.14 ms |
+| Runs with a bound passed | 6 of 14 | 8 of 14 |
 
-A bound was passed in 3 of 6 runs at the parent and in 5 of 6 here. These tests time the first five passes, before the engine has optimized the code, and this container passes their bounds without this change too, so the bounds are not shown to hold here for either commit. The warm rows above are the comparison.
+So the bounds are not shown to hold in this container, for the parent commit either. These tests take the median of the first five passes, before the engine has optimized the code. The row with limits, timed for 340 passes in ten runs of each commit in turn, took 1.53 to 2.34 ms at the parent (median 2.2) and 1.58 to 2.27 ms here (median 2.0) after the first 40 passes, and its first five had medians from 3.0 to 6.4 ms and from 2.7 to 9.2 ms. No slowdown shows beyond the spread of the runs.
 
 ### Not in CSS
 
