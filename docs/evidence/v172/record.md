@@ -31,7 +31,21 @@ The independent code review at cae0a25a was READY WITH FOLLOW-UPS, with no block
 
 ### Main PC
 
-NOT RUN yet: the headed Chrome and Edge run of the suites above waits for its turn on the main PC. `test:v122-nested-instances` uses the system clipboard there and waits for the user's yes.
+Headed Chrome and Edge at 46972ff7 (synced with main at d433802), fresh clone, 2026-12-31 07:47 to 07:55 KST: 90 of 90 passed, with no failure and no repeat. The later sync with fbeb0643 brought files of `ui` only.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v37-next-host` | 1 | 1 |
+| `test:v122-component-properties` | 2 | 2 |
+| `test:v124-instance-layout` | 2 | 2 |
+| `test:v39-styles` | 14 | 14 |
+| `test:v121-newer-documents` | 4 | 4 |
+| `test:v171-exposed-preferred` | 4 | 4 |
+| `test:m8-next-host`, with the baseline | 18 | 18 |
+
+Differences from the committed setup: port 4196 (V-37 and V-121 on their own ports), `--trace off`, and the geometry WASM copied from the main checkout (570,676 bytes). The PC was locked.
+
+NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits for the user's yes.
 
 ### Not covered by a browser
 
