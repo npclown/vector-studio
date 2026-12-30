@@ -122,7 +122,7 @@ U2 needs U1 and starts after V-162 L7 has merged (section 7); U3 needs U2. The s
 - A layer with rows no longer offers the quick export; removing the rows brings it back. In a selection with different lists, layers without rows are not exported, and "Add export setting" replaces the lists. Several files always come as one ZIP file, a PDF row as a file of its own with one page.
 - Builds before U1 refuse a document or a copied layer with rows and keep it (V-121); remove the rows to open it there.
 - A selection of very many layers is compared row by row at each change, as the panel's other sections compare their values. Not measured.
-- Backlog: width and height rows; folders by `/`; rows on a page; a list of files to tick before a page export, and all pages at once; a command search entry and a key; `exportBySettings` in `react` for hosts without `ui`; rows taken by new instances; per-row options (background colour for JPEG, "contents only").
+- Backlog: width and height rows; folders by `/`; rows on a page; a list of files to tick before a page export, and all pages at once; a command search entry and a key; `exportBySettings` in `react` for hosts without `ui`; rows taken by new instances; per-row options (background colour for JPEG, "contents only"); the same stop as X5's for V-72's batch, which leaves out a file without a word when the page or a layer changes during it.
 
 ## 11. Questions (recommended option first; all (a) adopted, 추천안 자동 채택 2026-12-30)
 
