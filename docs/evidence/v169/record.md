@@ -102,7 +102,7 @@ Linux container, 4 cores, no GPU, Node 24.22.1, headless Chromium on SwiftShader
 | `vitest run`, the whole unit suite | A09 | 13,464 passed, 20 skipped, none failed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
 
-NOT RUN: headed Chrome and Edge on the main PC, until its counts arrive. No test of this unit uses the system clipboard. The timing of V78-A09 was not run again: this unit does not touch the layout engine.
+Headed Chrome and Edge ran on the main PC (below). No test of this unit uses the system clipboard. The timing of V78-A09 was not run again: this unit does not touch the layout engine.
 
 `crossAlignOf` is now exported by `editor-core`, `react` and `ui`, because `ui` reads the model only through `react`. The heading's line has the test ID `auto-layout-heading`, so the recorded light colours of the section (V162-A05) keep their paths.
 
@@ -120,3 +120,19 @@ The user's hand check for the whole item (P4) is `v169/hand-checks-ko.md` in the
 ### Review
 
 Independent code review at 740f3209: READY WITH FOLLOW-UPS, no blocking finding. It broke five rules one at a time in a scratch copy: four fail unit tests, and both buttons wired to one setting is held by the studio spec alone (judged by reading). It walked the hand check with mouse and keyboard. Applied: the last step of the hand check, where a press on the canvas selects a rectangle and not the frame, now names the artboard list; the studio spec checks a plain click on the overlap, which a click with Ctrl had hidden; the hand check names the limit of groups, masks and boolean shapes; two wordings in the contracts. After them the studio spec passed again, 6 of 6; no product code changed, and no review followed.
+
+### Main PC, U2
+
+Reported by the PC session: headed Chrome and Edge, fresh clone, 2026-12-31 01:58 to 02:23 KST. Different from the committed setup: port 4196, `--trace off`, the geometry WASM copied from the main checkout.
+
+| Suite | Commit | Chrome + Edge |
+| --- | --- | --- |
+| `test:v169-layout-options` | 7a4af8c3 | 6 + 6; the section is 183.33 px high in English and Korean |
+| `test:v146-panel-layout` | 7a4af8c3 | 14 + 14, the ratios as before (auto-layout frame 0.806, 0.907 with "Selection colours") |
+| `test:v62-panel-names` | 7a4af8c3 | 5 + 5 |
+| `test:m8-next-host`, with the committed baseline | 7a4af8c3 | 18 + 18 |
+| `test:v162-theme`, two whole runs | 7a4af8c3 | 243 of 244, then 244 of 244; the failure is the clock of the first repair, named above |
+| `test:v162-theme`, one whole run | 5589a85f | 122 + 122 |
+| The two repaired tests alone, 10 times a browser | 5589a85f | 40 of 40 |
+
+All "Korean fits" tests passed in every run. 5589a85f ran on the build of 7a4af8c3, from which it differs in `words.spec.ts` and documents only.
