@@ -241,6 +241,14 @@ test('V162-L2 the appearance sections, the colour picker and the styles follow t
   await expect(refusal).toHaveText('A component cannot contain itself.');
   await expect(panel).toHaveAccessibleName('Appearance');
 
+  // A refusal of these sections shows its code and path, which are no words (V162-L3).
+  const colour = panel.getByRole('textbox', { name: 'Fill colour', exact: true });
+  await colour.fill('#00ff00');
+  await colour.press('Enter');
+  const coded = panel.getByTestId('appearance-error');
+  await expect(coded).toHaveText(/^editor\.symbol-cycle/u);
+  const code = await coded.textContent();
+
   // The open picker is drawn again, and stays open.
   await page.getByTestId('fill-colour-picker').click();
   const picker = page.getByTestId('fill-colour-picker-dialog');
@@ -253,6 +261,7 @@ test('V162-L2 the appearance sections, the colour picker and the styles follow t
   await expect(panel.locator('legend').first()).toHaveText('채우기');
   await expect(styles).toHaveAccessibleName('로컬 스타일');
   await expect(refusal).toHaveText(/^컴포넌트.*[가-힣]/u);
+  await expect(coded).toHaveText(code!);
 
   // So is an open list of styles; the name of a style is the document's.
   await page.keyboard.press('Escape');

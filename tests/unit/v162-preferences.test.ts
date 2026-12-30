@@ -36,8 +36,8 @@ describe('V162-S2 what is shown', () => {
   const input: ShownInput = {
     ...{ search: '', automated: false, chosen: {}, language: 'en-US', dark: false },
   };
-  const shown = (change: Partial<ShownInput>, ready = true) => {
-    const { locale, theme, fixed } = shownPreferences({ ...input, ...change }, ready);
+  const shown = (change: Partial<ShownInput>) => {
+    const { locale, theme, fixed } = shownPreferences({ ...input, ...change });
     return [locale, theme, fixed.locale, fixed.theme];
   };
   const all = { chosen: { locale: 'ko', theme: 'dark' }, language: 'ko', dark: true } as const;
@@ -70,13 +70,6 @@ describe('V162-S2 what is shown', () => {
     for (const language of ['ko', 'ko-KR', 'KO-kr']) expect(shown({ language })[0]).toBe('ko');
     for (const language of ['en', 'kok-IN', 'ja', '']) expect(shown({ language })[0]).toBe('en');
     expect(shown({ dark: true })[1]).toBe('dark');
-  });
-
-  it('until unit L7 only the address gives Korean', () => {
-    const today = (change: Partial<ShownInput>) => shownPreferences({ ...input, ...change }).locale;
-    expect(today(all)).toBe('en');
-    expect(today({ search: '?lang=ko' })).toBe('ko');
-    expect(shownPreferences({ ...input, ...all }).theme).toBe('dark');
   });
 });
 

@@ -8,6 +8,7 @@ import {
   type VersionStore,
   type VersionStoreOptions,
 } from '@vector-studio/persistence-idb';
+import { formatMessage } from '@vector-studio/ui';
 import {
   isNewerCode,
   loadEnvelope,
@@ -17,6 +18,7 @@ import {
 } from './m5-persistence';
 import { isBlankDocument } from './v51-new-document';
 import type { Failure, FileResult, LeaveResult } from './v66-stored-files';
+import { STUDIO_EN, type StudioMessageKey, type StudioMessages } from './v162-studio-messages';
 
 // V-158 contract (docs/plans/viz-v158-named-versions-contract.md), H2 to H7, H10 and H11: the
 // versions of the file on screen. Free of React and the DOM. A restore must never lose what is on
@@ -245,20 +247,18 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
   };
 }
 
-const SENTENCES: Readonly<Partial<Record<Failure['code'], string>>> = {
-  'file.busy': 'Something else is still running. Try again in a moment.',
-  'version.not-saving':
-    'Changes to this file are not being saved in this browser, so versions cannot be added or restored.',
-  'version.blank': 'There is nothing on the canvas to keep.',
-  'version.press': 'Finish what you are drawing or typing, then restore again.',
-  'version.changed': 'The canvas changed in the meantime, so the version was not restored.',
-  'persistence.version-limit': 'This file has 50 versions. Delete one to add another.',
-  'persistence.no-room':
-    'The browser does not have enough room for this version. Delete versions or save the file to disk.',
-  'persistence.no-entry': 'This file is not stored in this browser yet.',
-  'persistence.version-missing': 'This version is no longer in this browser.',
-  'persistence.version-newer': 'Saved by a newer version of Vector Studio',
-  'persistence.version-damaged': 'This version cannot be read',
+const SENTENCES: Readonly<Partial<Record<Failure['code'], StudioMessageKey>>> = {
+  'file.busy': 'versions.busy',
+  'version.not-saving': 'versions.notSaving',
+  'version.blank': 'versions.blank',
+  'version.press': 'versions.press',
+  'version.changed': 'versions.changed',
+  'persistence.version-limit': 'versions.limit',
+  'persistence.no-room': 'versions.noRoom',
+  'persistence.no-entry': 'versions.noEntry',
+  'persistence.version-missing': 'versions.missing',
+  'persistence.version-newer': 'versions.newer',
+  'persistence.version-damaged': 'versions.damaged',
 };
 
 /**
@@ -273,11 +273,15 @@ export function textRefusal(code: string): 'newer' | 'damaged' | null {
 }
 
 /** The Version history dialog's sentence for a failure. */
-export function versionFailureText({ code, path }: Failure): string {
-  if (isNewerCode(code)) return SENTENCES['persistence.version-newer']!;
-  const what =
-    textRefusal(code) === 'damaged' ? 'This version cannot be read' : 'That did not work';
-  return SENTENCES[code] ?? `${what}: ${code} ${path}`.trimEnd();
+export function versionFailureText(
+  { code, path }: Failure,
+  messages: StudioMessages = STUDIO_EN,
+): string {
+  if (isNewerCode(code)) return messages['versions.newer'];
+  const key = SENTENCES[code];
+  if (key !== undefined) return messages[key];
+  const other = textRefusal(code) === 'damaged' ? 'versions.damagedBy' : 'failure.other';
+  return formatMessage(messages[other], { code, path }).trimEnd();
 }
 
 /** V158-H1: a number of bytes in whole kB, or in MB or GB with one decimal. */
@@ -290,10 +294,17 @@ export function sizeText(bytes: number): string {
 export function versionsRoomText(
   versions: readonly Pick<VersionInfo, 'bytes'>[],
   { usage, quota }: StorageRoom,
+  messages: StudioMessages = STUDIO_EN,
 ): string {
   const units = versions.reduce((sum, { bytes }) => sum + bytes, 0);
-  const own = `These versions use ${sizeText(2 * units)} in this browser. A file keeps at most ${MAX_VERSIONS}.`;
+  const own = formatMessage(messages['versions.room'], {
+    size: sizeText(2 * units),
+    count: MAX_VERSIONS,
+  });
   return usage === undefined || quota === undefined
     ? own
-    : `${own} This site uses ${sizeText(usage)} of the ${sizeText(quota)} the browser gives it.`;
+    : `${own} ${formatMessage(messages['versions.siteRoom'], {
+        used: sizeText(usage),
+        quota: sizeText(quota),
+      })}`;
 }

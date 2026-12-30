@@ -38,6 +38,7 @@ import {
   tickLabel,
   type GuideDrag,
 } from './v38-rulers-model';
+import { useStudioMessages } from './v162-locale';
 
 // V-38 contract, section 5: next-host's rulers along the canvas's top and left (V38-H1), page
 // guides drawn over the canvas and dragged from the rulers (V38-H2), the layout grids of the
@@ -782,34 +783,35 @@ export function ViewToggles() {
   const rulers = useEditorSelector((snapshot) => snapshot.rulersVisible);
   const grids = useEditorSelector((snapshot) => snapshot.layoutGridsVisible);
   const snapping = useSnapping();
+  const t = useStudioMessages();
   return (
-    <div role="group" aria-label="view" style={{ display: 'flex', gap: 2 }}>
+    <div role="group" aria-label={t('view.group')} style={{ display: 'flex', gap: 2 }}>
       <button
         type="button"
         data-testid="toggle-rulers"
         aria-pressed={rulers}
-        title="Rulers (Shift+R)"
+        title={t('view.rulersTitle')}
         onClick={() => execute({ type: 'setRulersVisible', visible: !rulers })}
       >
-        Rulers
+        {t('view.rulers')}
       </button>
       <button
         type="button"
         data-testid="toggle-layout-grids"
         aria-pressed={grids}
-        title="Grids: canvas grid and layout grids (Ctrl+Shift+4)"
+        title={t('view.gridsTitle')}
         onClick={() => execute({ type: 'setLayoutGridsVisible', visible: !grids })}
       >
-        Grids
+        {t('view.grids')}
       </button>
       <button
         type="button"
         data-testid="toggle-snapping"
         aria-pressed={snapping}
-        title={snapping ? 'Snapping (hold Ctrl or ⌘ while dragging to pause it)' : 'Snapping'}
+        title={t(snapping ? 'view.snappingTitle' : 'view.snapping')}
         onClick={() => execute({ type: 'setSnapping', enabled: !snapping })}
       >
-        Snap
+        {t('view.snap')}
       </button>
     </div>
   );

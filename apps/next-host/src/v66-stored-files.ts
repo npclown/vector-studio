@@ -7,12 +7,11 @@ import {
   type DocumentStore,
   type TakenVersions,
 } from '@vector-studio/persistence-idb';
+import { formatMessage } from '@vector-studio/ui';
 import {
   attachPersistence,
   isNewerCode,
   loadEnvelope,
-  NEWER_FILE_STATUS,
-  newerFileText,
   PERSIST_DATABASE_NAME,
   withVersions,
   type OpenedStore,
@@ -24,6 +23,7 @@ import {
 import { BLANK_ENVELOPE, isBlankDocument, ORIGIN_CAMERA } from './v51-new-document';
 import type { Camera, FileRecord, FileRecords } from './v66-file-records';
 import { createFileVersions, type FileVersions, type StorageRoom } from './v158-versions';
+import { STUDIO_EN, type StudioMessageKey, type StudioMessages } from './v162-studio-messages';
 
 // V-66 contract (docs/plans/viz-v66-stored-files-contract.md): several files in one browser, each
 // an entry of the page's database under its own key, with one persistence session at a time on the
@@ -122,51 +122,82 @@ const fail = (code: Failure['code'], path = '', name?: string): Failure => ({
 
 type Failed = Readonly<{ code: string; path: string; name?: string }>;
 
-/** V121-H2, H5: the sentence for a newer version's file, stored (it has a name) or from disk. */
-const newerText = ({ name }: Failed): string =>
-  name === undefined ? NEWER_FILE_STATUS : newerFileText(name);
+/**
+ * V121-H2, H5: the sentence for a newer version's file, stored (it has a name), which this version
+ * cannot open, delete or put back, or from disk.
+ */
+const newerText = ({ name }: Failed, messages: StudioMessages): string =>
+  name === undefined ? messages['newer.file'] : formatMessage(messages['newer.named'], { name });
+
+/** The sentences of the Files dialog; `path` and `name` fill their places. */
+const SENTENCES: Readonly<Record<string, StudioMessageKey>> = {
+  'file.missing': 'files.missing',
+  'file.name-not-saved': 'files.nameNotSaved',
+  'persistence.conflict': 'files.conflict',
+  'file.busy': 'files.busy',
+  'persistence.versions-changed': 'files.versionsChanged',
+  'persistence.version-newer': 'files.versionNewer',
+  'file.versions-unlisted': 'files.versionsUnlisted',
+  'file.versions-not-back': 'files.versionsNotBack',
+};
 
 /** The Files dialog's sentence for a failure. */
-export const failureText = (failure: Failed): string =>
-  isNewerCode(failure.code)
-    ? newerText(failure)
-    : failure.code === 'file.missing'
-      ? 'This file is no longer in this browser.'
-      : failure.code === 'file.name-not-saved'
-        ? 'The browser did not store the name.'
-        : failure.code === 'persistence.conflict'
-          ? 'Another tab has saved this file since. It was not deleted.'
-          : failure.code === 'file.busy'
-            ? 'Something else is still running, so nothing was deleted. Try again in a moment.'
-            : failure.code === 'persistence.versions-changed'
-              ? "Another tab changed this file's versions. It was not deleted."
-              : failure.code === 'persistence.version-newer'
-                ? `“${failure.name ?? UNTITLED}” has a version saved by a newer version of Vector Studio, so it is kept.`
-                : failure.code === 'file.versions-unlisted'
-                  ? `The versions of this file cannot be read, so it was not deleted: ${failure.path}`
-                  : failure.code === 'file.versions-not-back'
-                    ? `The file is there again, without its versions: ${failure.path}`
-                    : `That did not work: ${failure.code} ${failure.path}`.trimEnd();
+export function failureText(failure: Failed, messages: StudioMessages = STUDIO_EN): string {
+  if (isNewerCode(failure.code)) return newerText(failure, messages);
+  const { code, path, name = UNTITLED } = failure;
+  const key = Object.hasOwn(SENTENCES, code) ? SENTENCES[code]! : 'failure.other';
+  const text = formatMessage(messages[key], { code, path, name });
+  return key === 'failure.other' ? text.trimEnd() : text;
+}
 
 /** V66-H4, V158-H8: the question before the file `name` is deleted. */
 export function removalQuestion(
   name: string,
   { versions, undoable }: Pick<Extract<Removal, { ok: true }>, 'versions' | 'undoable'>,
+  messages: StudioMessages = STUDIO_EN,
 ): string {
-  const own = versions === 0 ? '' : ` and its ${versions} version${versions === 1 ? '' : 's'}`;
-  return `Delete “${name}”${own}?${undoable ? '' : ' This cannot be undone.'}`;
+  const key =
+    versions === 0
+      ? 'files.remove'
+      : versions === 1
+        ? 'files.removeWithVersions.one'
+        : 'files.removeWithVersions.other';
+  const question = formatMessage(messages[key], { name, count: versions });
+  return undoable ? question : `${question} ${messages['files.noUndo']}`;
 }
 
-/** The file status after a change of file: empty or `opened`, the M5 `error code path`, or V-121's sentence. */
+/**
+ * What the last action on a file came to. A `whole` sentence stands alone in the studio's status
+ * bar, and anything else follows the word "File"; an empty text is no status.
+ */
+export type FileStatus = Readonly<{ text: string; whole: boolean }>;
+
+export const NO_FILE_STATUS: FileStatus = { text: '', whole: false };
+
+/** The file status after a change of file: `done`, the M5 `error code path`, or V-121's sentence. */
 export const fileStatusText = (
   result: Readonly<{ ok: true }> | (Failed & Readonly<{ ok: false }>),
   done = '',
+  messages: StudioMessages = STUDIO_EN,
 ): string =>
   result.ok
     ? done
     : isNewerCode(result.code)
-      ? newerText(result)
-      : `error ${result.code} ${result.path}`.trimEnd();
+      ? newerText(result, messages)
+      : formatMessage(messages['fileStatus.error'], {
+          code: result.code,
+          path: result.path,
+        }).trimEnd();
+
+/** The same as a status, for the bar that shows it. */
+export const fileStatus = (
+  result: Parameters<typeof fileStatusText>[0],
+  messages: StudioMessages,
+  done = '',
+): FileStatus => ({
+  text: fileStatusText(result, done, messages),
+  whole: !result.ok && isNewerCode(result.code),
+});
 
 /** Random, so that two tabs never pick the same key; `randomUUID` needs a secure context. */
 function randomId(): string {

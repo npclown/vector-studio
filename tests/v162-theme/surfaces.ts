@@ -90,8 +90,21 @@ export async function content(page: Page) {
   return { rect: rect!, polygon: polygon!, text: text!, frame: frame! };
 }
 
+/** The Korean names of the fields that a surface fills, since korean.spec.ts opens them too. */
+const KOREAN: Readonly<Record<string, string>> = {
+  'Fill colour': '채우기 색상',
+  Name: '이름',
+  Sides: '변 개수',
+};
+
 export const enter = async (page: Page, name: string, value: string) => {
-  const field = page.getByRole('textbox', { name, exact: true });
+  const korean = KOREAN[name];
+  const field = page.getByRole(
+    'textbox',
+    korean === undefined
+      ? { name, exact: true }
+      : { name: new RegExp(`^(?:${name}|${korean})$`, 'u') },
+  );
   await field.fill(value);
   await field.press('Enter');
 };
@@ -242,11 +255,11 @@ export const SURFACES: Readonly<Record<string, Surface>> = {
     await open(page, `&persist=1${look}`);
     await rectangle(page);
     await page.getByTestId('version-history').click();
-    const dialog = page.getByRole('dialog', { name: 'Version history' });
-    await dialog.getByRole('textbox', { name: 'Version name' }).fill('First');
-    await dialog.getByRole('button', { name: 'Add version', exact: true }).click();
+    const dialog = page.getByTestId('versions-dialog');
+    await dialog.getByRole('textbox').fill('First');
+    await dialog.locator('button[type="submit"]').click();
     await expect(dialog.getByRole('listitem')).toHaveCount(1);
-    await dialog.getByRole('button', { name: 'Delete First', exact: true }).click();
+    await dialog.getByRole('listitem').getByRole('button').last().click();
     await expect(dialog.locator('.vs-dialog-danger')).toBeVisible();
     return '.vs-dialog[open]';
   },

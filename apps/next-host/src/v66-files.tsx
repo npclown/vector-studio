@@ -1,21 +1,25 @@
 import { useEditor } from '@vector-studio/react';
-import { clearInstanceFocus } from '@vector-studio/ui';
+import { clearInstanceFocus, type Locale } from '@vector-studio/ui';
 import type { DocumentV8 } from '@vector-studio/editor-core';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { isNewerCode } from './m5-persistence';
 import { ignoreRepeat } from './v51-new-file-button';
 import {
   failureText,
-  fileStatusText,
+  fileStatus,
   MAX_NAME_LENGTH,
+  NO_FILE_STATUS,
   removalQuestion,
   UNTITLED,
   type FileResult,
+  type FileStatus,
   type LeaveResult,
   type Removal,
   type StoredFile,
   type StoredFiles,
 } from './v66-stored-files';
+import { useStudioWords } from './v162-locale';
+import { isLanguage } from './v162-preferences';
 
 // V-66 contract (docs/plans/viz-v66-stored-files-contract.md): the studio's "File" section, its
 // dialog (V66-H4) and the question before unsaved work is left (V66-H7).
@@ -61,8 +65,9 @@ export function useFileChanges({
   /** The browser holds another saved version of this file (V43-H3). */
   conflict: boolean;
   onSave: () => void;
-  onFileStatus: (status: string) => void;
+  onFileStatus: (status: FileStatus) => void;
 }): FileChanges {
+  const { t, messages } = useStudioWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const [asked, setAsked] = useState<{
     change: FileChange;
@@ -98,7 +103,7 @@ export function useFileChanges({
       return;
     }
     if (!ranChange(result)) return;
-    onFileStatus(fileStatusText(result));
+    onFileStatus(fileStatus(result, messages));
     if (result.ok) focusCanvas();
   };
   return {
@@ -113,17 +118,12 @@ export function useFileChanges({
         onKeyDown={ignoreRepeat}
         onClose={() => setAsked(null)}
       >
-        <h2 id={title}>Leave without saving?</h2>
+        <h2 id={title}>{t('leave.title')}</h2>
         <div id={text}>
-          <p>
-            The latest changes are not saved in this browser and will be lost. To keep them, save
-            them to a file first.
-          </p>
-          {conflict && <p>The other saved version of this file is kept.</p>}
+          <p>{t('leave.text')}</p>
+          {conflict && <p>{t('leave.conflict')}</p>}
         </div>
-        <p role="status">
-          {downloaded && 'Download started. Check that you have the file before you leave.'}
-        </p>
+        <p role="status">{downloaded && t('leave.downloaded')}</p>
         <div className="vs-dialog-actions">
           <button
             type="button"
@@ -132,13 +132,13 @@ export function useFileChanges({
               setDownloaded(true);
             }}
           >
-            Save file
+            {t('file.save')}
           </button>
           <button type="button" onClick={() => dialog.current?.close()}>
-            Cancel
+            {t('dialog.cancel')}
           </button>
           <button type="button" className="vs-dialog-danger" onClick={() => void leave()}>
-            Leave
+            {t('leave.leave')}
           </button>
         </div>
       </dialog>
@@ -146,10 +146,21 @@ export function useFileChanges({
   };
 }
 
-export const usedText = (used: number | null): string =>
+/**
+ * A time in the words of `locale`: as the browser writes it where that is the browser's language
+ * (V162-S5).
+ */
+export const usedText = (
+  used: number | null,
+  locale: Locale = 'en',
+  browser: string = navigator.language,
+): string =>
   used === null
     ? ''
-    : new Date(used).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    : new Date(used).toLocaleString(isLanguage(browser, locale) ? undefined : locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
 
 /** The row being renamed or asked about. */
 type RowMode =
@@ -208,11 +219,12 @@ export function FileSection({
   /** Saved work is being opened. */
   opening: boolean;
   changes: FileChanges;
-  onFileStatus: (status: string) => void;
+  onFileStatus: (status: FileStatus) => void;
   /** What the section holds below the file's name. */
   children?: ReactNode;
 }) {
   const editor = useEditor();
+  const { t, messages, locale } = useStudioWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const [list, setList] = useState<readonly StoredFile[]>([]);
@@ -239,7 +251,7 @@ export function FileSection({
   const refresh = async () => {
     const result = await files.list();
     if (result.ok) setList(result.files);
-    else setMessage(failureText(result));
+    else setMessage(failureText(result, messages));
   };
   const show = async () => {
     clearInstanceFocus(editor);
@@ -265,11 +277,11 @@ export function FileSection({
       if (!result.ok && result.code === 'file.unsaved') dialog.current?.close();
       if (!ranChange(result)) return;
       if (!result.ok) {
-        setMessage(failureText(result));
+        setMessage(failureText(result, messages));
         await refresh();
         return;
       }
-      onFileStatus('');
+      onFileStatus(NO_FILE_STATUS);
     }
     dialog.current?.close();
     focusCanvas();
@@ -279,7 +291,7 @@ export function FileSection({
     setMode(null);
     if (wanted === null) return;
     const result = files.rename(file.key, wanted);
-    setMessage(result.ok ? '' : failureText(result));
+    setMessage(result.ok ? '' : failureText(result, messages));
     await refresh();
   };
   const asking = useRef(false);
@@ -290,7 +302,7 @@ export function FileSection({
     const removal = await files.askRemoval(file.key);
     asking.current = false;
     if (!removal.ok) {
-      setMessage(failureText(removal));
+      setMessage(failureText(removal, messages));
       await refresh();
       return;
     }
@@ -320,7 +332,7 @@ export function FileSection({
     focusNext.current = `[data-control="${undo === null ? 'close' : 'undo'}"]`;
     setMode(null);
     if (result.ok) setDeleted(undo === null ? null : { file, undo });
-    setMessage(result.ok ? '' : failureText(result));
+    setMessage(result.ok ? '' : failureText(result, messages));
     await refresh();
   };
   const undo = async ({ file, undo: putBack }: Deleted) => {
@@ -337,16 +349,16 @@ export function FileSection({
     const unnamed = !result.ok && result.code === 'file.name-not-saved';
     setMessage(
       newer
-        ? failureText(result)
+        ? failureText(result, messages)
         : taken
-          ? 'Another tab has stored this file again. That copy was kept.'
+          ? t('files.storedAgain')
           : unnamed
-            ? `The file is back as “${UNTITLED}”. The browser did not store its name.`
+            ? t('files.backUnnamed', { name: UNTITLED })
             : !result.ok
-              ? failureText(result)
+              ? failureText(result, messages)
               : listed.ok
                 ? ''
-                : failureText(listed),
+                : failureText(listed, messages),
     );
     if (listed.ok) setList(listed.files);
     if (!result.ok && !taken && !unnamed) return;
@@ -357,18 +369,18 @@ export function FileSection({
 
   return (
     <section className="vs-files">
-      <h2 className="vs-heading">File</h2>
+      <h2 className="vs-heading">{t('files.heading')}</h2>
       <button
         type="button"
         data-testid="files"
         aria-haspopup="dialog"
-        title={`${name}: show the files in this browser`}
+        title={t('files.show', { name })}
         disabled={opening}
         onKeyDown={ignoreRepeat}
         onClick={() => void show()}
       >
         <span className="vs-file-name">{name}</span>
-        <span className="vs-muted">All files</span>
+        <span className="vs-muted">{t('files.all')}</span>
       </button>
       <dialog
         ref={dialog}
@@ -378,25 +390,27 @@ export function FileSection({
         onKeyDown={ignoreRepeat}
         onClose={onClose}
       >
-        <h2 id={title}>Files in this browser</h2>
+        <h2 id={title}>{t('files.title')}</h2>
         <ul>
           {list.map((file) => (
             <li key={file.key} data-file={file.key} data-current={file.current}>
               {mode?.key === file.key && mode.kind === 'rename' ? (
                 <RenameField
-                  label="file name"
+                  label={t('files.name')}
                   name={file.name}
                   onDone={(wanted) => void rename(file, wanted)}
                 />
               ) : mode?.key === file.key && mode.kind === 'delete' ? (
                 <>
-                  <span className="vs-file-name">{removalQuestion(file.name, mode.removal)}</span>
+                  <span className="vs-file-name">
+                    {removalQuestion(file.name, mode.removal, messages)}
+                  </span>
                   <button
                     type="button"
                     className="vs-dialog-danger"
                     onClick={() => void remove(file, mode.removal)}
                   >
-                    Delete
+                    {t('files.delete')}
                   </button>
                   <button
                     type="button"
@@ -406,7 +420,7 @@ export function FileSection({
                       endMode();
                     }}
                   >
-                    Keep
+                    {t('files.keep')}
                   </button>
                 </>
               ) : (
@@ -420,8 +434,8 @@ export function FileSection({
                     <span className="vs-file-name">{file.name}</span>
                     <span className="vs-muted">
                       {[
-                        file.current ? 'Open now' : '',
-                        file.stored ? usedText(file.used) : 'Not stored yet',
+                        file.current ? t('files.openNow') : '',
+                        file.stored ? usedText(file.used, locale) : t('files.notStored'),
                       ]
                         .filter((part) => part !== '')
                         .join(', ')}
@@ -430,26 +444,26 @@ export function FileSection({
                   <button
                     type="button"
                     data-control="rename"
-                    aria-label={`Rename ${file.name}`}
+                    aria-label={t('file.actionOn', { action: t('files.rename'), name: file.name })}
                     onClick={() => {
                       endMode();
                       setMode({ kind: 'rename', key: file.key });
                     }}
                   >
-                    Rename
+                    {t('files.rename')}
                   </button>
                   <button
                     type="button"
                     data-control="delete"
-                    aria-label={`Delete ${file.name}`}
+                    aria-label={t('file.actionOn', { action: t('files.delete'), name: file.name })}
                     disabled={file.current}
-                    title={file.current ? 'Open another file to delete this one' : undefined}
+                    title={file.current ? t('files.deleteCurrent') : undefined}
                     onClick={() => {
                       endMode();
                       void ask(file);
                     }}
                   >
-                    Delete
+                    {t('files.delete')}
                   </button>
                 </>
               )}
@@ -458,21 +472,21 @@ export function FileSection({
         </ul>
         {deleted !== null && (
           <p>
-            <span id={deletedText}>Deleted “{deleted.file.name}”.</span>{' '}
+            <span id={deletedText}>{t('files.deleted', { name: deleted.file.name })}</span>{' '}
             <button
               type="button"
               data-control="undo"
               aria-describedby={deletedText}
               onClick={() => void undo(deleted)}
             >
-              Undo
+              {t('files.undo')}
             </button>
           </p>
         )}
         <p role="status">{message}</p>
         <div className="vs-dialog-actions">
           <button type="button" data-control="close" onClick={() => dialog.current?.close()}>
-            Close
+            {t('dialog.close')}
           </button>
         </div>
       </dialog>
