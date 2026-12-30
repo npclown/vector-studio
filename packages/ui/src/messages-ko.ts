@@ -684,6 +684,8 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'transform.height': '높이',
   'transform.rotation': '회전',
   'transform.rotationTitle': '회전(도)',
+  'transform.lockRatio': '가로세로 비율 잠그기',
+  'transform.unlockRatio': '가로세로 비율 잠금 해제',
   'transform.widthVariable': '너비 변수',
   'transform.heightVariable': '높이 변수',
   'transform.clip': '넘치는 내용 숨기기',

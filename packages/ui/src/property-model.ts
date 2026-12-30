@@ -232,13 +232,30 @@ export const targetEditable = (target: TransformTarget, key: TransformKey): bool
   (target.scalable && target.box[key] !== 0);
 
 /**
+ * The ratio lock's button for the selected `nodes` (V166-P3): pressed when every one of them is
+ * locked in ratio, and then its command frees them; otherwise its command locks them all.
+ */
+export function aspectLockButton(nodes: readonly NodeV8[]): {
+  pressed: boolean;
+  command: Command;
+} {
+  const pressed = nodes.length > 0 && nodes.every((node) => node.aspectLock === true);
+  return {
+    pressed,
+    command: { type: 'setAspectLock', ids: nodes.map((node) => node.id), lock: !pressed },
+  };
+}
+
+/**
  * One transform edit of the target as one command, or null when it cannot apply. X and Y move
  * the box by the difference to its shown corner: one node by its stored frame (`setFrames`),
  * several by a page vector (`nudgeNodes`). W and H scale the box about its left or top edge: one
  * node in its own axes (the edge stays put in the parent's space, as the select tool's resize
  * with the opposite handle), several page-root nodes each about the box's edge. A box of size 0
- * on that axis only takes a size when the node's frame is that size too. The rotation sets each
- * node's rotation in degrees (`setFrames`, about its frame's centre as M8-R2).
+ * on that axis only takes a size when the node's frame is that size too. With a node that is
+ * locked in ratio, W and H each scale both axes by the same factor, about the box's top-left
+ * corner (V166-P1). The rotation sets each node's rotation in degrees (`setFrames`, about its
+ * frame's centre as M8-R2).
  */
 export function targetCommand(
   target: TransformTarget,
@@ -273,16 +290,19 @@ export function targetCommand(
   if (target.kind === 'many') {
     if (!target.scalable || old === 0) return null;
     const s = value / old;
-    const origin = key === 'width' ? box.x : box.y;
-    const at = key === 'width' ? 'x' : 'y';
+    const both = target.nodes.some((node) => node.aspectLock === true);
+    const scaled = (frame: Frame, at: 'x' | 'y', size: 'width' | 'height') => ({
+      [at]: box[at] + (frame[at] - box[at]) * s,
+      [size]: frame[size] * s,
+    });
     return {
       type: 'setFrames',
-      frames: target.nodes.map((node) => ({
-        id: node.id,
+      frames: target.nodes.map(({ id, frame }) => ({
+        id,
         frame: {
-          ...node.frame,
-          [at]: origin + (node.frame[at] - origin) * s,
-          [key]: node.frame[key] * s,
+          ...frame,
+          ...(both || key === 'width' ? scaled(frame, 'x', 'width') : {}),
+          ...(both || key === 'height' ? scaled(frame, 'y', 'height') : {}),
         },
       })),
     };
@@ -294,8 +314,9 @@ export function targetCommand(
     return { type: 'setFrames', frames: [{ id: node.id, frame: { ...frame, [key]: value } }] };
   }
   const s = value / old;
-  const sx = key === 'width' ? s : 1;
-  const sy = key === 'height' ? s : 1;
+  const both = node.aspectLock === true;
+  const sx = both || key === 'width' ? s : 1;
+  const sy = both || key === 'height' ? s : 1;
   const width = frame.width * sx;
   const height = frame.height * sy;
   // The content box's top-left corner stays in place in the parent's space.

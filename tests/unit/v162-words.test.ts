@@ -543,7 +543,9 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
         ...{ type: 'frame', ...box(20, 300, 9, 9), children: {} },
         exportSettings: [{ format: 'png', scale: 2, suffix: '2' }, { format: 'svg' }],
       },
-      polygon: pathSpec({ ...box(0, 200, 9, 9), shape: { kind: 'polygon', sides: 5 } }),
+      polygon: pathSpec({
+        ...{ ...box(0, 200, 9, 9), shape: { kind: 'polygon', sides: 5 }, aspectLock: true },
+      }),
       use: { type: 'instance', symbol: 'card', ...box(200, 100, 50, 50) },
     });
     const editor = editorOn(withDigits(document));

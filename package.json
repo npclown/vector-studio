@@ -114,6 +114,7 @@
     "test:v160-copy-as-css": "playwright test --config playwright.v160-copy-as-css.config.ts",
     "test:v161-text": "playwright test --config playwright.v161-text.config.ts",
     "test:v165-export-settings": "playwright test --config playwright.v165-export-settings.config.ts",
+    "test:v166-aspect-lock": "playwright test --config playwright.v166-aspect-lock.config.ts",
     "test:v164-field-keys": "playwright test --config playwright.v164-field-keys.config.ts",
     "test:v157-paste-tables": "playwright test --config playwright.v157-paste-tables.config.ts",
     "test:v158-versions": "playwright test --config playwright.v158-versions.config.ts",

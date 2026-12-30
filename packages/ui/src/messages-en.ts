@@ -679,6 +679,8 @@ export const EN_WORDS = {
   'transform.height': 'H',
   'transform.rotation': 'Rotation',
   'transform.rotationTitle': 'Rotation (degrees)',
+  'transform.lockRatio': 'Lock aspect ratio',
+  'transform.unlockRatio': 'Unlock aspect ratio',
   'transform.widthVariable': 'Width variable',
   'transform.heightVariable': 'Height variable',
   'transform.clip': 'Clip content',
