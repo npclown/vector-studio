@@ -1,4 +1,5 @@
 import type { ExportSetting } from '@vector-studio/react';
+import { useState } from 'react';
 import {
   FORMAT_LABELS,
   hasScale,
@@ -28,6 +29,12 @@ export function ExportSettingRows({
   remove: (rows: readonly ExportSetting[]) => void;
 }) {
   const t = useMessages();
+  // A key per row that a removal of another leaves, so a refused text stays with its row.
+  const [keys, setKeys] = useState<readonly number[]>([]);
+  if (keys.length !== rows.length) {
+    const next = Math.max(-1, ...keys) + 1;
+    setKeys(rows.map((_, index) => keys[index] ?? next + index));
+  }
   return rows.map((row, index) => {
     const n = index + 1;
     const set = (patch: Partial<ExportSetting>) =>
@@ -35,7 +42,7 @@ export function ExportSettingRows({
     const scale = row.scale ?? 1;
     const testId = `export-setting-${index}`;
     return (
-      <div key={index} data-testid={testId} style={{ marginBottom: 4 }}>
+      <div key={keys[index] ?? `new ${index}`} data-testid={testId} style={{ marginBottom: 4 }}>
         <Row>
           <Choice
             label={t('export.scaleOf', { n })}
@@ -48,8 +55,6 @@ export function ExportSettingRows({
           <TextField
             label={t('export.suffixOf', { n })}
             none={t('export.suffix')}
-            // A removal that moves another row here drops a refused text.
-            identity={`${index} ${JSON.stringify(row)}`}
             value={row.suffix ?? ''}
             inputStyle={{ flex: '1 1 40px', width: 40 }}
             commit={(suffix) => isExportSuffix(suffix) && set({ suffix })}
@@ -66,7 +71,10 @@ export function ExportSettingRows({
             aria-label={t('export.remove', { n })}
             title={t('export.remove', { n })}
             data-testid={`${testId}-remove`}
-            onClick={() => remove(rows.filter((_, at) => at !== index))}
+            onClick={() => {
+              setKeys(keys.filter((_, at) => at !== index));
+              remove(rows.filter((_, at) => at !== index));
+            }}
           >
             −
           </button>

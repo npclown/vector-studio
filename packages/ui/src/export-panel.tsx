@@ -288,21 +288,27 @@ function ExportFields() {
   const [shown, setShown] = useState<Readonly<{ line: Line }> | null>(null);
 
   // A message belongs to the export that showed it: a new selection or a changed row clears it.
-  const [shownFor, setShownFor] = useState({ selection, settings });
-  if (shownFor.selection !== selection || shownFor.settings !== settings) {
-    setShownFor({ selection, settings });
+  const rows = settings ?? files.map((file) => `${file.name} ${file.scale}`).join('\n');
+  const [shownFor, setShownFor] = useState({ selection, rows });
+  if (shownFor.selection !== selection || shownFor.rows !== rows) {
+    setShownFor({ selection, rows });
     setShown(null);
   }
 
-  // A press of a button that this takes away or puts elsewhere leaves the focus on "Add".
+  // A press of a button that this takes away or puts elsewhere leaves the focus on "Add", or on
+  // "Export" where the list is full.
   const add = useRef<HTMLButtonElement>(null);
+  const exporter = useRef<HTMLButtonElement>(null);
   const pressed = useRef(false);
   useLayoutEffect(() => {
     if (!pressed.current) return;
     pressed.current = false;
     const button = add.current;
-    const active = button?.ownerDocument.activeElement;
-    if (active === null || active === button?.ownerDocument.body) button?.focus();
+    if (button === null) return;
+    const { activeElement, body } = button.ownerDocument;
+    if (activeElement === null || activeElement === body || activeElement === button) {
+      (button.disabled ? exporter.current : button)?.focus();
+    }
   }, [settings]);
   const setSettings = (next: readonly ExportSetting[]) =>
     execute({ type: 'setExportSettings', ids: selection, settings: next }).ok;
@@ -319,8 +325,8 @@ function ExportFields() {
       data-testid="export-add"
       disabled={settings !== null && settings.length >= PANEL_MAX_EXPORT_SETTINGS}
       onClick={() => {
-        const rows = settings ?? [];
-        pressSettings([...rows, newExportSetting(rows)]);
+        const list = settings ?? [];
+        pressSettings([...list, newExportSetting(list)]);
       }}
     >
       {quick ? '+' : `+ ${t('export.add')}`}
@@ -441,6 +447,7 @@ function ExportFields() {
         </>
       )}
       <button
+        ref={exporter}
         type="button"
         data-testid="export-button"
         disabled={disabled}

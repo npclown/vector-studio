@@ -29,6 +29,7 @@ async function ready(page: Page) {
   );
   await expect(panel(page)).toBeVisible();
 }
+if (SHOTS !== undefined) test.use({ deviceScaleFactor: 2 });
 test.beforeEach(async ({ page }) => {
   await page.goto(ADDRESS);
   await ready(page);
@@ -209,7 +210,7 @@ test('V165-A06 a refused suffix stays with its mark until Escape', async ({ page
   const id = await rectangle(page, 'Icon');
   await store(page, id, PNG, PNG2);
   await select(page, id);
-  const { steps } = await stored(page, id);
+  let { steps } = await stored(page, id);
   const suffix = control(page, 'suffix', 2);
   const long = 'x'.repeat(65);
   await suffix.fill(long);
@@ -217,6 +218,21 @@ test('V165-A06 a refused suffix stays with its mark until Escape', async ({ page
   await expect(suffix).toHaveAttribute('aria-invalid', 'true');
   await expect(suffix).toHaveValue(long);
   await holds(page, id, [PNG, PNG2], steps);
+  // It stays with its row through a change of that row, a new row and a removal of another.
+  await control(page, 'scale', 2).selectOption('3');
+  await add(page).click();
+  await holds(page, id, [PNG, { ...PNG2, scale: 3 }, PNG2], steps + 2);
+  await expect(suffix).toHaveValue(long);
+  await remove(page, 1).click();
+  await expect(control(page, 'suffix', 1)).toHaveValue(long);
+  await expect(control(page, 'suffix', 1)).toHaveAttribute('aria-invalid', 'true');
+  await expect(suffix).toHaveValue('@2x');
+  await remove(page, 1).click();
+  await expect(control(page, 'suffix', 1)).toHaveValue('@2x');
+  await store(page, id, PNG, PNG2);
+  steps = (await stored(page, id)).steps;
+  await suffix.fill(long);
+  await suffix.press('Enter');
   await suffix.press('Escape');
   await expect(suffix).toHaveAttribute('aria-invalid', 'false');
   await expect(suffix).toHaveValue('@2x');
@@ -269,13 +285,21 @@ test('V165-A06 by keys the focus stays in the section', async ({ page }) => {
   await expect(add(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(remove(page, 2)).toBeVisible();
-  await remove(page, 2).focus();
+  await remove(page, 1).focus();
   await page.keyboard.press('Enter');
+  await expect(remove(page, 2)).toHaveCount(0);
   await expect(add(page)).toBeFocused();
   await remove(page, 1).focus();
   await page.keyboard.press('Enter');
   await expect(add(page)).toBeFocused();
   expect((await stored(page, id)).rows).toEqual([]);
+  // The sixteenth row disables the button.
+  await store(page, id, ...Array<ExportSetting>(15).fill(PNG));
+  await add(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(add(page)).toBeDisabled();
+  await expect(button(page)).toBeFocused();
+  await store(page, id);
   // After a press of the mouse the canvas has it, as after every button (V-57).
   await add(page).click();
   await expect(page.locator('canvas[data-text-edit-focus]')).toBeFocused();

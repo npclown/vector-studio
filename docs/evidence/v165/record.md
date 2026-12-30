@@ -34,3 +34,22 @@ The steps of A04, one server at a time on the same port:
 Independent code review at 3b86ca39: READY with follow-ups, no blocking finding. Applied: tests for an extension that refuses the change, for a locked layer with rows in the content match and for U+001F in a suffix; two sentences in documents; A04 with the command itself.
 
 Nothing on screen changes in this unit, so there is no screenshot and no hand check. V30-U1 and V72-U1 get their pointers in U2, which changes the section they describe.
+
+## U2 (rows in the Export section, export by rows), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, headless Chromium, on main 0df4760c. The states without rows, with rows and with different lists, in English and Korean, from `V165_SHOTS=<folder> pnpm test:v165-export-settings`:
+
+![The Export section](u2-export-section.png)
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v165-export-settings-ui.test.ts` | A05; A06, what is rendered and the rules of a new row | passed |
+| `test:v165-export-settings` | A06, what each control stores, the refused suffix, the layer that draws nothing, the height; A07 | 9 passed |
+| `tests/unit/v162-words.test.ts`, and `words.spec.ts` of `test:v162-theme` | A06 (P7) | passed; `words.spec.ts` presses the Export button by its test ID now, since the section has a second button |
+| `test:m8-next-host`, `test:v104-copy-as`, `test:v57-canvas-focus`, `test:v62-panel-names`, `test:v164-field-keys`, `test:v106-command-search-studio`, `test:v146-panel-layout` at a9e9334c | A08 | 18, 3, 21, 6, 22, 6 and 28 passed. The walk of the Tab key in v146 stays in the property panel, so it needed no change |
+| `test:v162-theme` at a9e9334c | A08 | 114 passed, 8 failed: "Korean fits" finds the sign W 13 px wide in a box of 12 px with this container's fonts, as V-162's record says for main |
+| `test:v30-export`, unchanged tests | A08 | V-30, V-133, V-134 and V-136: 57 passed. V-45, V-71 and V-72: the results follow in this pull request |
+
+The commits after a9e9334c change only the Export section, its tests and documents.
+
+Independent code review at a9e9334c: READY WITH FOLLOW-UPS, no blocking finding. Applied: a refused suffix stays with its row when the row's scale or format changes, a row is added or another row is removed; a change of the rows clears the result line for different lists too; the focus after the sixteenth row and after a removal by keyboard. Left as it is: while the selection has rows, each document change walks the page's visible layers once to count the files (the reviewer timed a copy of the walk at about 1.2 ms for 20,000 layers; not a benchmark).
