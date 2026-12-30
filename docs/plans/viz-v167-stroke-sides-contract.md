@@ -1,5 +1,7 @@
 # V-167 contract: a stroke width for each side of a box
 
+Amended 2026-12-31 by [V-170](viz-v170-corner-smoothing-rounded-polygons-contract.md), unit U1: on a layer with smoothed corners a stroke whose sides differ in width keeps the band of the plain round corners (V167-G1; V170-K4).
+
 Status: DRAFT 2026-12-30 (KST), APPROVED 2026-12-30 (KST) under the standing rule (independent contract reviews r1 NOT READY, r2 READY WITH FOLLOW-UPS, all applied; record in section 13); Full tier (document format, the stroke patch of two public commands, product behaviour). Planning only: this file is the contract, and each unit of section 10 is implemented in its own thread from it. Visualization-track item [V-167](d9-visualization-track.md#status-index), item 21 of the ranked gap audit of 2026-12-28 ("per-side strokes"); the coordinator's pick under the user's standing instruction to keep going, not typed by the user. Questions V167-Q1 to Q9 (section 12) are adopted as recommended under the user's instruction of 2026-12-24 (추천안 자동 채택, recommended option auto-adopted, 2026-12-30).
 
 Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: a frame or component with `strokesInLayout` reads its strokes for its layout (V167-E8), side by side.

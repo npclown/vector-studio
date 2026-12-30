@@ -150,6 +150,16 @@ describe('V170-A02 a smoothed box', () => {
     expect(whole).toBeGreaterThan(100);
   });
 
+  it('leaves out the arc of an own smoothing that rounds to 1 (G2)', () => {
+    const cubics = (width: number, smoothing: number) =>
+      outlineOf({ width, height: 200, radii: even(50), smoothing }).verbs.filter(
+        (verb) => verb === 'cubic',
+      ).length;
+    expect([cubics(200, 1 - 1e-7), cubics(200 - 1e-5, 1), cubics(200, 1 - 1e-5)]).toEqual([
+      ...[8, 8, 12],
+    ]);
+  });
+
   it('meets with one tangent, lies in the plain outline, and leaves it by G4’s gap at most', () => {
     let widest = 0;
     let widestAt60 = 0;
