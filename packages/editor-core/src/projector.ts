@@ -1162,8 +1162,8 @@ function headedGeometry(
   });
 }
 
-/** The most pieces of a line that an export unites; more, of a line of many dashes, take seconds. */
-const UNITED_LINE_PIECES = 256;
+/** The most verbs of a line's pieces that an export unites, about 0.2 s; only many dashes pass it. */
+const UNITED_LINE_VERBS = 2048;
 
 /**
  * V168-K1: what a line draws, with one of the newer heads as united contours for an export; a
@@ -1174,7 +1174,7 @@ function lineLeaf(node: LineNodeV8, united: boolean): PathContent {
   const { geometry, style } = content;
   const older = OLDER_ARROWS.includes(node.startArrow) && OLDER_ARROWS.includes(node.endArrow);
   if (!united || older || style.stroke !== null) return content;
-  if (geometry.verbs.filter((verb) => verb === 'move').length > UNITED_LINE_PIECES) return content;
+  if (geometry.verbs.length > UNITED_LINE_VERBS) return content;
   const width = node.stroke?.width ?? 0;
   const kept = keptOutline(JSON.stringify(['line', geometry.verbs, geometry.points, width]), () => {
     const region = unitedPieces(geometry, width);

@@ -32,8 +32,11 @@ const CAPS = ['butt', 'round', 'square'] as const;
 const JOINS = ['miter', 'round', 'bevel'] as const;
 const SIZE = { width: 160, height: 120 };
 
-const project = (document: DocumentV8) => {
-  const { nodes, invalid } = projectPage(document, 'page-1', () => null);
+const project = (document: DocumentV8, united = false) => {
+  const { nodes, invalid } = projectPage(
+    ...([document, 'page-1', () => null, new Set<string>(), undefined, undefined] as const),
+    ...([undefined, undefined, false, true, false, undefined, united] as const),
+  );
   expect(invalid).toEqual([]);
   return nodes;
 };
@@ -144,23 +147,26 @@ describe('V168-A04 a line', () => {
 
   it.each(cases.map((entry) => ({ ...entry, name: name(entry) })))('$name', ({ kinds, stroke }) => {
     const arrows = { startArrow: kinds.start, endArrow: kinds.end };
-    const nodes = project(layer('line', { points: [0, 1, 1, 0], ...arrows }, stroke));
-    const node = nodes.get('p') as PathNode;
-    expect(node.style.stroke).toBeNull();
+    const spec = layer('line', { points: [0, 1, 1, 0], ...arrows }, stroke);
     const [p0, p1] = [
       { x: 0, y: SIZE.height },
       { x: SIZE.width, y: 0 },
     ];
-    expect(
-      differences(
-        next,
-        POINTS,
-        [p0.x, p0.y, p1.x, p1.y],
-        3 * stroke.width,
-        drawn(node, stroke),
-        lineRegion(p0, p1, stroke, kinds),
-      ),
-    ).toEqual([]);
+    // The pieces of the canvas, and the united contours of an export (K1).
+    for (const united of [false, true]) {
+      const node = project(spec, united).get('p') as PathNode;
+      expect(node.style.stroke).toBeNull();
+      expect(
+        differences(
+          next,
+          POINTS,
+          [p0.x, p0.y, p1.x, p1.y],
+          3 * stroke.width,
+          drawn(node, stroke),
+          lineRegion(p0, p1, stroke, kinds),
+        ),
+      ).toEqual([]);
+    }
   });
 });
 
