@@ -12,7 +12,7 @@ import type { MessageKey } from './messages.js';
 import { NUMBERS, type NumberRule } from './number-input.js';
 
 // V-131 contract (docs/plans/viz-v131-editable-polygons-arcs-contract.md), L1: the fields of a
-// polygon's sides and of an ellipse's arc in the property panel.
+// polygon's sides and of an ellipse's arc in the property panel; V-170, C2: a polygon's corner radius.
 
 type PolygonRecipe = Extract<ShapeRecipe, { kind: 'polygon' }>;
 
@@ -88,12 +88,18 @@ const SAME = 1e-9;
  */
 export function shapeEdit(
   target: ShapeTarget,
-  field: 'sides' | ArcField,
+  field: 'sides' | 'radius' | ArcField,
   text: string,
 ): Command | 'unchanged' | null {
   const value = parseNumber(text);
   if (value === null) return null;
   if (target.kind === 'polygon') {
+    if (field === 'radius') {
+      if (value < 0) return null;
+      if (value === (target.shape.radius ?? 0)) return 'unchanged';
+      // V170-P1: a radius of 0 makes the recipe one without the key.
+      return { type: 'setNodeShape', id: target.id, shape: { ...target.shape, radius: value } };
+    }
     const { min, max } = NUMBERS.polygonSides;
     if (!Number.isInteger(value) || value < min || value > max) return null;
     if (value === target.shape.sides) return 'unchanged';

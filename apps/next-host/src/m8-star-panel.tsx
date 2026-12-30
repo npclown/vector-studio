@@ -18,8 +18,8 @@ import { createContext, useContext, useState, type KeyboardEvent } from 'react';
 // MVP M8 contract, M8-N2 (M8-U6, M8-Q13 (a)): the sample extension panel of `ext.star`. It
 // imports `@vector-studio/ui` and `react` only (checked by the M8-B3 public-import check in
 // `tooling/boundary-policy.mjs` and by tests/unit/m8-u6-next-host.test.ts), so it reads and writes
-// through the public hooks and commands alone (M8-P4). One selected star shows its points and
-// inner ratio, each committed on Enter or blur through one `setNodeProps data` (one undo step);
+// through the public hooks and commands alone (M8-P4). One selected star shows its points,
+// inner ratio and corner radius (V170-C3), each committed on Enter or blur through one `setNodeProps data` (one undo step);
 // input the star extension would refuse marks the field `aria-invalid` and sends nothing. "Create
 // star" runs `ext.star.create` through the typed builder (M8-X2) and selects the new star.
 
@@ -31,7 +31,7 @@ export const PANEL_STAR_FRAME = { x: 120, y: 120, width: 120, height: 120 } as c
 /** A star's data as the `ext.star` extension stores it. The panel keeps `cornerRadius` (V170-T2). */
 export type StarData = Readonly<{ points: number; innerRatio: number; cornerRadius?: number }>;
 /** A star panel field. */
-export type StarField = 'points' | 'innerRatio';
+export type StarField = 'points' | 'innerRatio' | 'cornerRadius';
 
 /** The data of a node that is an `ext.star` star, else null. */
 export function starData(node: NodeV8 | null): StarData | null {
@@ -50,19 +50,21 @@ export function starData(node: NodeV8 | null): StarData | null {
 const RULES: Readonly<Record<StarField, NumberRule>> = {
   points: { percent: 'value', step: 1, min: 3, max: 32 },
   innerRatio: { percent: 'percent', step: 1, min: 1, max: 99 },
+  cornerRadius: { percent: 'value', step: 1, min: 0, max: Infinity },
 };
 
 /** Without the noise of binary fractions: 12 significant digits. */
 const rounded = (value: number): number => Number(value.toPrecision(12));
 
-/** The number a field shows: the points, or the inner ratio in percent (V-114). */
+/** The number a field shows: the inner ratio in percent (V-114), a radius of 0 for none (V170-C3). */
 export function starFieldValue(data: StarData, field: StarField): number {
-  return field === 'points' ? data.points : rounded(data.innerRatio * 100);
+  return field === 'innerRatio' ? rounded(data.innerRatio * 100) : (data[field] ?? 0);
 }
 
 /**
  * The command for one committed field: null when the value is unchanged, invalid when the star
- * extension's validator would refuse it (points an integer from 3 to 32, inner ratio in (0, 1)).
+ * extension's validator would refuse it (points an integer from 3 to 32, inner ratio in (0, 1), corner
+ * radius 0 or more). A corner radius of 0 leaves the key out (V170-C3).
  * The text is a number or a calculation (V-114); the inner ratio's is in percent, above 0 and
  * below 100.
  */
@@ -77,17 +79,18 @@ export function starFieldEdit(
   if (typed === null) return { invalid: true, command: null };
   // The shown value is the star's own, also where it is a rounding of a longer ratio.
   if (typed === shown) return { invalid: false, command: null };
-  const value = field === 'points' ? typed : rounded(typed / 100);
+  const value = field === 'innerRatio' ? rounded(typed / 100) : typed;
   const valid =
     field === 'points'
       ? Number.isInteger(value) && value >= 3 && value <= 32
-      : value > 0 && value < 1;
+      : field === 'innerRatio'
+        ? value > 0 && value < 1
+        : value >= 0;
   if (!valid) return { invalid: true, command: null };
   if (value === data[field]) return { invalid: false, command: null };
-  return {
-    invalid: false,
-    command: { type: 'setNodeProps', id, props: { data: { ...data, [field]: value } } },
-  };
+  const { cornerRadius, ...sharp } = { ...data, [field]: value };
+  const next = cornerRadius ? { ...sharp, cornerRadius } : sharp;
+  return { invalid: false, command: { type: 'setNodeProps', id, props: { data: next } } };
 }
 
 /**
@@ -123,6 +126,7 @@ export const StarWords = createContext<
 >({
   points: 'Points',
   innerRatio: 'Inner ratio',
+  cornerRadius: 'Corner radius',
   group: 'star',
   none: 'select one star',
   create: 'Create star',
@@ -204,15 +208,14 @@ function useSelectedStar(): Readonly<{ id: string; data: StarData }> | null {
 
 const COLUMN = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 } as const;
 
-/** V-110: the studio's column is narrower than two fields with their names, so they wrap. */
+/** V-110: a column is narrower than the fields with their names, so they wrap. */
 const WRAPPED_ROW = { ...ROW, flexWrap: 'wrap', whiteSpace: 'nowrap' } as const;
 
-/** The selected star's two fields, and the last refusal's code. */
+/** The selected star's three fields, and the last refusal's code. */
 function StarFields({
   refusal,
   onResult,
-  wrap = false,
-}: Readonly<{ refusal: string; onResult: (result: CommandResult) => void; wrap?: boolean }>) {
+}: Readonly<{ refusal: string; onResult: (result: CommandResult) => void }>) {
   const star = useSelectedStar();
   const words = useContext(StarWords);
   return (
@@ -221,9 +224,10 @@ function StarFields({
         <p style={{ margin: 0 }}>{words.none}</p>
       ) : (
         // Keyed by node, so a draft does not carry over to another star.
-        <div key={star.id} role="group" aria-label={words.group} style={wrap ? WRAPPED_ROW : ROW}>
+        <div key={star.id} role="group" aria-label={words.group} style={WRAPPED_ROW}>
           <StarFieldInput id={star.id} data={star.data} field="points" onResult={onResult} />
           <StarFieldInput id={star.id} data={star.data} field="innerRatio" onResult={onResult} />
+          <StarFieldInput id={star.id} data={star.data} field="cornerRadius" onResult={onResult} />
         </div>
       )}
       {refusal !== '' && (
@@ -267,7 +271,7 @@ export function StudioStarPanel() {
   const [refusal, setRefusal] = useState('');
   return (
     <div style={COLUMN}>
-      <StarFields wrap refusal={refusal} onResult={(result) => setRefusal(refusalOf(result))} />
+      <StarFields refusal={refusal} onResult={(result) => setRefusal(refusalOf(result))} />
     </div>
   );
 }

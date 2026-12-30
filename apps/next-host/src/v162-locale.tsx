@@ -42,6 +42,7 @@ export function PageLocale({ children }: Readonly<{ children: ReactNode }>) {
     () => ({
       points: t('star.points'),
       innerRatio: t('star.innerRatio'),
+      cornerRadius: t('star.cornerRadius'),
       group: t('star.group'),
       none: t('star.none'),
       create: t('star.create'),
