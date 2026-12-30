@@ -226,8 +226,12 @@ describe('V162-L6 the names behind the words', () => {
       renderToString(createElement(EditorProvider, { editor }, createElement(panel)));
     expect(drawn(star.StarPanel)).toContain('Create star');
     const given = {
-      ...{ points: '1', innerRatio: '2', cornerRadius: '6' },
-      ...{ group: '3', none: '4', create: '5' },
+      points: '1',
+      innerRatio: '2',
+      cornerRadius: '6',
+      group: '3',
+      none: '4',
+      create: '5',
     };
     const html = drawn(() =>
       createElement(star.StarWords, { value: given }, createElement(star.StarPanel)),

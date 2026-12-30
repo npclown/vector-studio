@@ -1,14 +1,17 @@
 import { useEditorSelector, useSelection, type CommandResult } from '@vector-studio/react';
 import { useState } from 'react';
+import { numberText } from './appearance-model.js';
 import { NARROW_FIELD, Row, Section, TextField } from './fields.js';
 import { usePanelCommands } from './label-drag.js';
 import { useMessages, useMessageTable } from './locale.js';
-import { numberText } from './appearance-model.js';
 import { NUMBERS } from './number-input.js';
 import { fieldIdentity, refusalText, selectedNodes } from './property-model.js';
 import { ARC_FIELDS, arcFieldRule, arcFieldText, shapeEdit, shapeTarget } from './shape-model.js';
 
-/** V131-L1, V170-C2: the sides and the corner radius of a polygon, or the start, sweep and ratio of an ellipse or its arc. */
+/**
+ * V131-L1, V170-C2: the sides and the corner radius of a polygon, or the start, sweep and ratio of
+ * an ellipse or its arc.
+ */
 export function ShapeSection() {
   const execute = usePanelCommands();
   const selection = useSelection();

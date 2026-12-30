@@ -26,8 +26,9 @@ const REST = ['Selection colours', 'Effects', 'Layout grid', 'Boolean', 'Path', 
 const ORDER = [POSITION, LAYOUT, LAYER, COMPONENT, PAINT, REST];
 
 /**
- * V146-R2 (U2): the smoothing button (V170-C1) and the variable button beside the link button, the latter at the end once a radius is bound (the
- * control list has no chips, so the caller says it), and the lower corners from left to right.
+ * V146-R2 (U2): the smoothing button (V170-C1) and the variable button beside the link button, the
+ * latter at the end once a radius is bound (the control list has no chips, so the caller says it),
+ * and the lower corners from left to right.
  */
 function radii(controls: readonly string[], bound: boolean): readonly string[] {
   const [link, topLeft, topRight, bottomRight, bottomLeft, smoothing, variable] = controls;

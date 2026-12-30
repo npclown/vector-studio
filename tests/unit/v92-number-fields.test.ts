@@ -240,7 +240,8 @@ describe('V92-A3 the number fields', () => {
         const ids = rect(target);
         // Smoothed, so that the smoothing's line shows (V170-C1).
         const style = {
-          ...{ fill: GRADIENT, stroke: { color: GRADIENT } },
+          fill: GRADIENT,
+          stroke: { color: GRADIENT },
           cornerSmoothing: 0.5,
         } as const;
         ok(target, { type: 'setStyle', ids, style });

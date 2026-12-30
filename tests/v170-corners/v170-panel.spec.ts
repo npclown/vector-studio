@@ -248,26 +248,31 @@ test('V170-A16 a polygon is rounded in the panel, stretched, stored and exported
 test('V170-A16 a star is rounded in the panel, stored and exported', async ({ page }) => {
   await open(page);
   const id = await draw(page, 'star', [0, 0], [200, 200]);
-  // Inside the sharp top corner, and just outside the sharp inner corner at (129.39, 59.55), which
-  // the radius fills in by 0.78 px.
-  const tip: Point = [100, 4];
-  const notch: Point = [129.62, 59.23];
-  const middle: Point = [100, 12];
-  await shows(page, [middle, tip], [notch]);
-  await exports(page, id, [0, 0], [middle, tip], []);
+  // Inside each sharp tip, and just outside each sharp inner corner (the first is at (129.39,
+  // 59.55)), which the radius fills in by 0.78 px.
+  const around = ([x, y]: Point) =>
+    [0, 1, 2, 3, 4].map((corner): Point => {
+      const [sin, cos] = [Math.sin((corner * Math.PI) / 2.5), Math.cos((corner * Math.PI) / 2.5)];
+      return [100 + (x - 100) * cos - (y - 100) * sin, 100 + (x - 100) * sin + (y - 100) * cos];
+    });
+  const tips = around([100, 4]);
+  const notches = around([129.62, 59.23]);
+  const middles = around([100, 12]);
+  await shows(page, [...middles, ...tips], notches);
+  await exports(page, id, [0, 0], [...middles, ...tips], notches);
   await type(page, 'Corner radius', '6');
   expect((await node(page, id)).data).toEqual({ points: 5, innerRatio: 0.5, cornerRadius: 6 });
-  await shows(page, [middle, notch], [tip]);
+  await shows(page, [...middles, ...notches], tips);
   await shoot(page, 'star');
 
   await reload(page);
-  await shows(page, [middle, notch], [tip]);
-  await exports(page, id, [0, 0], [middle], [tip]);
+  await shows(page, [...middles, ...notches], tips);
+  await exports(page, id, [0, 0], [...middles, ...notches], tips);
   await select(page, id);
   await expect(field(page, 'Corner radius')).toHaveValue('6');
   await type(page, 'Corner radius', '0');
   expect((await node(page, id)).data).toEqual({ points: 5, innerRatio: 0.5 });
-  await shows(page, [middle, tip], [notch]);
+  await shows(page, [...middles, ...tips], notches);
 });
 
 test('V170-A14 the button opens and closes the line, which a smoothed layer keeps open', async ({
@@ -326,6 +331,12 @@ test('V170-A14 the field’s arrows, range, drag, and one step for several layer
   for (const text of ['101', '-1', 'abc', '']) await refused(page, 'Smoothing', text);
   await type(page, 'Smoothing', '50+10%', '60');
   await type(page, 'Smoothing', '60', '60', 0);
+
+  await select(page, frame);
+  await toggle(page).click();
+  await type(page, 'Smoothing', '40');
+  expect(await stored()).toEqual([0.6, 0.4, undefined]);
+  await ok(page, { type: 'undo' });
 
   // The rectangle at 60 and the frame at none are mixed; one command sets both and not the ellipse.
   await select(page, box, frame, round);
@@ -401,21 +412,17 @@ for (const [language, legend, words, radius] of [
     await expect(toggle(page)).toHaveAccessibleName(words[0]);
     await expect(toggle(page)).toHaveAttribute('title', words[0]);
     const closed = (await section(page).boundingBox())!;
-    const line = await section(page).evaluate((element) => {
-      const { bottom } = element
-        .querySelector('[data-testid="corner-grid"]')!
-        .previousElementSibling!.getBoundingClientRect();
+    const boxes = await section(page).evaluate((element) => {
       const controls = [...element.querySelectorAll('[data-heading-line] button')];
-      const boxes = [element.querySelector('legend')!, ...controls].map((each) => {
+      return [element.querySelector('legend')!, ...controls].map((each) => {
         const { left, right, top, height } = each.getBoundingClientRect();
-        return { left, right, middle: top + height / 2, bottom: top + height };
+        return { left, right, middle: top + height / 2 };
       });
-      return { bottom, boxes };
     });
-    expect(line.boxes).toHaveLength(4);
-    line.boxes.forEach((each, at) => {
-      if (at > 0) expect(each.left).toBeGreaterThanOrEqual(line.boxes[at - 1]!.right);
-      expect(Math.abs(each.middle - line.boxes[1]!.middle)).toBeLessThan(6);
+    expect(boxes).toHaveLength(4);
+    boxes.forEach((each, at) => {
+      if (at > 0) expect(each.left).toBeGreaterThanOrEqual(boxes[at - 1]!.right);
+      expect(Math.abs(each.middle - boxes[1]!.middle)).toBeLessThan(6);
       expect(each.right).toBeLessThanOrEqual(closed.x + closed.width);
     });
     await toggle(page).click();

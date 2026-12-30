@@ -110,10 +110,11 @@ Linux container, 4 cores, no GPU, Node 24.22.1, written on main b898b625.
 | --- | --- | --- |
 | `tests/unit/v170-corner-panel.test.ts`: what the fields show and send, in English and Korean | A14, A15 | 8 passed |
 | `tests/v170-corners/v170-panel.spec.ts`, headless on SwiftShader: the button and its line, commits, calculations, arrows, range, mixed state, a drag of the name, undo steps | A14, A15 | 3 passed |
-| The same file: a rectangle of 400 x 300 with radius 80 at 60 %, a triangle with radius 12 stretched from 120 x 120 to 200 x 100, a star with radius 6, each drawn with the mouse and set in the panel; pixels at the corners on the canvas at 8x, after a reload and in a PNG at 4x | A16 | 3 passed ([rectangle](u3-rectangle.png), [polygon](u3-polygon.png), [star](u3-star.png)) |
+| The same file: a rectangle of 400 x 300 with radius 80 at 60 %, a triangle with radius 12 stretched from 120 x 120 to 200 x 100, a star with radius 6 (all ten corners), each drawn with the mouse and set in the panel; pixels at the corners on the canvas at 8x, after a reload and in a PNG at 4x | A16 | 3 passed ([rectangle](u3-rectangle.png), [polygon](u3-polygon.png), [star](u3-star.png)) |
 | The same file: at an inner width of 239 px the heading line of "Corner radii" does not wrap or overlap, and the two fields of "Polygon" share a line with their names whole, in both languages; the section is 88.6 px high closed and 124.8 px open | A17 | 2 passed ([English](u3-en.png), [Korean](u3-ko.png)) |
-| `test:v146-panel-layout`, both scrollbar kinds | A17 | 28 passed; the four panels have the ratios they had (rectangle 0.722, with a stroke 0.772, and 0.737 without "Sides") |
+| `test:v146-panel-layout`, both scrollbar kinds | A17 | 28 passed; the four panels have the ratios they had (rectangle 0.722, with a stroke 0.772, and 0.737 without "Sides"); V149-A08 is among them |
 | `test:v170-corners` (U1's four cases and the eight above), `test:v87-frame-corners`, `test:v110-star-tool`, `test:v131-shapes`, `test:m8-next-host`, `test:v62-panel-names` | A09 | 12, 8, 1, 5, 18 and 6 passed |
+| `test:v150-label-drag`, whose fixed list of names that can be dragged (V150-A03) now holds the polygon's "Corner radius", `test:v92-number-fields`, `test:v164-field-keys` | A09 | 26, 10 and 22 passed |
 | `test:v107-corner-handles` | A09 | the rectangle's case passed; the frame's failed at the wait that U1's section describes, which fails in this container on main too and passes on the main PC |
 | `test:v162-theme` | A09 | 114 passed, 8 failed, all V162-A03 "Korean fits" with one finding: the letter "W" of Transform is 13 px wide in a box of 12. This unit does not touch that label, and the test is judged with the main PC's fonts; it was not run here on the base commit |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
@@ -123,3 +124,10 @@ The browser case of a polygon's and a star's radius that U2 left open is A16 abo
 The unit suite's list of number fields (V92-A3), the aside's committed markup (V62-A3) and V-146's control list hold the new controls.
 
 The user's hand check (A18) is `v170/hand-checks-ko.md` in the project's files, in Korean, since the studio opens in Korean on the user's PC.
+
+Independent code review (fresh context) of ad31ce74, NOT READY with one blocking finding and none in the product code: `test:v150-label-drag` failed, since its list of draggable names lacked the polygon's new field. Fixed in the fixture. Also applied: the star's probes at all ten corners, on the canvas and in the PNG; smoothing on a frame alone; a bound radius kept by a smoothing commit; the star panel's wrapping named in the contract's record.
+
+Left open, both older than this unit or out of the panel's reach:
+
+- The star panel's inputs do not use the property panel's field keys (V-164), so Ctrl+Z in them after Enter undoes the field's text and not the document. The new field behaves as "Points" and "Inner ratio" do.
+- A radius below what a field shows (1e-7, from a host's command) reads as 0, and typing 0 then sends nothing.

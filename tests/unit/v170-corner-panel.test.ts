@@ -99,6 +99,11 @@ describe('V170-A14 the smoothing in "Corner radii"', () => {
       line('100'),
       'button "Corner radius variable" #corner-radius-bind',
     ]);
+    // What the field sends leaves the radius bound.
+    const { bindings } = nodeOf(editor, id);
+    expect(bindings).toBeDefined();
+    ok(editor, { type: 'setStyle', ids: [id], style: { cornerSmoothing: 0.5 } });
+    expect(nodeOf(editor, id).bindings).toEqual(bindings);
   });
 
   it('is a field after the four radii in the plain layout, without a button', () => {
