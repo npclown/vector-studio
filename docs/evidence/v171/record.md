@@ -1,0 +1,25 @@
+# V-171 record: exposed instances and preferred values
+
+Contract: [V-171](../../plans/viz-v171-exposed-properties-preferred-values-contract.md).
+
+## U1 (format, commands, upkeep), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1. Written on V-170 U2 at 9fc49ed9, then moved onto its reviewed head 383698e2, which differs in documents only.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v171-model.test.ts` | A01, A02, A03 | 10 passed |
+| `tests/unit/v171-commands.test.ts` | A04 to A07 | 22 passed |
+| 13 faults put into the upkeep one at a time (each step of K1 to K4 taken out or loosened) | A06, A07 | tests fail each time; one fault passed at first and got a test (two deleted variants of one set that stays) |
+| `tests/unit/v131-shape-random.test.ts` and `tests/unit/v170-shape-radius-random.test.ts`, whose table of all document commands now holds the two new ones | A08 | passed |
+| `vitest run`, the whole unit suite in two shards | A08 | 13,627 passed, 20 skipped, 1 failed: `tests/unit/v170-shape-radius.test.ts` named revision 26 as the last one; it now finds its rule by name, and passes |
+| `test:v122-nested-instances`, `test:v122-component-properties`, `test:v159-reorder-properties`, `test:v101-component-list`, `test:v37-next-host`, `test:v121-newer-documents`, `test:m8-next-host`, headless on SwiftShader | A08 | 2, 2, 4, 3, 1, 4 and 18 passed |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A08 | passed |
+
+The M8 export lists did not change: the commands are members of the exported `Command` union, and both keys are fields of exported types.
+
+### Main PC
+
+NOT RUN yet: headed Chrome and Edge. `test:v122-nested-instances` uses the system clipboard and waits for the user's yes.
+
+Nothing on screen changes in this unit, so there is no hand check: the controls are U2 and U3.

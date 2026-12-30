@@ -1727,6 +1727,8 @@ export const isPropertyText = isVariantText;
 
 /** V122-P1: the most properties of one component. */
 export const MAX_COMPONENT_PROPERTIES = 64;
+/** V171-S2: the most preferred components of one instance swap property. */
+export const MAX_PREFERRED_VALUES = 64;
 const PROPERTY_TYPES = ['text', 'boolean', 'instanceSwap'] as const;
 
 function readPropertyText(value: unknown, path: Path): string {
@@ -1740,16 +1742,33 @@ function readComponentProperties(value: unknown, path: Path): ComponentProperty[
   if (!Array.isArray(value) || value.length > MAX_COMPONENT_PROPERTIES) invalid(path);
   const seen = { id: new Set<string>(), name: new Set<string>() };
   return readArray(value, path, (entry, at) => {
-    const record = readRecord(entry, ['id', 'name', 'type'], at);
-    const property = {
+    const listed = isPlainObject(entry) && Object.hasOwn(entry, 'preferred');
+    const record = readRecord(entry, ['id', 'name', 'type', ...(listed ? ['preferred'] : [])], at);
+    const property: ComponentProperty = {
       id: readPropertyText(record.id, [...at, 'id']),
       name: readPropertyText(record.name, [...at, 'name']),
       type: readEnum(record.type, PROPERTY_TYPES, [...at, 'type']),
+      ...(listed ? { preferred: readPreferred(record.preferred, [...at, 'preferred']) } : {}),
     };
+    if (listed && property.type !== 'instanceSwap') invalid([...at, 'preferred']);
     if (seen.id.has(property.id) || seen.name.has(property.name)) invalid(at);
     seen.id.add(property.id);
     seen.name.add(property.name);
     return property;
+  });
+}
+
+/** V171-S2: 1 to MAX_PREFERRED_VALUES distinct IDs; whether one names a component is not checked. */
+function readPreferred(value: unknown, path: Path): string[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_PREFERRED_VALUES) {
+    invalid(path);
+  }
+  const seen = new Set<string>();
+  return readArray(value, path, (entry, at) => {
+    const id = readIdV2(entry, at);
+    if (seen.has(id)) invalid(at);
+    seen.add(id);
+    return id;
   });
 }
 
@@ -1802,8 +1821,8 @@ function readPropertyValues(value: unknown, path: Path): Record<string, Property
 
 /**
  * V122-P1 to P3 over the tree: no variant has a definition, and no property of a set the name of
- * one of its variant properties; a reference sits inside a symbol; with `references`, a component
- * that a value names is a symbol of the document.
+ * one of its variant properties; a reference and an exposed instance (V171-S1) sit inside a symbol;
+ * with `references`, a component that a value names is a symbol of the document.
  */
 function checkProperties(
   entries: readonly (readonly [string, NodeV8])[],
@@ -1825,6 +1844,9 @@ function checkProperties(
   for (const [key, node] of entries) {
     if ('propertyRefs' in node && node.propertyRefs !== undefined && !symbolAbove.has(key)) {
       invalid(['nodes', key, 'propertyRefs']);
+    }
+    if (node.type === 'instance' && node.exposed === true && !symbolAbove.has(key)) {
+      invalid(['nodes', key, 'exposed']);
     }
   }
   if (!references) return;
@@ -1981,13 +2003,18 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     raw = rest;
     ratio = aspectLock;
   }
-  // V122-P1 to P3: the optional keys of component properties, read after the node's own fields.
-  // `properties` on another type stays an unknown key.
+  // V122-P1 to P3, V171-S1: the optional keys of component properties, read after the node's own
+  // fields. `properties` and `exposed` on another type stay unknown keys.
   const propertyKeys: Record<string, unknown> = {};
   if (schema.nesting === 'read' && isPlainObject(raw)) {
     const holds = ['symbol', 'symbolSet', 'instance'].includes(raw.type as string);
     let own: Record<string, unknown> = raw;
-    for (const field of ['propertyRefs', ...(holds ? ['properties'] : [])]) {
+    const fields = [
+      'propertyRefs',
+      ...(holds ? ['properties'] : []),
+      ...(raw.type === 'instance' ? ['exposed'] : []),
+    ];
+    for (const field of fields) {
       if (!Object.hasOwn(own, field)) continue;
       const { [field]: value, ...rest } = own;
       propertyKeys[field] = value;
@@ -2163,7 +2190,10 @@ function readExportSuffix(value: unknown, path: Path): string {
   return suffix;
 }
 
-/** V122-P1 to P3: `propertyRefs` and `properties` as written, each absent when empty. */
+/**
+ * V122-P1 to P3: `propertyRefs` and `properties` as written, each absent when empty; then V171-S1's
+ * `exposed`, which is `true` or not there.
+ */
 function readPropertyFields(written: Record<string, unknown>, type: string, path: Path): object {
   const out: Record<string, unknown> = {};
   if (Object.hasOwn(written, 'propertyRefs')) {
@@ -2173,9 +2203,14 @@ function readPropertyFields(written: Record<string, unknown>, type: string, path
     const read = type === 'instance' ? readPropertyValues : readComponentProperties;
     out.properties = read(written.properties, [...path, 'properties']);
   }
-  return Object.fromEntries(
-    Object.entries(out).filter(([, field]) => Object.keys(field as object).length > 0),
-  );
+  const exposed = Object.hasOwn(written, 'exposed');
+  if (exposed && written.exposed !== true) invalid([...path, 'exposed']);
+  return {
+    ...Object.fromEntries(
+      Object.entries(out).filter(([, field]) => Object.keys(field as object).length > 0),
+    ),
+    ...(exposed ? { exposed: true } : {}),
+  };
 }
 
 /** The optional fields of a v8 node: a symbol's `variant`, an instance's non-empty `overrides`. */

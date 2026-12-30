@@ -215,7 +215,7 @@ function smoothing(node: NodeV8): Ordered {
  * the radii of a rectangle too (V170-S1),
  * `locked` only when true (V31-S1), `aspectLock` only when true (V166-S2), a
  * text's or instance's flips (V67-S3), `exportSettings` when not empty (V165-S2), `variableMode` when present (V138-B-S1), then `bindings` when
- * present (V39-S7), the V-37 keys, and `propertyRefs` and `properties` when not empty (V-122).
+ * present (V39-S7), the V-37 keys, and `propertyRefs` and `properties` when not empty (V-122), then `exposed` (V171-S1).
  */
 function nodeV8(value: NodeV8): Ordered {
   const fills = 'fills' in value ? value.fills : null;
@@ -389,7 +389,10 @@ function optionalFields(value: NodeV8): Ordered {
   return {};
 }
 
-/** V122-P1 to P3: `propertyRefs`, then `properties`, each only when not empty (section 8). */
+/**
+ * V122-P1 to P3: `propertyRefs`, then `properties`, each only when not empty (section 8), then an
+ * instance's `exposed` (V171-S1).
+ */
 function propertyFields(value: NodeV8): Ordered {
   const out: Ordered = {};
   if ('propertyRefs' in value && value.propertyRefs !== undefined) {
@@ -401,9 +404,16 @@ function propertyFields(value: NodeV8): Ordered {
     };
     if (Object.keys(refs).length > 0) out.propertyRefs = refs;
   }
-  if (value.type === 'instance') return { ...out, ...propertyValues(value.properties) };
+  if (value.type === 'instance') {
+    const exposed = value.exposed === true ? { exposed: true } : {};
+    return { ...out, ...propertyValues(value.properties), ...exposed };
+  }
   if ('properties' in value && value.properties !== undefined && value.properties.length > 0) {
-    out.properties = value.properties.map(({ id, name, type }) => ({ id, name, type }));
+    // V171-S2: `preferred` after `type`; an empty list is not written.
+    out.properties = value.properties.map(({ id, name, type, preferred = [] }) => ({
+      ...{ id, name, type },
+      ...(preferred.length === 0 ? {} : { preferred: [...preferred] }),
+    }));
   }
   return out;
 }

@@ -14,7 +14,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 26;
+export const FORMAT_REVISION = 27;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -328,6 +328,20 @@ function holdsShapeRadius({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V171-S3: whether a nested instance is exposed or a swap property has preferred components. */
+function holdsExposedOrPreferred({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type === 'instance') {
+      if (node.exposed === true) return true;
+    } else if (node.type === 'symbol' || node.type === 'symbolSet') {
+      if (node.properties?.some(({ preferred = [] }) => preferred.length > 0) === true) return true;
+    }
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -363,6 +377,11 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 24, item: 'V-169 baseline, stroke room, first on top', uses: holdsLayoutOptions },
   { revision: 25, item: 'V-170 corner smoothing', uses: holdsCornerSmoothing },
   { revision: 26, item: 'V-170 polygon and star corner radius', uses: holdsShapeRadius },
+  {
+    revision: 27,
+    item: 'V-171 exposed instances and preferred values',
+    uses: holdsExposedOrPreferred,
+  },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

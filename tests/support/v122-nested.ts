@@ -73,10 +73,10 @@ export function chain(name: string, levels: number, inner: Record<string, Spec>)
   return held;
 }
 
-/** An editor on `document` that draws the IDs `n1`, `n2`, ... */
-export function editorOn(document: unknown): Editor {
+/** An editor on `document` that draws the IDs `n1`, `n2`, ..., or those of `ids`. */
+export function editorOn(document: unknown, ids?: () => string): Editor {
   let count = 0;
-  return createEditor({ document, ids: () => `n${++count}` });
+  return createEditor({ document, ids: ids ?? (() => `n${++count}`) });
 }
 export const documentOf = (editor: Editor): DocumentV8 => editor.getSnapshot().document;
 export const textOf = (editor: Editor): string => serializeDocument(documentOf(editor));

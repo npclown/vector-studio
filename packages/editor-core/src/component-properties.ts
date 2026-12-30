@@ -3,6 +3,7 @@ import {
   withRunText,
   type ComponentProperty,
   type ComponentPropertyType,
+  type DocumentV8,
   type NodeOverride,
   type NodeV8,
   type PropertyRefs,
@@ -212,6 +213,62 @@ export function withDefinitions<T extends NodeV8>(
   const { properties: _old, ...rest } = node as T & { properties?: unknown };
   void _old;
   return (definitions.length === 0 ? rest : { ...rest, properties: definitions }) as unknown as T;
+}
+
+/**
+ * `node` with each `preferred` list of its definitions as `change` gives it, without the key where
+ * that is empty (V171-K3, K4); the same object when no list changes.
+ */
+export function withPreferred<T extends NodeV8>(
+  node: T,
+  change: (list: readonly string[]) => readonly string[],
+): T {
+  let changed = false;
+  const definitions = ownDefinitions(node).map((entry) => {
+    if (entry.preferred === undefined) return entry;
+    const list = change(entry.preferred);
+    if (list.length === entry.preferred.length && list.every((id, i) => id === entry.preferred![i]))
+      return entry;
+    changed = true;
+    const { preferred: _old, ...rest } = entry;
+    void _old;
+    return list.length === 0 ? rest : { ...rest, preferred: list };
+  });
+  return changed ? withDefinitions(node, definitions) : node;
+}
+
+const isComponent = (node: NodeV8 | undefined): boolean =>
+  node?.type === 'symbol' || node?.type === 'symbolSet';
+
+/**
+ * V171-K4: a copied node with its `preferred` entries as the copy has them: one that names a copied
+ * component names its copy (`copyOf`, by the IDs of `copied`), any other stays only where
+ * `document`, the target before the command, has a component of that ID. The copies' IDs are new to
+ * `document`, so no entry can repeat.
+ */
+export function copiedPreferred<T extends NodeV8>(
+  node: T,
+  copied: Readonly<Record<string, NodeV8>>,
+  copyOf: ReadonlyMap<string, string>,
+  document: DocumentV8,
+): T {
+  const at = (nodes: Readonly<Record<string, NodeV8>>, id: string) =>
+    Object.hasOwn(nodes, id) ? nodes[id] : undefined;
+  return withPreferred(node, (list) =>
+    list.flatMap((id) => {
+      const copy = isComponent(at(copied, id)) ? copyOf.get(id) : undefined;
+      if (copy !== undefined) return [copy];
+      return isComponent(at(document.nodes, id)) ? [id] : [];
+    }),
+  );
+}
+
+/** `node` without `exposed` (V171-K1), or the same object when it has none. */
+export function withoutExposed<T extends NodeV8>(node: T): T {
+  if (!('exposed' in node)) return node;
+  const { exposed: _exposed, ...rest } = node as T & { exposed?: true };
+  void _exposed;
+  return rest as unknown as T;
 }
 
 /**

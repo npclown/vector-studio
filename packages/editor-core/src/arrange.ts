@@ -1,5 +1,6 @@
 import { type DocumentV8, type Frame, type NodeV8 } from '@vector-studio/model';
 import { autoLayoutOf, isAbsolute } from './auto-layout.js';
+import { copiedPreferred } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -595,7 +596,8 @@ function buildDuplicate(
 /**
  * A copy of `node` under `parent` with its own ID and every node reference renamed by `copyOf`. A
  * copied instance refers to the copy of its source when the source is copied too, else to the
- * same source (M7 contract, section 6, M7-Q10 (a)), and so do its overrides (V122-C5).
+ * same source (M7 contract, section 6, M7-Q10 (a)), and so do its overrides (V122-C5). The preferred
+ * components of a copied component follow V171-K4.
  */
 function renamed(
   document: DocumentV8,
@@ -604,7 +606,10 @@ function renamed(
   copyOf: ReadonlyMap<string, string>,
 ): Record<string, unknown> {
   // An instance's overrides then name the copies of the source's nodes (M6a section 9, M7-T3).
-  const own = node.type === 'instance' ? renamedReferences(nodesOf(document), node, copyOf) : node;
+  const own =
+    node.type === 'instance'
+      ? renamedReferences(nodesOf(document), node, copyOf)
+      : copiedPreferred(node, document.nodes, copyOf, document);
   const copy: Record<string, unknown> = { ...own, id: copyOf.get(node.id)!, parent };
   if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
   return copy;
