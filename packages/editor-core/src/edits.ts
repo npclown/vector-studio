@@ -74,6 +74,7 @@ import {
   type GestureOrigin,
 } from './draft.js';
 import { fitFrames } from './fit-command.js';
+import { setExportSettings } from './export-settings-command.js';
 import { flattenNodes } from './flatten-command.js';
 import { outlineStrokes } from './outline-command.js';
 import { convertToPath, setNodeShape } from './shape-command.js';
@@ -528,6 +529,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return convertToPath(document, command, context, finish);
     case 'setLayerState':
       return setLayerState(document, command, context, custom, finish);
+    case 'setExportSettings':
+      return setExportSettings(document, command, context, custom, finish);
     case 'setStyle':
       return setStyle(document, command, context, custom, finish);
     case 'pasteStyle':

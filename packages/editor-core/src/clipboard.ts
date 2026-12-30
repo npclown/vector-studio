@@ -55,6 +55,7 @@ import {
   MAX_EXPANDED_NODES_TOTAL,
   type ExpansionCache,
 } from './expansion.js';
+import { withoutExportSettings } from './export-settings-command.js';
 import { deepFreeze } from './freeze.js';
 import {
   detachedFrame,
@@ -441,7 +442,7 @@ function readFields(
     // Below schema v8 a node has no `autoLayout` or `layoutSizing` (V-34 contract, section 2):
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
     // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1), a
-    // `variableMode` (V138-B-S1) and a frame's
+    // `variableMode` (V138-B-S1), `exportSettings` (V165-S1) and a frame's
     // `cornerRadii`, which a rectangle had before (V87-S1), `moreStrokes` (V86-S2), a path's `shape` (V131-S1), and the component property fields (V122-P1 to P3).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
@@ -453,6 +454,7 @@ function readFields(
               'layoutLimits',
               'clipContent',
               'variableMode',
+              'exportSettings',
               ...(raw.type === 'rectangle' ? [] : (['cornerRadii'] as const)),
               'flipX',
               'flipY',
@@ -1027,8 +1029,9 @@ function subtreeOf(nodes: Readonly<Record<string, NodeV8>>, root: string): NodeV
  * The content of a source for the content match of section 6, rule (2), as canonical text: its
  * size, `fill`, `stroke`, `opacity` (M4-Q18 (a): it reaches every instance under M4-Q15 (a)),
  * children and every descendant; its placement, name, constraints and visibility do not count,
- * nor the lock of any node (V31-S2). `all` holds the set of a variant, which is compared as the
- * fragment writer writes it: without its `variant`, with its set's properties (V122-C5).
+ * nor the lock (V31-S2) or the export settings (V165-C4) of any node. `all` holds the set of a
+ * variant, which is compared as the fragment writer writes it: without its `variant`, with its
+ * set's properties (V122-C5).
  */
 function contentText(nodes: readonly NodeV8[], all: Readonly<Record<string, NodeV8>>): string {
   const [root, ...rest] = nodes as [SymbolNodeV8, ...NodeV8[]];
@@ -1041,14 +1044,14 @@ function contentText(nodes: readonly NodeV8[], all: Readonly<Record<string, Node
     constraints: START,
     visible: true,
   };
-  // V31-S2: no node's lock counts in the match.
-  const unlocked = [normalized, ...rest].map((n) => {
-    if (n.locked === undefined) return n;
+  // V31-S2, V165-C4: no node's lock or export settings count in the match.
+  const matched = [normalized, ...rest].map((n) => {
+    if (n.locked === undefined) return withoutExportSettings(n);
     const copy: Record<string, unknown> = { ...n };
     delete copy.locked;
-    return copy as NodeV8;
+    return withoutExportSettings(copy as NodeV8);
   });
-  return JSON.stringify(canonicalNodes(new Map(unlocked.map((n) => [n.id, n]))));
+  return JSON.stringify(canonicalNodes(new Map(matched.map((n) => [n.id, n]))));
 }
 
 /** How a pasted instance names its source (M7 contract, section 6, M7-Q9 (a)). */

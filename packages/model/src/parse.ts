@@ -79,6 +79,7 @@ import type {
   Effect,
   EffectStyle,
   GridStyle,
+  ExportSetting,
   Fill,
   Guide,
   LayoutGrid,
@@ -213,6 +214,8 @@ export const MAX_EFFECTS = 8;
 export const MAX_FILLS = 16;
 /** V86-S1: the most strokes of one node, `stroke` included. */
 export const MAX_STROKES = 16;
+/** V165-S1: the most export settings of one node. */
+export const MAX_EXPORT_SETTINGS = 16;
 
 /** V32-M1: the largest side of an image asset, in pixels. */
 export const MAX_IMAGE_SIDE = 32768;
@@ -1079,6 +1082,8 @@ type Schema = Readonly<{
   nesting?: 'read';
   /** V-131 (V131-S1): a path's optional `shape`, read only at v8. */
   shapes?: 'read';
+  /** V-165 (V165-S1): the optional `exportSettings` of any node, read only at v8. */
+  exportSettings?: 'read';
 }>;
 
 const V4_TYPES = Object.keys(NODE_KEYS_V2) as (keyof typeof NODE_KEYS_V2)[];
@@ -1158,6 +1163,7 @@ const V8: Schema = {
   strokeAlign: 'read',
   nesting: 'read',
   shapes: 'read',
+  exportSettings: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
@@ -1916,6 +1922,15 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     raw = rest;
     mode = variableMode;
   }
+  // V165-S1: on any node the optional `exportSettings`, read after the node's own fields.
+  let settings: unknown;
+  const hasSettings =
+    schema.exportSettings === 'read' && isPlainObject(raw) && Object.hasOwn(raw, 'exportSettings');
+  if (hasSettings) {
+    const { exportSettings, ...rest } = raw as Record<string, unknown>;
+    raw = rest;
+    settings = exportSettings;
+  }
   // V122-P1 to P3: the optional keys of component properties, read after the node's own fields.
   // `properties` on another type stays an unknown key.
   const propertyKeys: Record<string, unknown> = {};
@@ -2012,6 +2027,8 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   const own = readPropertyFields(propertyKeys, node.type, path);
   if (hasMode && !(typeof mode === 'string' && isValidId(mode))) invalid([...path, 'variableMode']);
   const shown = hasMode ? { variableMode: mode as string } : {};
+  const rows = hasSettings ? readExportSettings(settings, [...path, 'exportSettings']) : [];
+  const exported = rows.length === 0 ? {} : { exportSettings: rows };
   const result = {
     ...withFills,
     blendMode,
@@ -2020,6 +2037,7 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     ...flip,
     ...optional,
     ...own,
+    ...exported,
     ...shown,
   };
   const bound = (hasBindings
@@ -2038,6 +2056,45 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     ...(open ? { clipContent: false } : {}),
     ...(corners === null ? {} : { cornerRadii: corners }),
   };
+}
+
+const EXPORT_FORMATS: readonly ExportSetting['format'][] = ['png', 'jpg', 'svg', 'pdf'];
+/** V165-S1: V30-P1's largest scale. */
+const MAX_EXPORT_SCALE = 16;
+const MAX_EXPORT_SUFFIX_LENGTH = 64;
+
+/** V165-S1: at most MAX_EXPORT_SETTINGS rows, each without the keys that have their default. */
+function readExportSettings(value: unknown, path: Path): ExportSetting[] {
+  if (!Array.isArray(value) || value.length > MAX_EXPORT_SETTINGS) invalid(path);
+  return readArray(value, path, (entry, at) => {
+    if (!isPlainObject(entry)) invalid(at);
+    const optional = ['scale', 'suffix'].filter((key) => Object.hasOwn(entry, key));
+    const record = readRecord(entry, ['format', ...optional], at);
+    const format = readEnum(record.format, EXPORT_FORMATS, [...at, 'format']);
+    const scale = Object.hasOwn(record, 'scale')
+      ? readNumber(record.scale, [...at, 'scale'], 0, MAX_EXPORT_SCALE)
+      : 1;
+    if (scale === 0) invalid([...at, 'scale']);
+    const suffix = Object.hasOwn(record, 'suffix')
+      ? readExportSuffix(record.suffix, [...at, 'suffix'])
+      : '';
+    return {
+      format,
+      ...(scale === 1 ? {} : { scale }),
+      ...(suffix === '' ? {} : { suffix }),
+    };
+  });
+}
+
+/** V165-S1: a suffix without U+0000 to U+001F, U+007F and lone surrogates. */
+function readExportSuffix(value: unknown, path: Path): string {
+  const suffix = readString(value, path);
+  if (suffix.length > MAX_EXPORT_SUFFIX_LENGTH || loneSurrogate(suffix) !== -1) invalid(path);
+  for (let i = 0; i < suffix.length; i += 1) {
+    const unit = suffix.charCodeAt(i);
+    if (unit <= 0x1f || unit === 0x7f) invalid(path);
+  }
+  return suffix;
 }
 
 /** V122-P1 to P3: `propertyRefs` and `properties` as written, each absent when empty. */
@@ -3020,6 +3077,14 @@ export function validatePageGrid(value: unknown): PageCanvasResult<PageGrid> {
 /** V131-S1: a path's `shape` with the rules of `validateDocument`; `path` is relative to it. */
 export function validateShapeRecipe(value: unknown): PageCanvasResult<ShapeRecipe> {
   return validateWith(readShapeRecipe, value);
+}
+
+/**
+ * V165-S1: a node's `exportSettings` with the rules of `validateDocument`, its rows without the
+ * keys that have their default; an empty list is accepted. `path` is relative to it.
+ */
+export function validateExportSettings(value: unknown): PageCanvasResult<readonly ExportSetting[]> {
+  return validateWith(readExportSettings, value);
 }
 
 const GUIDE_AXES: readonly Guide['axis'][] = ['x', 'y'];
