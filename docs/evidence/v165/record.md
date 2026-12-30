@@ -84,4 +84,12 @@ The user's hand check for U1 to U3 (P8) is outside the repository, in the projec
 
 Independent code review at e0796a4a: READY WITH FOLLOW-UPS, no blocking finding. Applied: an export by rows stops with a sentence when a file no longer comes out because the page or a layer changed meanwhile, where it gave a download without that file; the contract's words on the result line; every browser suite of the table again on the final code, whose results the table gives. A second review of those changes at 48110eef: READY WITH FOLLOW-UPS, no blocking finding; applied, with that whole run. Left as it is: the batch of the quick export (V-72) still leaves out such a file.
 
-Main PC, headed Chrome and Edge: NOT RUN yet.
+Main PC, headed Chrome and Edge at bb4b2cea, 2026-12-30 16:12 to 16:40 KST, first run:
+
+| Check | Criterion | Result, each browser |
+| --- | --- | --- |
+| `test:v165-export-settings` | A09, and A06, A07 | 11 passed |
+| `test:v30-export`, `test:m8-next-host` (with `M8_N3_BASELINE`), `test:v146-panel-layout`, `test:v162-theme` | A08 | 125, 18, 14 and 122 passed, the V-45 blur tests and "Korean fits" among them; with the line above 580 of 580 over both |
+| `test:v104-copy-as` | A08 | NOT RUN: it writes to the system clipboard, which waits for the user's yes |
+
+The commits after bb4b2cea change this unit's documents only, and merge main a63435a9 (V-166 U2), whose changes to `ui` are in other files but for the message catalogues.
