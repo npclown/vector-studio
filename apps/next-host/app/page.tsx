@@ -96,14 +96,17 @@ import {
   type FileChanges,
 } from '../src/v66-files';
 import { VersionHistory } from '../src/v158-version-history';
-import { PageLocale } from '../src/v162-locale';
+import { PageLocale, useStudioWords, useTitledPanels } from '../src/v162-locale';
 import {
   attachStoredFiles,
   downloadName,
-  fileStatusText,
+  fileStatus,
+  NO_FILE_STATUS,
   UNTITLED,
+  type FileStatus,
   type StoredFiles,
 } from '../src/v66-stored-files';
+import type { StudioMessages } from '../src/v162-studio-messages';
 import { SelectionOverlay } from '../src/overlay';
 import { GridsAndGuides, Rulers, useGuideDrag } from '../src/v38-rulers';
 import { placePagePoint, useDistancePointer } from '../src/v100-distances';
@@ -433,9 +436,14 @@ function RowHeightStrut() {
 }
 
 /** Downloads the envelope text of the committed document and the active page. */
-function downloadFile(editor: Editor, fileName: string, onFileStatus: (status: string) => void) {
+function downloadFile(
+  editor: Editor,
+  fileName: string,
+  onFileStatus: (status: FileStatus) => void,
+  messages: StudioMessages,
+) {
   downloadText(saveFileText(editor), fileName);
-  onFileStatus('saved');
+  onFileStatus({ text: messages['fileStatus.saved'], whole: false });
 }
 
 /**
@@ -451,7 +459,7 @@ function FileControls({
 }: {
   /** The download name of "Save file". */
   saveName?: string;
-  onFileStatus: (status: string) => void;
+  onFileStatus: (status: FileStatus) => void;
   /** Absent outside the studio, which alone has "New file". */
   studio?: Readonly<{
     /** Saved work is being opened. */
@@ -461,13 +469,14 @@ function FileControls({
   }>;
 }) {
   const editor = useEditor();
+  const { t, messages } = useStudioWords();
   const input = useRef<HTMLInputElement>(null);
-  const save = () => downloadFile(editor, saveName, onFileStatus);
+  const save = () => downloadFile(editor, saveName, onFileStatus, messages);
   const files = studio?.files ?? null;
   const create = async () => {
     const result = await studio?.changes.run((leaving) => files!.create(leaving));
     if (result === undefined || !ranChange(result)) return;
-    onFileStatus(fileStatusText(result));
+    onFileStatus(fileStatus(result, messages));
   };
   const open = async (file: File) => {
     let text: string;
@@ -475,7 +484,7 @@ function FileControls({
       text = await file.text();
     } catch {
       // A host-local status in the `code path` style; not a persistence code.
-      onFileStatus('error file.read-failed');
+      onFileStatus(fileStatus({ ok: false, code: 'file.read-failed', path: '' }, messages));
       return;
     }
     const result =
@@ -483,10 +492,10 @@ function FileControls({
         ? restoreEnvelope(editor, text)
         : await studio.changes.run((leaving) => files.openText(text, file.name, leaving));
     if (!ranChange(result)) return;
-    onFileStatus(fileStatusText(result, 'opened'));
+    onFileStatus(fileStatus(result, messages, messages['fileStatus.opened']));
   };
   return (
-    <span role="group" aria-label="file" style={{ display: 'flex', gap: 8 }}>
+    <span role="group" aria-label={t('file.group')} style={{ display: 'flex', gap: 8 }}>
       {studio !== undefined && (
         <NewFileButton
           opening={studio.opening}
@@ -496,7 +505,7 @@ function FileControls({
         />
       )}
       <button type="button" data-testid="save-file" onClick={save}>
-        Save file
+        {t('file.save')}
       </button>
       <button
         type="button"
@@ -504,7 +513,7 @@ function FileControls({
         disabled={studio?.opening === true}
         onClick={() => input.current?.click()}
       >
-        Open file
+        {t('file.open')}
       </button>
       <input
         ref={input}
@@ -525,6 +534,7 @@ function FileControls({
 
 /** V-25: the persistence status and its discard control, for the studio's status bar. */
 function StudioPersistence({ persistence }: { persistence: PersistenceView }) {
+  const { t, messages } = useStudioWords();
   const { status } = persistence;
   if (status === null) return null;
   return (
@@ -534,15 +544,15 @@ function StudioPersistence({ persistence }: { persistence: PersistenceView }) {
       data-code={status.state === 'error' ? status.code : ''}
       {...(status.state === 'error' ? { className: 'vs-error', role: 'alert' } : {})}
     >
-      {studioPersistLabel(status)}{' '}
+      {studioPersistLabel(status, messages)}{' '}
       {offersOverwrite(status) && (
         <button type="button" onClick={persistence.overwrite}>
-          Save this version
+          {t('persist.overwrite')}
         </button>
       )}
       {offersDiscard(status) && (
         <button type="button" onClick={persistence.discard}>
-          Discard stored document
+          {t('persist.discard')}
         </button>
       )}
     </span>
@@ -668,7 +678,8 @@ function Surface({
   const [webGpuError, setWebGpuError] = useState<WebGpuUnavailableError | null>(null);
   const [renderer, setRenderer] = useState('pending');
   const [fixture, setFixture] = useState('none');
-  const [file, setFile] = useState('');
+  const [file, setFile] = useState(NO_FILE_STATUS);
+  const { messages } = useStudioWords();
   // V-32 (V32-H1): the image source over the editor's document, and the renderer factory that
   // gives the service it, so image fills draw. One per editor, stable across renders.
   const imageSource = useMemo(
@@ -697,9 +708,10 @@ function Surface({
   useEffect(
     () =>
       subscribeImageNotices(editor, (notice) =>
-        setFile(
-          `${notice.code}${notice.reason === undefined ? '' : ` (${notice.reason})`}: ${notice.files.join(', ')}`,
-        ),
+        setFile({
+          text: `${notice.code}${notice.reason === undefined ? '' : ` (${notice.reason})`}: ${notice.files.join(', ')}`,
+          whole: false,
+        }),
       ),
     [editor],
   );
@@ -785,7 +797,7 @@ function Surface({
     persistence.files === null ? SAVE_FILE_NAME : downloadName(persistence.files.name);
   const fileChanges = useFileChanges({
     conflict: keepsOtherCopy(persistence.status),
-    onSave: () => downloadFile(editor, saveName, setFile),
+    onSave: () => downloadFile(editor, saveName, setFile, messages),
     onFileStatus: setFile,
   });
   // The handle box follows the snapshot: this component re-renders on every editor change.
@@ -1109,7 +1121,7 @@ function Surface({
         errors={errors}
         renderer={renderer}
         fixture={fixture}
-        file={file}
+        file={file.text}
         persistence={persistence}
         textFont={textFont}
       />
@@ -1231,10 +1243,11 @@ function Host({ state, textFont }: { state: HostCompositionState; textFont: Test
     () => hostContributions(window.location.search, benchAside(pageBench()?.query ?? null)),
     [],
   );
+  const titled = useTitledPanels(contributions);
   return (
     <EditorProvider editor={editor}>
       <PageLocale>
-        <PanelProvider contributions={contributions}>
+        <PanelProvider contributions={titled}>
           <main>
             <Surface persistence={persistence} testFont={state.testFont} textFont={textFont} />
           </main>

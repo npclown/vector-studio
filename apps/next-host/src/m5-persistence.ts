@@ -21,7 +21,9 @@ import {
   type VersionStoreOptions,
   type WriteResult,
 } from '@vector-studio/persistence-idb';
+import { formatMessage } from '@vector-studio/ui';
 import { studioLayout } from './v25-layout';
+import { STUDIO_EN, type StudioMessages } from './v162-studio-messages';
 
 // M5-U4 (MVP M5 contract, sections 3, 4.3 and 5): the next-host persistence composition, kept
 // free of React and the DOM so it is unit tested in Node with an injected IndexedDB factory.
@@ -152,40 +154,29 @@ export function newerStatus(status: PersistStatus | null): 'stored' | 'other-tab
   return status.stage === 'restore' ? 'stored' : 'other-tab';
 }
 
-const NEWER_STORED =
-  'Saved by a newer version of Vector Studio. Not opened; the stored copy is kept. Changes here are not saved: use New file.';
-const NEWER_OTHER_TAB =
-  'A newer version of Vector Studio saved this file in another tab. That copy is kept. Your changes here are not saved: use Save file to keep them.';
-
 /** V121-H1 and H4 in the M8 layout, after its `persist: error` line; null for any other status. */
 export function newerPersistNote(status: PersistStatus | null): string | null {
   const newer = newerStatus(status);
   if (newer === null) return null;
   return newer === 'stored'
     ? 'Saved by a newer version of Vector Studio. The stored copy is kept; changes here are not saved.'
-    : NEWER_OTHER_TAB;
+    : STUDIO_EN['newer.otherTab'];
 }
 
-/** V121-H5: the file status after "Open file" met a newer file. */
-export const NEWER_FILE_STATUS =
-  'That file was saved by a newer version of Vector Studio and cannot be opened here.';
-
-/** V121-H2: a stored file that this version cannot open, delete or put back. */
-export const newerFileText = (name: string): string =>
-  `“${name}” was saved by a newer version of Vector Studio. It cannot be opened here and is kept as it is.`;
-
 /** V43-H4: the studio's status bar text. */
-export function studioPersistLabel(status: PersistStatus): string {
-  if (status.state === 'restoring') return 'Opening saved work';
-  if (status.state !== 'error') return 'Autosave on (this browser)';
+export function studioPersistLabel(
+  status: PersistStatus,
+  messages: StudioMessages = STUDIO_EN,
+): string {
+  if (status.state === 'restoring') return messages['persist.opening'];
+  if (status.state !== 'error') return messages['persist.on'];
   const newer = newerStatus(status);
-  if (newer !== null) return newer === 'stored' ? NEWER_STORED : NEWER_OTHER_TAB;
+  if (newer !== null) return messages[newer === 'stored' ? 'newer.stored' : 'newer.otherTab'];
   if (offersOverwrite(status)) {
-    return status.stage === 'restore'
-      ? 'Not saved: earlier saved work exists'
-      : 'Not saved: changed in another tab';
+    return messages[status.stage === 'restore' ? 'persist.earlier' : 'persist.otherTab'];
   }
-  return `Not saved: ${status.code} ${status.path}`.trimEnd();
+  const { code, path } = status;
+  return formatMessage(messages['persist.failed'], { code, path }).trimEnd();
 }
 
 /** V43-H3: "Save this version" is offered while the stored entry holds other work. */

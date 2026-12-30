@@ -19,11 +19,9 @@ export type Shown = Readonly<{
 
 export const PREFERENCES_KEY = 'vector-studio-next-host:preferences';
 
-/**
- * Whether a person's choice and the browser's language decide the language. Off until unit L7, when
- * every part is translated (V162-S2, Q8); `?lang=ko` shows the parts done so far.
- */
-const LANGUAGE_READY = false;
+/** Whether `language`, such as `ko-KR`, is `locale` with or without a region; `kok` is not `ko`. */
+export const isLanguage = (language: string, locale: Locale): boolean =>
+  language.toLowerCase().split('-')[0] === locale;
 
 const localeOf = (value: unknown) => LOCALES.find((locale) => locale === value);
 const themeOf = (value: unknown) =>
@@ -62,16 +60,14 @@ export type ShownInput = Readonly<{
 }>;
 
 /** What the page shows: the first of V162-S2's steps that applies. */
-export function shownPreferences(
-  { search, automated, chosen, language, dark }: ShownInput,
-  languageReady = LANGUAGE_READY,
-): Shown {
+export function shownPreferences({ search, automated, chosen, language, dark }: ShownInput): Shown {
   const query = new URLSearchParams(search);
   const address = preferencesOf(query.get('lang'), query.get('theme'));
   const test = query.get('test') === '1' || query.get('bench') === '1' || automated;
-  const spoken = chosen.locale ?? (/^ko\b/iu.test(language) ? 'ko' : 'en');
   return {
-    locale: address.locale ?? (test || !languageReady ? 'en' : spoken),
+    locale:
+      address.locale ??
+      (test ? 'en' : (chosen.locale ?? (isLanguage(language, 'ko') ? 'ko' : 'en'))),
     theme: address.theme ?? (test ? 'light' : (chosen.theme ?? (dark ? 'dark' : 'light'))),
     fixed: {
       locale: test || address.locale !== undefined,

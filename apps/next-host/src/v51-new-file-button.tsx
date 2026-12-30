@@ -2,6 +2,8 @@ import { useEditor } from '@vector-studio/react';
 import { clearInstanceFocus } from '@vector-studio/ui';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { isBlankDocument, startNewDocument } from './v51-new-document';
+import { useStudioWords } from './v162-locale';
+import { fileStatus, type FileStatus } from './v66-stored-files';
 
 /** A held Enter presses once: focus moves between the button and the dialog under it. */
 export const ignoreRepeat = (event: KeyboardEvent) => {
@@ -19,7 +21,7 @@ export type NewFileButtonProps = Readonly<{
   onNew: (() => void) | undefined;
   /** Downloads the current document. */
   onSave: () => void;
-  onFileStatus: (status: string) => void;
+  onFileStatus: (status: FileStatus) => void;
 }>;
 
 /**
@@ -28,13 +30,14 @@ export type NewFileButtonProps = Readonly<{
  */
 export function NewFileButton({ opening, onNew, onSave, onFileStatus }: NewFileButtonProps) {
   const editor = useEditor();
+  const { t, messages } = useStudioWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const [downloaded, setDownloaded] = useState(false);
   const title = useId();
   const question = useId();
   const start = () => {
     const result = startNewDocument(editor);
-    onFileStatus(result.ok ? '' : `error ${result.code} ${result.path}`.trimEnd());
+    onFileStatus(fileStatus(result, messages));
     dialog.current?.close();
   };
   const press = () => {
@@ -61,7 +64,7 @@ export function NewFileButton({ opening, onNew, onSave, onFileStatus }: NewFileB
         onKeyDown={ignoreRepeat}
         onClick={press}
       >
-        New file
+        {t('file.new')}
       </button>
       <dialog
         ref={dialog}
@@ -71,16 +74,11 @@ export function NewFileButton({ opening, onNew, onSave, onFileStatus }: NewFileB
         aria-describedby={question}
         onKeyDown={ignoreRepeat}
       >
-        <h2 id={title}>Start a new file?</h2>
+        <h2 id={title}>{t('new.title')}</h2>
         <div id={question}>
-          <p>
-            The current document will be replaced, and this cannot be undone. To keep it, save it to
-            a file first.
-          </p>
+          <p>{t('new.text')}</p>
         </div>
-        <p role="status">
-          {downloaded && 'Download started. Check that you have the file before you start new.'}
-        </p>
+        <p role="status">{downloaded && t('new.downloaded')}</p>
         <div className="vs-dialog-actions">
           <button
             type="button"
@@ -89,13 +87,13 @@ export function NewFileButton({ opening, onNew, onSave, onFileStatus }: NewFileB
               setDownloaded(true);
             }}
           >
-            Save file
+            {t('file.save')}
           </button>
           <button type="button" onClick={() => dialog.current?.close()}>
-            Cancel
+            {t('dialog.cancel')}
           </button>
           <button type="button" className="vs-dialog-danger" onClick={start}>
-            Start new
+            {t('new.start')}
           </button>
         </div>
       </dialog>

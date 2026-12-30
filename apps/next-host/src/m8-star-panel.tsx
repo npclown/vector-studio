@@ -13,7 +13,7 @@ import {
   type StarCreateArgs,
   type UiExtension,
 } from '@vector-studio/ui';
-import { useState, type KeyboardEvent } from 'react';
+import { createContext, useContext, useState, type KeyboardEvent } from 'react';
 
 // MVP M8 contract, M8-N2 (M8-U6, M8-Q13 (a)): the sample extension panel of `ext.star`. It
 // imports `@vector-studio/ui` and `react` only (checked by the M8-B3 public-import check in
@@ -115,7 +115,19 @@ export function starFieldStep(
   return String(next);
 }
 
-const LABELS: Readonly<Record<StarField, string>> = { points: 'Points', innerRatio: 'Inner ratio' };
+/**
+ * V162-S5: the panel's words. The host gives them in its language from above the panels, since a
+ * panel component takes no props (M8-P4).
+ */
+export const StarWords = createContext<
+  Readonly<Record<StarField | 'group' | 'none' | 'create', string>>
+>({
+  points: 'Points',
+  innerRatio: 'Inner ratio',
+  group: 'star',
+  none: 'select one star',
+  create: 'Create star',
+});
 const ROW = { display: 'flex', gap: 8, alignItems: 'center' } as const;
 
 function StarFieldInput({
@@ -130,6 +142,7 @@ function StarFieldInput({
   onResult: (result: CommandResult) => void;
 }>) {
   const execute = useEditorCommands();
+  const words = useContext(StarWords);
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const shown = String(starFieldValue(data, field));
@@ -163,10 +176,10 @@ function StarFieldInput({
   };
   return (
     <label style={ROW}>
-      {LABELS[field]}
+      {words[field]}
       <input
         type="text"
-        aria-label={LABELS[field]}
+        aria-label={words[field]}
         aria-invalid={invalid}
         size={6}
         value={draft ?? shown}
@@ -202,13 +215,14 @@ function StarFields({
   wrap = false,
 }: Readonly<{ refusal: string; onResult: (result: CommandResult) => void; wrap?: boolean }>) {
   const star = useSelectedStar();
+  const words = useContext(StarWords);
   return (
     <>
       {star === null ? (
-        <p style={{ margin: 0 }}>select one star</p>
+        <p style={{ margin: 0 }}>{words.none}</p>
       ) : (
         // Keyed by node, so a draft does not carry over to another star.
-        <div key={star.id} role="group" aria-label="star" style={wrap ? WRAPPED_ROW : ROW}>
+        <div key={star.id} role="group" aria-label={words.group} style={wrap ? WRAPPED_ROW : ROW}>
           <StarFieldInput id={star.id} data={star.data} field="points" onResult={onResult} />
           <StarFieldInput id={star.id} data={star.data} field="innerRatio" onResult={onResult} />
         </div>
@@ -232,6 +246,7 @@ const refusalOf = (result: CommandResult): string =>
 /** The `ext.star` panel body (M8-N2); a panel component takes no props (M8-P4). */
 export function StarPanel() {
   const execute = useEditorCommands();
+  const words = useContext(StarWords);
   const [refusal, setRefusal] = useState('');
   const create = () => {
     const result = execute(CREATE_STAR.command({ frame: { ...PANEL_STAR_FRAME } }));
@@ -241,7 +256,7 @@ export function StarPanel() {
   return (
     <div style={COLUMN}>
       <button type="button" onClick={create}>
-        Create star
+        {words.create}
       </button>
       <StarFields refusal={refusal} onResult={(result) => setRefusal(refusalOf(result))} />
     </div>

@@ -1618,7 +1618,11 @@ function AutoLayoutSection({
           <Fragment key={side}>
             <div style={GRID_CELL}>
               <label style={{ ...GRID_CELL, flex: 1 }}>
-                <span aria-hidden="true" style={{ width: 12, opacity: 0.6, textAlign: 'center' }}>
+                {/* No `width`, which would let the row cut a sign wider than a Latin letter. */}
+                <span
+                  aria-hidden="true"
+                  style={{ flexBasis: 12, opacity: 0.6, textAlign: 'center' }}
+                >
                   {t(`autoLayout.side.${side}`)}
                 </span>
                 <TextField

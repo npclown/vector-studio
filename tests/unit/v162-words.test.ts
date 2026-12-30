@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
   createCounterIdSource,
@@ -111,7 +110,16 @@ import {
   stroke,
   two,
 } from '../support/v129-documents.js';
-import { MARK, MARKED, heard, latinWords, placesOf, withDigits } from '../support/v162-words.js';
+import { bareWords } from '../support/v162-source-words.js';
+import {
+  MARK,
+  MARKED,
+  PARTICLE,
+  heard,
+  latinWords,
+  placesOf,
+  withDigits,
+} from '../support/v162-words.js';
 
 // V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), section 2 and V162-A02: the
 // words of `ui` in English and Korean.
@@ -191,81 +199,6 @@ const CONVERTED = [
   'variant-model.ts',
   'zip.ts',
 ];
-
-/** What holds a word (V162-A02): L3's attributes, and the fields' and tables' names. */
-const WORDED = new Set([
-  ...['aria-label', 'aria-description', 'aria-valuetext', 'title', 'placeholder', 'alt'],
-  ...['caption', 'names', 'label', 'heading', 'empty', 'legend', 'line', 'lines'],
-]);
-
-/** The bare words of a source file: JSX text and what is given to `WORDED`. */
-function bareWords(file: string, source: string): string[] {
-  const found: string[] = [];
-  // A table may give a key of the catalogue as a name; on an element it would be shown as it stands.
-  let keys = false;
-  const report = (text: string) => {
-    if (!keys || !Object.hasOwn(EN_MESSAGES, text)) found.push(...latinWords(text));
-  };
-  const texts = (node: ts.Node): void => {
-    // The key of a message: `t('…')` and `messages['…']`; the values of its places are looked at.
-    if (ts.isCallExpression(node) && node.expression.getText() === 't') {
-      node.arguments.slice(1).forEach(texts);
-    } else if (ts.isCallExpression(node) && node.expression.getText() === 'optionNames') {
-      // It answers messages; its arguments are parts of their keys.
-      return;
-    } else if (ts.isElementAccessExpression(node)) texts(node.expression);
-    else if (ts.isStringLiteralLike(node)) report(node.text);
-    else if (ts.isTemplateExpression(node)) {
-      report(node.head.text);
-      for (const span of node.templateSpans) {
-        texts(span.expression);
-        report(span.literal.text);
-      }
-      // A compared word is not shown.
-    } else if (ts.isBinaryExpression(node) && /^[!=]==?$/u.test(node.operatorToken.getText())) {
-      return;
-    } else ts.forEachChild(node, texts);
-  };
-  /** The texts a child `{…}` can show; elements in it are visited by themselves. */
-  const shown = (node: ts.Node): void => {
-    if (ts.isStringLiteralLike(node)) report(node.text);
-    else if (ts.isTemplateExpression(node)) {
-      report(node.head.text);
-      for (const span of node.templateSpans) {
-        shown(span.expression);
-        report(span.literal.text);
-      }
-    } else if (ts.isConditionalExpression(node)) {
-      shown(node.whenTrue);
-      shown(node.whenFalse);
-    } else if (ts.isBinaryExpression(node)) {
-      if (/^(?:\?\?|\|\||\+)$/u.test(node.operatorToken.getText())) shown(node.left);
-      if (/^(?:\?\?|\|\||&&|\+)$/u.test(node.operatorToken.getText())) shown(node.right);
-    } else if (
-      ts.isParenthesizedExpression(node) ||
-      ts.isAsExpression(node) ||
-      ts.isNonNullExpression(node)
-    ) {
-      shown(node.expression);
-    } else if (ts.isCallExpression(node) && node.expression.getText() === 't') texts(node);
-  };
-  const visit = (node: ts.Node): void => {
-    if (ts.isJsxText(node)) report(node.text);
-    if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent) && node.expression) {
-      shown(node.expression);
-    }
-    if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) {
-      const name = ts.isStringLiteral(node.name) ? node.name.text : node.name.getText();
-      keys = ts.isPropertyAssignment(node);
-      if (WORDED.has(name) && node.initializer !== undefined) texts(node.initializer);
-      keys = false;
-    }
-    ts.forEachChild(node, visit);
-  };
-  const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind));
-  return found;
-}
 
 describe('V162-A02 (1) no bare word in a converted file', () => {
   const UI = path.resolve(import.meta.dirname, '../../packages/ui/src');
@@ -963,10 +896,6 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     );
   });
 });
-
-/** A place, quotes or brackets that close after it, then a Korean particle (V162-L7). */
-const PARTICLE =
-  /\}["'”’」』)\]]*(?:은|는|이|가|을|를|과|와|로|으로|의|에|에서|에게|에는|에서는|도|만|까지|부터|보다|처럼|이나|나|이라|라|이라는|라는|으로는|로는|와의|과의|까지는|에도)(?![가-힣(])/u;
 
 describe('V162-A02 (3) the catalogues', () => {
   const keys = Object.keys(EN_MESSAGES) as MessageKey[];
