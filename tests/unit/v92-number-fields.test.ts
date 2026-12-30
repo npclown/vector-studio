@@ -238,7 +238,12 @@ describe('V92-A3 the number fields', () => {
     add(
       fields((target) => {
         const ids = rect(target);
-        const style = { fill: GRADIENT, stroke: { color: GRADIENT } } as const;
+        // Smoothed, so that the smoothing's line shows (V170-C1).
+        const style = {
+          fill: GRADIENT,
+          stroke: { color: GRADIENT },
+          cornerSmoothing: 0.5,
+        } as const;
         ok(target, { type: 'setStyle', ids, style });
         return ids;
       }),
@@ -309,6 +314,9 @@ describe('V92-A3 the number fields', () => {
       ...names(['Fill angle', 'Stroke angle', 'Dash phase'], ANY),
       ...names(['W', 'H'], SIZE),
       ...names(['Stroke width', ...corners.map((corner) => `Corner radius ${corner}`)], LENGTH),
+      // V-170 (C1, C2).
+      Smoothing: OPACITY,
+      'Corner radius': LENGTH,
       // V-131 (L1).
       Sides: 'value 1 3 60',
       Start: 'value 1 0 359 shift 15',

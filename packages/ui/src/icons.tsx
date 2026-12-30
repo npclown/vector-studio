@@ -218,6 +218,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
   link: (
     <path d="M7 4.5 L8.8 2.7 A3.18 3.18 0 0 1 13.3 7.2 L11.5 9 M9 11.5 L7.2 13.3 A3.18 3.18 0 0 1 2.7 8.8 L4.5 7 M6 10 L10 6" />
   ),
+  // V-170: a corner drawn as one smooth curve, with the ends of its bend marked.
+  'corner-smoothing': (
+    <>
+      <path d="M2 13.5 C2 5.5 5.5 2 13.5 2" />
+      <path d="M2 13.5 h0 M13.5 2 h0" strokeWidth={3} />
+    </>
+  ),
   // V-53: two triangles facing each other across the mirror line.
   'flip-horizontal': <path d="M8 1.5 V14.5 M6 4 V12 H1.5 Z M10 4 V12 H14.5 Z" />,
   'flip-vertical': <path d="M1.5 8 H14.5 M4 6 H12 V1.5 Z M4 10 H12 V14.5 Z" />,

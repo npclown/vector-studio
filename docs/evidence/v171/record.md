@@ -119,6 +119,8 @@ Screenshots of the new browser test: [the list on the component](u3-preferred-li
 
 A screenshot at 239 px showed a fault that the cut-text check does not see: a long component name squeezed its checkbox to a few pixels. The box now keeps its size, and the test compares the widths. The suites of the sixth to eighth rows, except `test:v146-panel-layout`, ran before this one-line change.
 
+After the merge with main at fbeb064 (V-170 U3): the 45 unit files of the panel, the words and components (1,204 tests), `test:v171-exposed-preferred` 8, `test:v146-panel-layout` 28, `test:v62-panel-names` 6 and `test:v159-reorder-properties` 5 passed, and `build`, `typecheck`, `format:check` and `lint` on the changed files.
+
 ### Hand check
 
 The steps are in Korean in the project's files (`v171/hand-checks-preferred-ko.md`, A16). They were followed once from an empty canvas in the cloud's headless browser, except opening the menu itself, which that browser does not draw. The person's own check is open.

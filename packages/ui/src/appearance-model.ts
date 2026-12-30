@@ -417,6 +417,10 @@ export function radiiOf(node: NodeV8): CornerRadii | null {
   return node.cornerRadii ?? [0, 0, 0, 0];
 }
 
+/** The corner smoothing `node` shows, 0 for none (V170-C1). */
+export const smoothingOf = (node: NodeV8): number =>
+  'cornerSmoothing' in node ? (node.cornerSmoothing ?? 0) : 0;
+
 /**
  * Corner radii after editing corner `index` to `value`: all four when linked, else the lead's
  * radii with that corner changed (one value for the whole selection).

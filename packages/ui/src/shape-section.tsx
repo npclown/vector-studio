@@ -1,5 +1,6 @@
 import { useEditorSelector, useSelection, type CommandResult } from '@vector-studio/react';
 import { useState } from 'react';
+import { numberText } from './appearance-model.js';
 import { NARROW_FIELD, Row, Section, TextField } from './fields.js';
 import { usePanelCommands } from './label-drag.js';
 import { useMessages, useMessageTable } from './locale.js';
@@ -7,7 +8,10 @@ import { NUMBERS } from './number-input.js';
 import { fieldIdentity, refusalText, selectedNodes } from './property-model.js';
 import { ARC_FIELDS, arcFieldRule, arcFieldText, shapeEdit, shapeTarget } from './shape-model.js';
 
-/** V131-L1: the sides of a polygon, or the start, sweep and ratio of an ellipse or its arc. */
+/**
+ * V131-L1, V170-C2: the sides and the corner radius of a polygon, or the start, sweep and ratio of
+ * an ellipse or its arc.
+ */
 export function ShapeSection() {
   const execute = usePanelCommands();
   const selection = useSelection();
@@ -38,14 +42,25 @@ export function ShapeSection() {
       <Section legend={t(`panel.${target.kind}`)}>
         <Row end>
           {target.kind === 'polygon' ? (
-            <TextField
-              identity={identity}
-              label={t('toolbar.sides')}
-              caption={t('toolbar.sides')}
-              number={NUMBERS.polygonSides}
-              value={String(target.shape.sides)}
-              commit={(text) => commit('sides', text)}
-            />
+            <>
+              <TextField
+                identity={identity}
+                label={t('toolbar.sides')}
+                caption={t('toolbar.sides')}
+                number={NUMBERS.polygonSides}
+                value={String(target.shape.sides)}
+                commit={(text) => commit('sides', text)}
+              />
+              <TextField
+                identity={identity}
+                label={t('shape.cornerRadius')}
+                caption={t('shape.cornerRadius')}
+                testId="shape-corner-radius"
+                number={NUMBERS.length}
+                value={numberText(target.shape.radius ?? 0)}
+                commit={(text) => commit('radius', text)}
+              />
+            </>
           ) : (
             ARC_FIELDS.map(({ field, label, suffix }) => (
               <TextField

@@ -245,11 +245,16 @@ describe('M8-R1: the moved M4 appearance panel', () => {
     // its remove button stands after its style button. And V149-D5: its palette is in the pickers.
     const moved = ['Link corner radii', 'Corner radius', 'Remove fill'];
     const isMoved = (name: string | undefined) => moved.some((start) => name!.startsWith(start));
-    const rest = names(section).filter((_, index) => index !== added);
-    const before = names(aside).filter(
-      (name) => !/^(?:Move fill (?:up|down)|(?:Fill|Stroke) swatch .*)$/u.test(name!),
+    // V170-C1: the aside has the smoothing's field, the section the button that opens it.
+    expect(names(aside)[names(aside).indexOf('Corner radius variable') - 1]).toBe('Smoothing');
+    const rest = names(section).filter(
+      (name, index) => index !== added && name !== 'Corner smoothing',
     );
-    expect(before).toHaveLength(names(aside).length - 2 - 12);
+    expect(rest).toHaveLength(names(section).length - 2);
+    const before = names(aside).filter(
+      (name) => !/^(?:Smoothing|Move fill (?:up|down)|(?:Fill|Stroke) swatch .*)$/u.test(name!),
+    );
+    expect(before).toHaveLength(names(aside).length - 1 - 2 - 12);
     expect(rest.filter((name) => !isMoved(name))).toEqual(before.filter((name) => !isMoved(name)));
     expect(rest.filter(isMoved).sort()).toEqual(before.filter(isMoved).sort());
     expect(rest.indexOf('Remove fill')).toBe(rest.indexOf('Fill style') + 1);
