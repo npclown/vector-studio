@@ -50,6 +50,14 @@ Linux container, no GPU, Node 24.22.1, headless Chromium, on main 0df4760c. The 
 | `test:v162-theme` at a9e9334c | A08 | 114 passed, 8 failed: "Korean fits" finds the sign W 13 px wide in a box of 12 px with this container's fonts, as V-162's record says for main |
 | `test:v30-export`, unchanged tests | A08 | 119 of 125 passed, run in parts by file; the 6 are the blur tests of `v45-effects.spec.ts` that fail on main in this container too (U1 above) |
 
-The commits after a9e9334c change only the Export section, its tests and documents.
+Main PC, headed Chrome and Edge at f6b2eb9f, 2026-12-30 14:41 to 15:09 KST, first run:
+
+| Check | Criterion | Result, each browser |
+| --- | --- | --- |
+| `test:v165-export-settings` | A06, A07 | 9 passed |
+| `test:v30-export`, `test:m8-next-host` (with `M8_N3_BASELINE`), `test:v146-panel-layout`, `test:v162-theme` | A08 | 125, 18, 14 and 122 passed, "Korean fits" and the V-45 blur tests among them; with the line above 576 of 576 over both |
+| `test:v104-copy-as` | A08 | NOT RUN: its tests write to the system clipboard, which waits for the user's yes; it goes with the owed clipboard runs |
+
+The commits after a9e9334c change only the Export section, its tests and documents, and merge main 8cf5ada4 (V-166 U1).
 
 Independent code review at a9e9334c: READY WITH FOLLOW-UPS, no blocking finding. Applied: a refused suffix stays with its row when the row's scale or format changes, a row is added or another row is removed; a change of the rows clears the result line for different lists too; the focus after the sixteenth row and after a removal by keyboard. Left as it is: while the selection has rows, each document change walks the page's visible layers once to count the files (the reviewer timed a copy of the walk at about 1.2 ms for 20,000 layers; not a benchmark).
