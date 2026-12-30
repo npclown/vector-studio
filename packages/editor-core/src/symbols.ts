@@ -234,6 +234,8 @@ export function detachedFrame(
     blendMode: instance.blendMode,
     // V31-S3: detach keeps the instance's lock, as it keeps `visible`.
     ...(instance.locked === true ? { locked: true } : {}),
+    // V166-C2: and its ratio lock.
+    ...(instance.aspectLock === true ? { aspectLock: true } : {}),
     // V165-C2: and its export settings.
     ...(instance.exportSettings === undefined ? {} : { exportSettings: instance.exportSettings }),
     // V-38 contract, V38-S2: the source's layout grids.

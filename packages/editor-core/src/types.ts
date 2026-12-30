@@ -708,6 +708,13 @@ export type DocumentCommand =
    */
   | Readonly<{ type: 'setLayerState'; ids: readonly string[]; locked?: boolean; visible?: boolean }>
   /**
+   * V-166 contract, V166-C1: locks each node of `ids`, nodes of the active page, in its ratio of
+   * width to height (`aspectLock: true`), or frees it with `lock: false`, in one undo step; no step
+   * when every node already has that state. It changes no frame, and holds only what the editor's
+   * own resize handles do: `setFrames` does not read it. Returns empty `ids`.
+   */
+  | Readonly<{ type: 'setAspectLock'; ids: readonly string[]; lock: boolean }>
+  /**
    * V-165 contract, V165-C1: replaces the export settings of each node of `ids`, nodes of the
    * active page, by `settings` (at most 16), and removes them with `null` or an empty list, in one
    * undo step; no step when every node has equal ones. A setting is stored without a `scale` of 1

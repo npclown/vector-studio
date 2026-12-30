@@ -1,0 +1,38 @@
+# V-166 record: aspect ratio lock
+
+Contract: [V-166](../../plans/viz-v166-aspect-lock-contract.md).
+
+## U1 (format, command, who keeps the lock, resize handles), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, on main 22b1d40d.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v166-aspect-lock.test.ts`, `tests/unit/v166-aspect-lock-handles.test.ts` | A01, A02, A03, A05 | 49 and 52 passed |
+| `vitest run`, the whole unit suite with the product code of this unit, before the two new files | A08, and the M8 lists of A09 | 12,645 passed, 20 skipped; no existing test changed but the command list of `v131-shape-random` |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A08 | passed; `lint` of the whole repository before the two new files, which were then linted by themselves |
+| The studio of this build and of 22b1d40d in turn, on one origin and one profile, headless Chromium (steps below) | A04 | passed |
+| `test:v47-drag-modifiers`, `test:v78-auto-layout`, `test:m2-next-host`, `test:m8-next-host`, `test:v108-scale-tool`, headless | A08 | 2, 3, 6, 18 and 1 passed; 1 of `v108` skipped |
+
+Main PC, headed Chrome and Edge at b04ac826, 2026-12-30 14:32 to 14:36 KST, first run:
+
+| Check | Criterion | Result, each browser |
+| --- | --- | --- |
+| `test:v47-drag-modifiers`, `test:m8-next-host` (with `M8_N3_BASELINE`), `test:v78-auto-layout`, `test:v108-scale-tool`, `test:m2-next-host` | A08 | 2, 18, 3, 2 and 5 passed; 60 of 60 over both |
+| "M2-A13: copy, cut and paste through the system clipboard" of `test:m2-next-host` | A08 | NOT RUN: it uses the PC's clipboard and waits for the user's yes; it passed headless above |
+| The studio of b04ac826 and of 22b1d40d in turn (steps below) | A04 | passed |
+
+The branch was then merged with main 0df4760c (V-162 L7) without a conflict; the product code of this unit is as at b04ac826.
+
+The steps of A04, one server at a time on the same port:
+
+1. This build: two rectangles are drawn, `setAspectLock` locks one, and the studio saves. The stored text holds the lock and `formatRevision` 21.
+2. The build of 22b1d40d: "Saved by a newer version of Vector Studio. Not opened; the stored copy is kept. Changes here are not saved: use New file.", no "Discard stored document"; after a rectangle is drawn there the stored text is the same, byte for byte.
+3. This build opens the file, a third rectangle is drawn, and `setAspectLock` with `lock: false` frees the layer; the saved text has no `formatRevision`.
+4. The build of 22b1d40d opens it, with its three layers.
+
+Independent code review at 9872cf51: READY with follow-ups, no blocking finding; it broke 24 rules one at a time in a scratch copy, and each made a test fail. Applied: the maximum width case drags the edge handle, as A05 asks, a mask group among the layers that start free, and three long comment lines.
+
+The whole suite and `lint` on the committed revision are CI's: Validate of pull request 818 passed at b04ac826 and at 61eb6d5b, the merge with main.
+
+Nothing on screen changes in this unit, so there is no screenshot and no hand check: the button and the W and H fields are U2.

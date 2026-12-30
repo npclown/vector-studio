@@ -122,6 +122,7 @@ export type {
   ExportSetting,
   Fill,
   LeafBlend,
+  NodeAspectLock,
   NodeExportSettings,
   NodeLock,
   NodeLayoutGrids,

@@ -235,6 +235,7 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       ids: ids(),
       settings: pick([null, [], [{ format: 'svg' }, { format: 'png', scale: 2, suffix: '@2x' }]]),
     }),
+    setAspectLock: () => ({ ids: ids(), lock: chance(0.5) }),
     setLayerState: () => ({ ids: ids(), ...pick([{ locked: chance(0.3) }, { visible: true }]) }),
     setStyle: () => ({
       ids: ids(),
