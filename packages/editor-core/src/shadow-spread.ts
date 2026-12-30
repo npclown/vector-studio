@@ -1,5 +1,6 @@
 import type { CornerRadii, DocumentV8, Effect, Fill, NodeV8, Stroke } from '@vector-studio/model';
 import { isImagePaint } from '@vector-studio/model';
+import { sideReach, widerSides } from './stroke-band.js';
 
 // V-109 contract (docs/plans/viz-v109-shadow-spread-contract.md): which layers show a shadow's
 // spread (V109-R1), and the outline their shadows are drawn from (section 3). Pure document data;
@@ -200,7 +201,38 @@ function fitted(radii: CornerRadii, width: number, height: number): CornerRadii 
 }
 
 /**
- * Section 3: the outline of a `width × height` box with drawn radii `radii`, under `strokes`.
+ * V167-E7: `layerOutline` with a sided stroke among `strokes`: each side of the box grows by the
+ * largest reach there, a round corner by the smaller growth of its two sides.
+ */
+function sidedOutline(
+  width: number,
+  height: number,
+  [tl, tr, br, bl]: CornerRadii,
+  strokes: readonly Stroke[],
+): OutlineBox {
+  const { g } = strokeReach(strokes.filter(({ sides }) => sides === undefined));
+  const { top, right, bottom, left } = strokes
+    .filter(({ sides }) => sides !== undefined)
+    .map((stroke) => sideReach(stroke).outset)
+    .reduce(widerSides, { top: g, right: g, bottom: g, left: g });
+  const corner = (r: number, a: number, b: number) => (r > 0 ? r + Math.min(a, b) : 0);
+  return {
+    x: 0 - left,
+    y: 0 - top,
+    width: width + left + right,
+    height: height + top + bottom,
+    radii: [
+      corner(tl, top, left),
+      corner(tr, top, right),
+      corner(br, bottom, right),
+      corner(bl, bottom, left),
+    ],
+  };
+}
+
+/**
+ * Section 3: the outline of a `width × height` box with drawn radii `radii`, under `strokes` as
+ * the layer draws them (`drawnStrokes`).
  */
 export function layerOutline(
   width: number,
@@ -208,6 +240,9 @@ export function layerOutline(
   radii: CornerRadii,
   strokes: readonly Stroke[],
 ): OutlineBox {
+  if (strokes.some(({ sides }) => sides !== undefined)) {
+    return sidedOutline(width, height, radii, strokes);
+  }
   const { g, round } = strokeReach(strokes);
   const corner = (r: number) => (r > 0 ? r + g : round ? g : 0);
   const [tl, tr, br, bl] = radii;

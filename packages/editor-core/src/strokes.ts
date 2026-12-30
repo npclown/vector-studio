@@ -1,4 +1,11 @@
-import type { NodeOverride, NodeV8, Stroke, SymbolNodeV8 } from '@vector-studio/model';
+import {
+  plainStroke,
+  sidedStroke,
+  type NodeOverride,
+  type NodeV8,
+  type Stroke,
+  type SymbolNodeV8,
+} from '@vector-studio/model';
 
 // V-86 contract (docs/plans/viz-v86-multiple-strokes-contract.md), section 2: helpers over a
 // layer's strokes, stored as `stroke`, the bottom one, and `moreStrokes`, the ones over it.
@@ -10,6 +17,26 @@ export type StrokeFields = Readonly<{ stroke: Stroke | null; moreStrokes?: reado
 export function nodeStrokes(value: NodeV8 | StrokeFields): readonly Stroke[] {
   if (!('stroke' in value) || value.stroke === null) return [];
   return [value.stroke, ...(value.moreStrokes ?? [])];
+}
+
+/**
+ * V167-S3: `strokes` as a layer of `type` draws them. One with uneven sides of a box layer keeps
+ * its `sides`; every other is its plain stroke, so in the result `sides` stands for a sided stroke.
+ * An instance's strokes are its component's: `type` is then `symbol`.
+ */
+export function drawnStrokes(strokes: readonly Stroke[], type: NodeV8['type']): readonly Stroke[] {
+  if (strokes.every((stroke) => stroke.sides === undefined)) return strokes;
+  return strokes.map((stroke) => (sidedStroke(stroke, type) ? stroke : plainStroke(stroke, type)));
+}
+
+/** The strokes of `node` as it draws them, bottom first (`drawnStrokes`). */
+export function layerStrokes(node: NodeV8): readonly Stroke[] {
+  return drawnStrokes(nodeStrokes(node), node.type);
+}
+
+/** Whether a stroke of `drawnStrokes` draws at all: some side of it has a width (V167-S3). */
+export function hasWidth({ width, sides }: Stroke): boolean {
+  return sides !== undefined || width > 0;
 }
 
 /** V86-S1: the fields that hold `strokes`, `moreStrokes` only when there is one. */

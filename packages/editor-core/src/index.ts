@@ -26,6 +26,9 @@ export { extensionCommand, type ExtensionCommandBuilder } from './extension-comm
 export { overridePath, splitOverridePath } from '@vector-studio/model';
 // V-138 contract, V138-A-S2: a variable's value with its aliases followed.
 export { resolvedVariableValue } from '@vector-studio/model';
+// V-167 contract, V167-S3 and G4: a stroke with a width for each side of a box, and its region.
+export { plainStroke, sidedStroke, strokeSideWidths } from '@vector-studio/model';
+export { strokeBand } from './stroke-band.js';
 // V-161 contract, V161-K1: whether a run can hold an address as its `link`.
 export { isTextLink } from '@vector-studio/model';
 export {
@@ -153,6 +156,8 @@ export type {
   StrokeAlign,
   StrokeCap,
   StrokeJoin,
+  StrokeSide,
+  StrokeSides,
   SymbolNodeV6,
   SymbolNodeV8,
   SymbolSetNode,

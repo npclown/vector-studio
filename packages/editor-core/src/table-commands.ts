@@ -13,6 +13,7 @@ import {
   bindingTarget,
   bindingTypeFits,
   boundValue,
+  ownsEverySide,
   isColor,
   isModeHolder,
   isValidId,
@@ -966,7 +967,9 @@ function bindProperty(
   const carriers = nodes.filter(
     (node) =>
       bindingKeyAllowed(node.type, key) &&
-      (key !== 'strokeWidth' || (node as { stroke?: unknown }).stroke != null) &&
+      (key !== 'strokeWidth' ||
+        // V167-E2: nor has a box whose four sides have widths of their own a width to bind.
+        ((node as { stroke?: unknown }).stroke != null && !ownsEverySide(node))) &&
       // V147-E3: a frame without auto layout has no gap and no padding.
       (!isSpacingKey(key) || autoLayoutOf(node) !== null),
   );

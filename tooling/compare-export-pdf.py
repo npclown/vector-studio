@@ -60,6 +60,7 @@ SCENES = {
     "opacity-and-blend",
     "shadow-over-blend",
     "shadows",
+    "sided-strokes",
     "strokes",
     "text",
     "text-list",

@@ -1,6 +1,9 @@
 import {
   isImagePaint,
+  ownsEverySide,
   resolvedVariableValue,
+  STROKE_SIDES,
+  strokeSideWidths,
   sameBindingValue,
   type BindingKey,
   type BindingRef,
@@ -15,6 +18,7 @@ import {
   type LayoutFields,
   type NodeV8,
   type Stroke,
+  type StrokeSide,
   type SymbolNodeV8,
   type TextNodeV8,
   type TextRun,
@@ -42,7 +46,8 @@ import { cropPlacement } from './image-placement.js';
 import { composePaint, fillOutline } from './projector.js';
 import { fillCoverage, layerOutline, showsSpread, spreadOf } from './shadow-spread.js';
 import { documentModes, rootMode, shownRoot } from './shown-modes.js';
-import { nodeStrokes } from './strokes.js';
+import { sideReach } from './stroke-band.js';
+import { drawnStrokes, hasWidth, layerStrokes, nodeStrokes } from './strokes.js';
 import { GENERIC_FAMILIES } from './svg-import.js';
 import {
   childrenOf,
@@ -119,6 +124,11 @@ class Rule {
 
   set(property: string, value: string): void {
     this.declarations.push(`${property}: ${value};`);
+  }
+
+  /** Whether the rule has a declaration of `property` so far. */
+  sets(property: string): boolean {
+    return this.declarations.some((declaration) => declaration.startsWith(`${property}: `));
   }
 
   get noteCount(): number {
@@ -202,7 +212,7 @@ function layerOf({ document, source, tree }: Sheet, node: NodeV8): Layer {
     shape: shapeOf(node),
     size: node.frame,
     fills: 'fills' in node ? node.fills : [],
-    strokes: nodeStrokes(node),
+    strokes: layerStrokes(node),
     radii: 'cornerRadii' in node && node.cornerRadii !== undefined ? node.cornerRadii : SQUARE,
     effects: node.effects,
     opacity: node.opacity,
@@ -210,6 +220,7 @@ function layerOf({ document, source, tree }: Sheet, node: NodeV8): Layer {
     children: childrenOf(tree, node.id).flatMap((id) => tree.node(id) ?? []),
     clips: isFrameLike(node) && !isOpen(node),
     bound: (key) => {
+      if (key === 'strokeWidth' && ownsEverySide(node)) return null;
       const ref = node.bindings?.[key];
       return ref === undefined ? null : { ref, mode };
     },
@@ -234,7 +245,7 @@ function instanceLayer(
     shape: 'box',
     size: expansion?.size ?? node.frame,
     fills: appearance.fills,
-    strokes: nodeStrokes(appearance),
+    strokes: drawnStrokes(nodeStrokes(appearance), 'symbol'),
     radii: appearance.cornerRadii ?? SQUARE,
     effects: own ? node.effects : root.effects,
     opacity: node.opacity * root.opacity,
@@ -246,6 +257,7 @@ function instanceLayer(
       if ((key === 'stroke' || key === 'strokeWidth') && override?.stroke !== undefined) {
         return null;
       }
+      if (key === 'strokeWidth' && ownsEverySide(root)) return null;
       const ofNode = key === 'opacity' || (key === 'effectStyle' && own);
       const ref = (ofNode ? node : root).bindings?.[key];
       if (ref === undefined) return null;
@@ -440,8 +452,7 @@ function writeFills(sheet: Sheet, layer: Layer, rule: Rule): void {
 
 // --- Strokes and effects (V160-P6, P7) ---
 
-const drawnStrokes = (layer: Layer): readonly Stroke[] =>
-  layer.strokes.filter((stroke) => stroke.width > 0);
+const visibleStrokes = (layer: Layer): readonly Stroke[] => layer.strokes.filter(hasWidth);
 
 /** The colour of `stroke`, which is the top one or not of `layer`. */
 function strokeColor(sheet: Sheet, layer: Layer, stroke: Stroke, rule: Rule): string {
@@ -461,10 +472,25 @@ function strokeWidth(sheet: Sheet, layer: Layer, stroke: Stroke): string {
     : text;
 }
 
+type Edges = Readonly<Record<StrokeSide, number>>;
+
+const allEdges = (value: number): Edges => ({
+  top: value,
+  right: value,
+  bottom: value,
+  left: value,
+});
+
 /** Whether a child of `layer` lies within `inner` of its edge or up to `outer` outside it. */
-function childNear({ children, size }: Layer, inner: number, outer: number): boolean {
+function childNear({ children, size }: Layer, inner: number | Edges, outer: number): boolean {
   const E = 1e-6;
-  if (inner + outer <= 0) return false;
+  const {
+    top,
+    right: far,
+    bottom: under,
+    left,
+  } = typeof inner === 'number' ? allEdges(inner) : inner;
+  if (Math.max(top, far, under, left) + outer <= 0) return false;
   return children.some((child) => {
     if (!child.visible) return false;
     const { x, y, width, height } = rotatedBounds(child);
@@ -473,19 +499,70 @@ function childNear({ children, size }: Layer, inner: number, outer: number): boo
     if (x >= size.width + outer || y >= size.height + outer || right <= -outer || bottom <= -outer)
       return false;
     return (
-      x < inner - E ||
-      y < inner - E ||
-      right > size.width - inner + E ||
-      bottom > size.height - inner + E
+      x < left - E ||
+      y < top - E ||
+      right > size.width - far + E ||
+      bottom > size.height - under + E
     );
   });
 }
 
+/** V167-X2: a stroke with uneven sides as a border, which lies inside the box. */
+function writeBorder(sheet: Sheet, layer: Layer, stroke: Stroke, rule: Rule): void {
+  const widths = strokeSideWidths(stroke);
+  const bottom = stroke === layer.strokes[0];
+  const width = STROKE_SIDES.map((side) => {
+    const text = px(widths[side]);
+    return bottom && stroke.sides?.[side] === undefined
+      ? bound(sheet, layer, 'strokeWidth', stroke.width, text)
+      : text;
+  }).join(' ');
+  rule.set('border-style', 'solid');
+  rule.set('border-width', width);
+  rule.set('border-color', strokeColor(sheet, layer, stroke, rule));
+  if (!rule.sets('box-sizing')) rule.set('box-sizing', 'border-box');
+  if (rule.sets('background')) rule.set('background-origin', 'border-box');
+  rule.note('the stroke is written as a border, which takes room in a page');
+  if (stroke.align !== 'inside') {
+    rule.note('the position of the stroke (a border lies inside the box)');
+  }
+  const { top, right, bottom: under, left } = sideReach(stroke).outset;
+  const corners = [
+    [top, left],
+    [top, right],
+    [under, right],
+    [under, left],
+  ] as const;
+  if (
+    stroke.join !== 'miter' &&
+    layer.radii.some((radius, i) => radius === 0 && Math.min(...corners[i]!) > 1)
+  ) {
+    cornerNote(stroke, rule);
+  }
+  if (
+    layer.effects.some((effect) => effect.visible && effect.kind === 'innerShadow') &&
+    layer.fills.some((fill) => covers(sheet, fill))
+  ) {
+    rule.note('the inner shadow starts inside the border');
+  }
+  if (childNear(layer, widths, 0)) {
+    rule.note('the stroke over the content; a page draws the content over it');
+  }
+}
+
+function cornerNote({ join }: Stroke, rule: Rule): void {
+  rule.note(`the ${join === 'round' ? 'round' : 'bevelled'} corners of the stroke`);
+}
+
 function writeStroke(sheet: Sheet, layer: Layer, rule: Rule): void {
-  const strokes = drawnStrokes(layer);
+  const strokes = visibleStrokes(layer);
   const stroke = strokes.at(-1);
   if (stroke === undefined) return;
   if (strokes.length > 1) rule.note(`the strokes under the top one (${SVG_KEEPS_ALL})`);
+  if (stroke.sides !== undefined) {
+    writeBorder(sheet, layer, stroke, rule);
+    return;
+  }
   if (stroke.dash !== null) rule.note('the lengths of the dashes');
   const width = strokeWidth(sheet, layer, stroke);
   const style = stroke.dash === null ? 'solid' : 'dashed';
@@ -503,7 +580,7 @@ function writeStroke(sheet: Sheet, layer: Layer, rule: Rule): void {
     layer.shape === 'box' &&
     layer.radii.some((radius) => radius === 0)
   ) {
-    rule.note(`the ${stroke.join === 'round' ? 'round' : 'bevelled'} corners of the stroke`);
+    cornerNote(stroke, rule);
   }
   if (childNear(layer, inner, layer.clips ? 0 : outer)) {
     rule.note('the stroke over the content; a page draws the content over it');
@@ -528,8 +605,9 @@ function writeEffects(sheet: Sheet, layer: Layer, rule: Rule): void {
       fills,
       effects: layer.effects,
     });
-  // V160-P7: how far the strokes reach out of the box.
-  const reach = box ? 0 - layerOutline(size.width, size.height, SQUARE, strokes).x : 0;
+  // V160-P7: how far the strokes reach out of the box; a border lies inside it (V167-X2).
+  const outlines = strokes.filter(({ sides }) => sides === undefined);
+  const reach = box ? 0 - layerOutline(size.width, size.height, SQUARE, outlines).x : 0;
   const opaque = box && fills.some((fill) => covers(sheet, fill));
   for (const effect of visible) {
     if (effect.kind === 'layerBlur') {
@@ -560,7 +638,7 @@ function writeEffects(sheet: Sheet, layer: Layer, rule: Rule): void {
           effect.radius +
           Math.max(Math.abs(effect.offsetX), Math.abs(effect.offsetY)) +
           Math.max(0, spread);
-        if (drawnStrokes(layer).length > 0 || childNear(layer, near, 0)) {
+        if (visibleStrokes(layer).length > 0 || childNear(layer, near, 0)) {
           rule.note('the inner shadow over the stroke and the content');
         }
       } else if (!layer.clips && childNear(layer, 0, Infinity)) {
@@ -933,7 +1011,7 @@ function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): vo
 
 function writeOutline(sheet: Sheet, layer: Layer, rule: Rule): void {
   const { node } = layer;
-  if (drawnStrokes(layer).length > 0) rule.note(`the stroke (${SVG_KEEPS})`);
+  if (visibleStrokes(layer).length > 0) rule.note(`the stroke (${SVG_KEEPS})`);
   let shape = node;
   if (node.type === 'boolean') {
     const equal = equalPath(
@@ -968,7 +1046,7 @@ function writeLine(
   const [x0, y0, x1, y1] = points;
   const dx = (x1 - x0) * frame.width;
   const dy = (y1 - y0) * frame.height;
-  const strokes = drawnStrokes(layer);
+  const strokes = visibleStrokes(layer);
   const stroke = strokes.at(-1);
   const thick = stroke?.width ?? 0;
   const ends = stroke === undefined || stroke.cap === 'butt' ? 0 : thick;

@@ -267,6 +267,13 @@ export function drawnCases(): DrawnCase[] {
       stroke: stroke(12, align === undefined ? {} : { align }),
     });
   }
+  // V-167 (docs/plans/viz-v167-stroke-sides-contract.md, X2): the fills keep their place in the box.
+  const sided = stroke(12, { align: 'inside', sides: { top: 20, right: 6, bottom: 0 } });
+  filled('sided stroke, gradient', gradient('linear', [1, 0, 0, 1, 0, 0]), { stroke: sided });
+  filled('sided stroke, image', picture('fill'), {
+    cornerRadii: [30, 30, 30, 30],
+    stroke: sided,
+  });
   add('turned', rectangle(WIDE, { fills: [fill(GREEN)], rotation: TURN(30) }));
   add(
     'turned line with round ends',

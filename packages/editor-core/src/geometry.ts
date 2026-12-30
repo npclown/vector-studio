@@ -165,3 +165,6 @@ export function relocate(
     rotation: next,
   };
 }
+
+/** `4(√2 − 1)/3`, the cubic handle length of a quarter circle of radius 1 (M4-P4). */
+export const QUARTER_ARC_HANDLE = 0.5522847498307936;

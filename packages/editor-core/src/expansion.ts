@@ -493,7 +493,7 @@ export function mirroredAppearance(
   const my = mirror.y && mirror.height !== 0;
   return {
     fills: mirrorFills(appearance.fills, mx, my),
-    ...mirrorStrokes(appearance, mx, my),
+    ...mirrorStrokes(appearance, mx, my, mirror.x, mirror.y),
     ...(appearance.cornerRadii === undefined
       ? {}
       : { cornerRadii: mirrorRadii(appearance.cornerRadii, mirror.x, mirror.y) }),

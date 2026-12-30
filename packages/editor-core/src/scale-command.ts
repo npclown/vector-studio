@@ -19,6 +19,7 @@ import {
   type LayoutLimits,
   type NodeV8,
   type Stroke,
+  type StrokeSides,
   type TextRun,
 } from '@vector-studio/model';
 import { arranged, unchangedResult, type Finish } from './arrange.js';
@@ -41,10 +42,16 @@ export const MAX_SCALE_FACTOR = 100;
 const within = (value: number, least: number, most: number) =>
   Math.min(most, Math.max(least, value));
 
+/** V167-E3: the own widths of a stroke's sides scale as its width does. */
+function scaledSides(sides: StrokeSides, k: number): StrokeSides {
+  return Object.fromEntries(Object.entries(sides).map(([side, width]) => [side, width * k]));
+}
+
 function scaledStroke(stroke: Stroke, k: number): Stroke {
   return {
     ...stroke,
     width: stroke.width * k,
+    ...(stroke.sides === undefined ? {} : { sides: scaledSides(stroke.sides, k) }),
     dash:
       stroke.dash === null
         ? null

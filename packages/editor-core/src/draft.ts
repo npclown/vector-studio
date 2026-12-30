@@ -8,6 +8,7 @@ import {
   bindingTarget,
   bindingTypeFits,
   boundValue,
+  ownsEverySide,
   imageDataBytes,
   isLayoutKey,
   isImagePaint,
@@ -792,7 +793,9 @@ export class Draft implements WritableTree {
       for (const key of BINDING_KEYS) {
         const ref = node.bindings[key];
         if (ref === undefined) continue;
-        if (bindingHolds(node, key, ref, this.tableState, modeOf(id))) kept[key] = ref;
+        // V167-E2: a width that no side takes shows nowhere.
+        const idle = key === 'strokeWidth' && ownsEverySide(node);
+        if (!idle && bindingHolds(node, key, ref, this.tableState, modeOf(id))) kept[key] = ref;
         else dropped = true;
       }
       if (!dropped) continue;

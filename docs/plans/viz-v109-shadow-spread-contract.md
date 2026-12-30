@@ -1,5 +1,7 @@
 # V-109: spread for drop shadows and inner shadows
 
+Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): under a stroke whose sides differ in width the outline that a shadow spreads from grows on each side by itself (section 3; V167-E7).
+
 Status: done (2026-12-25, #679). Full tier: it changes the document format, a public command's patch and what the user sees. Picked by the coordinator from the ranked gap list under the user's request of 2026-12-24 to go on with recommended work; the questions of section 8 take their recommended option (추천안 자동 채택 2026-12-25).
 
 ## 1. Goal and scope

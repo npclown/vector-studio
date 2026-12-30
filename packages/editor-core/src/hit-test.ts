@@ -1,5 +1,6 @@
 import { hasVisibleFill } from './fills.js';
 import type {
+  CornerRadii,
   DocumentV8,
   Frame,
   InstanceNodeV8,
@@ -30,7 +31,8 @@ import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js
 import { clampedRadii } from './projector.js';
 import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
-import { nodeStrokes, withStrokes } from './strokes.js';
+import { strokeBand } from './stroke-band.js';
+import { drawnStrokes, layerStrokes, nodeStrokes, withStrokes } from './strokes.js';
 import {
   ancestors,
   childrenOf,
@@ -380,6 +382,18 @@ export function hitPart(
 /** The part of a leaf that is hit and, for its stroke, which one: the topmost there (V86-E3). */
 type LeafHit = Readonly<{ part: HitPart; stroke: Stroke | null }>;
 
+/** V167-E4: whether `point` is in the band of `stroke` on the unrotated `frame`. */
+function insideBand(
+  point: PagePoint,
+  frame: Frame,
+  radii: CornerRadii,
+  stroke: Stroke,
+  tolerance: number,
+): boolean {
+  const band = strokeBand(frame, radii, stroke);
+  return band !== null && insideFill(point, flatten(band, frame, false, tolerance), true);
+}
+
 function hitLeaf(
   node: NodeV8,
   parentPoint: PagePoint,
@@ -403,15 +417,16 @@ function hitLeaf(
       : null;
   }
   // Top first; a node without a stroke is still hit near its outline, except by the eyedropper.
-  const own = [...nodeStrokes(node)].reverse();
+  const own = [...layerStrokes(node)].reverse();
   const strokes: readonly (Stroke | null)[] = own.length > 0 || paint ? own : [null];
   const least = paint ? 0 : 4 / zoom;
   const tolerance = 0.25 / zoom;
   let fillTest: () => boolean;
   let outline: () => Polyline[];
   let verbs: readonly PathVerb[] | null = null;
+  let radii: CornerRadii = [0, 0, 0, 0];
   if (node.type === 'rectangle') {
-    const radii = clampedRadii(node.cornerRadii, node.frame.width, node.frame.height);
+    radii = clampedRadii(node.cornerRadii, node.frame.width, node.frame.height);
     const square = radii.every((r) => r === 0);
     fillTest = () =>
       square ? insideBox(point, node.frame) : insideRounded(point, node.frame, radii);
@@ -447,6 +462,15 @@ function hitLeaf(
   const lines = () => (flattened ??= outline());
   const strokeHit = (): LeafHit | null => {
     for (const stroke of strokes) {
+      if (stroke?.sides !== undefined) {
+        if (
+          insideBand(point, node.frame, radii, stroke, tolerance) ||
+          (least > 0 && nearOutline(point, lines(), least))
+        ) {
+          return { part: 'stroke', stroke };
+        }
+        continue;
+      }
       const align = effectiveStrokeAlign(stroke, verbs);
       const inside = align !== undefined && inFill();
       const reach = strokeHitRadius(stroke?.width ?? 0, align, inside, least);
@@ -666,7 +690,7 @@ function visitHits(
     if (node.type === 'instance') {
       shown ||= isOpen(source);
       fill = own !== null && hasVisibleFill(own.fills);
-      strokes = own === null ? [] : nodeStrokes(own);
+      strokes = own === null ? [] : drawnStrokes(nodeStrokes(own), 'symbol');
       // The paints as drawn: overridden (V37-X1) and mirrored (V67-E4).
       if (source?.type === 'symbol' && own !== null) {
         painted = { ...withStrokes(source, strokes), fills: own.fills };
@@ -681,25 +705,25 @@ function visitHits(
       }
     } else {
       fill = hasVisibleFill(node.fills);
-      strokes = nodeStrokes(node);
+      strokes = layerStrokes(node);
       content = node.children;
       shown ||= isOpen(node);
     }
     const unit = unitOf(local.x, local.y, node.frame);
     for (const stroke of [...strokes].reverse()) {
-      const radius = strokeHitRadius(
-        stroke.width,
-        effectiveStrokeAlign(stroke, null),
-        inside,
-        paint ? 0 : 4 / zoom,
-      );
+      const least = paint ? 0 : 4 / zoom;
+      const sided = stroke.sides !== undefined;
+      const radius = sided
+        ? least
+        : strokeHitRadius(stroke.width, effectiveStrokeAlign(stroke, null), inside, least);
       if (
-        radius > 0 &&
-        nearOutline(
-          local,
-          [radii === null ? rectangleOutline(box) : roundedOutline(box, radii, 0.25 / zoom)],
-          radius,
-        )
+        (sided && insideBand(local, box, radii ?? [0, 0, 0, 0], stroke, 0.25 / zoom)) ||
+        (radius > 0 &&
+          nearOutline(
+            local,
+            [radii === null ? rectangleOutline(box) : roundedOutline(box, radii, 0.25 / zoom)],
+            radius,
+          ))
       ) {
         if (hit(painted, { part: 'stroke', stroke }, unit)) return true;
         break;

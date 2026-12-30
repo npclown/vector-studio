@@ -116,6 +116,7 @@ The studio calls them components everywhere (since 2026-12-28; [V-145 contract](
 - Stroke join and cap
 - Stroke position on a closed outline: centred on the edge, inside it or outside it (since 2026-12-24, requested by the user; [V-71 contract](plans/viz-v71-stroke-position-contract.md)). An open path or a line keeps the value and draws centred
 - Several strokes per layer, up to 16, each with its own paint, width, position, join, cap and dash (since 2026-12-24, requested by the user; [V-86 contract](plans/viz-v86-multiple-strokes-contract.md))
+- A stroke width for each side of a rectangle, frame or component: such a stroke is solid, follows the layer's corners as a CSS border does, and stays in exports and copied CSS (since 2026-12-30, [V-167 contract](plans/viz-v167-stroke-sides-contract.md); set through the commands, the controls of the property panel follow)
 - Opacity, shown and typed in percent in the property panel (since 2026-12-25, picked from the feature inventory under the user's request for new work; [V-99 contract](plans/viz-v99-opacity-percent-contract.md))
 - Independent corner radii of rectangles, and of frames and components since V-87; since 2026-12-25 they can be dragged by handles inside the corners on the canvas ([V-107 contract](plans/viz-v107-corner-handles-contract.md))
 

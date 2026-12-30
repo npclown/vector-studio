@@ -3,6 +3,8 @@ import {
   validateNode,
   type DocumentV8,
   type NodeV8,
+  STROKE_SIDES,
+  strokeSideWidths,
   type Stroke,
 } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
@@ -108,9 +110,47 @@ export function addStroke(
 }
 
 /**
+ * V167-E1: the path in a stroke patch of a `sides` that is no plain object, `null` or `'own'`, or
+ * of an unknown side in it; else null. A bad width is left to the model's check of the stroke.
+ */
+export function badSides(patch: Readonly<Record<string, unknown>>): string | null {
+  if (!Object.hasOwn(patch, 'sides')) return null;
+  const { sides } = patch;
+  if (sides === null || sides === 'own') return null;
+  const prototype: unknown = isPlainRecord(sides) ? Object.getPrototypeOf(sides) : undefined;
+  if (!isPlainRecord(sides) || (prototype !== Object.prototype && prototype !== null)) {
+    return '/sides';
+  }
+  const known: readonly string[] = STROKE_SIDES;
+  const unknown = Object.keys(sides).find((key) => !known.includes(key));
+  return unknown === undefined ? null : pointerTo('/sides', unknown);
+}
+
+/**
+ * `stroke` with `patch`, whose `sides` passed `badSides` and is merged side by side (V167-E1): a
+ * number sets a side's own width and `null` removes it; `null` removes every own width; `'own'`
+ * gives each side without one the width it had before the patch.
+ */
+export function patchedStroke(stroke: Stroke, patch: Readonly<Record<string, unknown>>): Stroke {
+  // The model's check of the node reads the values a caller wrote.
+  if (!Object.hasOwn(patch, 'sides')) return { ...stroke, ...patch };
+  const { sides: change, ...rest } = patch;
+  const { sides: held, ...plain } = stroke;
+  const sides: Record<string, unknown> =
+    change === null
+      ? {}
+      : change === 'own'
+        ? { ...strokeSideWidths(stroke) }
+        : { ...held, ...(change as Record<string, unknown>) };
+  for (const side of STROKE_SIDES) if (sides[side] === null) delete sides[side];
+  return { ...plain, ...rest, ...(Object.keys(sides).length === 0 ? {} : { sides }) };
+}
+
+/**
  * `setStroke`: the patch applies to the stroke at `index` of each listed node that has one. An
  * unknown key, or no listed node with a stroke at `index`, is `editor.invalid-command`
- * (`/patch/<key>`, `/index`); an invalid value fails the model's check at the stroke.
+ * (`/patch/<key>`, `/index`), as a `sides` the patch cannot take is (`badSides`); an invalid value
+ * fails the model's check at the stroke.
  */
 export function setStroke(
   document: DocumentV8,
@@ -132,12 +172,14 @@ export function setStroke(
       return fail('editor.invalid-command', pointerTo('/patch', key));
     }
   }
+  const bad = badSides(patch);
+  if (bad !== null) return fail('editor.invalid-command', `/patch${bad}`);
   const holders = nodes.filter((node) => index < nodeStrokes(node).length);
   if (holders.length === 0) return fail('editor.invalid-command', '/index');
   return commit(
     document,
     holders,
-    (strokes) => strokes.map((stroke, i) => (i === index ? { ...stroke, ...patch } : stroke)),
+    (strokes) => strokes.map((stroke, i) => (i === index ? patchedStroke(stroke, patch) : stroke)),
     false,
     custom,
     finish,

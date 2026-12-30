@@ -7,7 +7,7 @@ import {
   type Stroke,
 } from '@vector-studio/model';
 import { spreadSceneBound } from './shadow-spread.js';
-import { nodeStrokes } from './strokes.js';
+import { layerStrokes } from './strokes.js';
 
 // V-35 contract (docs/plans/viz-v35-fills-blend-contract.md), section 2: helpers over a node's
 // `fills`, which replace v7's single `fill`.
@@ -92,12 +92,12 @@ export function frameSceneCount(
 
 /**
  * Scene nodes a leaf projects as (V35-P1, P2): one, or its container, a leaf per drawing fill
- * and one per stroke when it has more than one drawing fill, a non-normal one, or more than one
- * stroke (V86-R1).
+ * and one per stroke when it has more than one drawing fill, a non-normal one, more than one
+ * stroke (V86-R1), or a stroke with uneven sides (V167-K2, which an empty box does not draw).
  */
 export function leafSceneCount(node: NodeV8): number {
   if (node.type === 'frame' || node.type === 'symbol') return 1;
-  const strokes = nodeStrokes(node).length;
+  const strokes = layerStrokes(node);
   let drawing = 0;
   let blended = false;
   for (const fill of nodeFills(node)) {
@@ -110,6 +110,7 @@ export function leafSceneCount(node: NodeV8): number {
     node.type === 'rectangle' || node.type === 'ellipse'
       ? spreadSceneBound('leaf', node.effects)
       : 0;
-  if (shadows === 0 && drawing <= 1 && !blended && strokes <= 1) return 1;
-  return 1 + drawing + strokes + shadows;
+  const plain = strokes.length <= 1 && strokes[0]?.sides === undefined;
+  if (shadows === 0 && drawing <= 1 && !blended && plain) return 1;
+  return 1 + drawing + strokes.length + shadows;
 }

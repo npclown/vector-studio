@@ -48,7 +48,14 @@ import { addEffect, removeEffect, setEffect } from './effect-commands.js';
 import { addFill, moveFill, removeFill, setFill } from './fill-commands.js';
 import { replaceColor } from './selection-colors.js';
 import { swapFillStroke } from './swap-command.js';
-import { addStroke, moveStroke, removeStroke, setStroke } from './stroke-commands.js';
+import {
+  addStroke,
+  badSides,
+  moveStroke,
+  patchedStroke,
+  removeStroke,
+  setStroke,
+} from './stroke-commands.js';
 import { insertImages, setImageFill, setImagePaint } from './image-commands.js';
 import { tableCommand } from './table-commands.js';
 import { defaultBlendMode, paintFill } from './fills.js';
@@ -1448,6 +1455,7 @@ export const STROKE_KEYS: readonly string[] = [
   'miterLimit',
   'dash',
   'align',
+  'sides',
 ];
 
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -1528,6 +1536,8 @@ function setStyle(
         return fail('editor.invalid-command', pointerTo('/style/stroke', key));
       }
     }
+    const bad = badSides(patch);
+    if (bad !== null) return fail('editor.invalid-command', `/style/stroke${bad}`);
   }
   const changed: NodeV8[] = [];
   for (const node of nodes) {
@@ -1553,10 +1563,10 @@ function setStyle(
         continue;
       }
       const own = (node as { stroke: Stroke | null }).stroke;
-      props.stroke = {
-        ...(own ?? defaultStroke(node.type)),
-        ...(patch as Record<string, unknown>),
-      };
+      props.stroke = patchedStroke(
+        own ?? defaultStroke(node.type),
+        patch as Record<string, unknown>,
+      );
     }
     if (Object.keys(props).length === 0) continue;
     const merged = withFills(props, '/style');

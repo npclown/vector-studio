@@ -42,6 +42,7 @@ import {
   OPTIONAL_TYPOGRAPHY_KEYS,
   TYPOGRAPHY_KEYS,
 } from './text-style.js';
+import { STROKE_SIDES } from './stroke-sides.js';
 import type {
   BooleanNodeV6,
   BooleanOp,
@@ -110,6 +111,7 @@ import type {
   Stroke,
   StrokeCap,
   StrokeJoin,
+  StrokeSides,
   SymbolSetNodeV6,
   ComponentProperty,
   NodeOverride,
@@ -1076,7 +1078,7 @@ type Schema = Readonly<{
   textStyles?: 'read';
   /** V-67 (V67-S2): the optional `flipX` and `flipY` of a text and an instance, read only at v8. */
   flips?: 'read';
-  /** V-71 (V71-S2): a stroke's optional `align`, read only at v8. */
+  /** V-71 (V71-S2), V-167 (V167-S1): a stroke's optional `align` and `sides`, read only at v8. */
   strokeAlign?: 'read';
   /** V-122 (V122-S1): an instance inside a symbol, accepted only at v8. */
   nesting?: 'read';
@@ -1360,13 +1362,35 @@ function readDash(value: unknown, path: Path): Dash {
 const STROKE_KEYS = ['color', 'width', 'cap', 'join', 'miterLimit', 'dash'] as const;
 const STROKE_ALIGNS = ['center', 'inside', 'outside'] as const;
 
-/** V71-S1: a v8 stroke, with the optional `align` last; `'center'` normalizes to no key. */
+/** V167-S1: the own widths of a stroke's sides, in the order top, right, bottom, left. */
+function readStrokeSides(value: unknown, path: Path): StrokeSides {
+  if (!isPlainObject(value)) invalid(path);
+  const known: readonly string[] = STROKE_SIDES;
+  for (const key of Object.keys(value)) if (!known.includes(key)) invalid([...path, key]);
+  const sides: { -readonly [K in keyof StrokeSides]: StrokeSides[K] } = {};
+  for (const side of STROKE_SIDES) {
+    if (Object.hasOwn(value, side)) sides[side] = readNumber(value[side], [...path, side], 0);
+  }
+  return sides;
+}
+
+/**
+ * V71-S1, V167-S1: a v8 stroke, with the optional `align` and `sides` last; `'center'` and an
+ * empty `sides` normalize to no key.
+ */
 function readStrokeV8(value: unknown, path: Path): Stroke {
-  if (!isPlainObject(value) || !Object.hasOwn(value, 'align')) return readStroke(value, path);
-  const { align: written, ...rest } = value;
+  if (!isPlainObject(value)) return readStroke(value, path);
+  const { align: written, sides: own, ...rest } = value;
   const stroke = readStroke(rest, path);
-  const align = readEnum(written, STROKE_ALIGNS, [...path, 'align']);
-  return align === 'center' ? stroke : { ...stroke, align };
+  const align = Object.hasOwn(value, 'align')
+    ? readEnum(written, STROKE_ALIGNS, [...path, 'align'])
+    : 'center';
+  const sides = Object.hasOwn(value, 'sides') ? readStrokeSides(own, [...path, 'sides']) : {};
+  return {
+    ...stroke,
+    ...(align === 'center' ? {} : { align }),
+    ...(Object.keys(sides).length === 0 ? {} : { sides }),
+  };
 }
 
 /** V86-S1, S2: the strokes above `stroke`, bottom first. */
@@ -1396,7 +1420,7 @@ type Readers = Readonly<{
 
 /** The fill and stroke readers at v6: paints and the one stroke (M4-S1 to S4). */
 const READ_V6: Readers = { shape: readStroke, path: readStroke, fill: readPaint };
-/** At v8: a stroke may hold `align` (V71-S2). */
+/** At v8: a stroke may hold `align` (V71-S2) and `sides` (V167-S1). */
 const READ_V8: Readers = { ...READ_V6, shape: readStrokeV8, path: readStrokeV8 };
 /** Before v6: colours and the v5 `RectStroke` and `PathStroke`. */
 const READ_V5: Readers = { shape: readRectStroke, path: readPathStroke, fill: readColor };

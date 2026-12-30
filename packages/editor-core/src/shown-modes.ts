@@ -2,6 +2,7 @@ import {
   BINDING_KEYS,
   bindingHolds,
   boundValue,
+  ownsEverySide,
   isLayoutKey,
   isModeHolder,
   isPaintKey,
@@ -85,7 +86,7 @@ export function shownNode<T extends NodeV8>(
   for (const key of BINDING_KEYS) {
     const ref = node.bindings[key];
     if (ref === undefined || !('variable' in ref) || isLayoutKey(key)) continue;
-    if (supplies(override, key)) continue;
+    if (supplies(override, key) || (key === 'strokeWidth' && ownsEverySide(next))) continue;
     const value = resolvedVariableValue({ variables }, ref.variable, mode);
     const held = boundValue(next, key);
     if (value === undefined || held === null || sameBindingValue(held, value)) continue;

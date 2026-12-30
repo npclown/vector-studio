@@ -3,6 +3,7 @@ import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-re
 import { storedAdjust } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import { ownRunFields, textTraitsOf } from './text-style.js';
+import { STROKE_SIDES } from './stroke-sides.js';
 import type {
   BooleanNodeV6,
   VariableSet,
@@ -24,6 +25,7 @@ import type {
   Paint,
   ShapeRecipe,
   Stroke,
+  StrokeSides,
   SymbolSetNodeV6,
   TextRun,
 } from './types.js';
@@ -97,6 +99,13 @@ function dash(value: Dash): Ordered {
   return { pattern: [...value.pattern], phase: value.phase };
 }
 
+/** V167-S2: the own widths in the order top, right, bottom, left; no key without one. */
+function strokeSides(sides: StrokeSides | undefined): Ordered {
+  const own = STROKE_SIDES.filter((side) => sides?.[side] !== undefined);
+  if (own.length === 0) return {};
+  return { sides: Object.fromEntries(own.map((side) => [side, sides![side]])) };
+}
+
 function stroke(value: Stroke): Ordered {
   return {
     color: paint(value.color),
@@ -106,6 +115,7 @@ function stroke(value: Stroke): Ordered {
     miterLimit: value.miterLimit,
     dash: nullable(value.dash, dash),
     ...(value.align === undefined ? {} : { align: value.align }),
+    ...strokeSides(value.sides),
   };
 }
 
@@ -611,7 +621,8 @@ export function orderedDocument(
  * contract, sections 2 and 9; M4 contract, section 2; E41 contract, section 3): two-space indentation, fixed key order and
  * a final newline. A paint is written as a colour (`r, g, b, a`) or a gradient (`kind`,
  * `transform`, `stops`, each `offset`, `color`, then `spread`), a stroke as `color`, `width`,
- * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`), then `align` when not centred (V71-S1); `moreStrokes`
+ * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`), then `align` when not centred (V71-S1) and
+ * `sides` where a side has a width of its own (V167-S2); `moreStrokes`
  * follows `stroke` when present (V86-S1). A
  * symbol's keys are in a frame's order, an instance's in the base order followed by `symbol` and
  * `textOverrides` (its keys in code unit order, each value `{ runs }`), a text
