@@ -217,6 +217,31 @@ describe('V171-A10 which sections show', () => {
     expect(names(['Icon', 'Icon', 'Icon (2)'])).toEqual(['Icon', 'Icon (2)', 'Icon (2) (2)']);
   });
 
+  it('a name below a numbered section starts with that section, not with its namesake', () => {
+    const document = build({
+      dot: symbol({ a: {} }),
+      plain: symbol({ b: {} }),
+      icon: symbol({ glyph: instance('dot', EXPOSED) }),
+      host: symbol({
+        i1: instance('icon', { ...EXPOSED, name: 'Icon' }),
+        i2: instance('icon', { ...EXPOSED, name: 'Icon' }),
+      }),
+      one: instance('host', { overrides: { i1: { symbol: 'plain' } } }),
+      two: instance('host'),
+    });
+    expect(sections(document, 'one').map(([, name]) => name)).toEqual([
+      'Icon',
+      'Icon (2)',
+      'Icon (2) / glyph',
+    ]);
+    expect(sections(document, 'two').map(([, name]) => name)).toEqual([
+      'Icon',
+      'Icon / glyph',
+      'Icon (2)',
+      'Icon (2) / glyph',
+    ]);
+  });
+
   it('below a focused button, with its key first and names that start there', () => {
     const document = both({ big: { overrides: { btn: { visible: false } } } });
     expect(sections(document, 'big', 'btn')).toEqual([[key('btn', 'ico'), 'ico']]);

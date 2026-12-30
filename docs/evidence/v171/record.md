@@ -53,9 +53,9 @@ Linux container, 4 cores, no GPU, Node 24.22.1, on main at 83184111.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/unit/v171-panel.test.ts` | A09, A10 | 18 passed; one test compares the sections of 400 random documents with a list read from the expansion |
+| `tests/unit/v171-panel.test.ts` | A09, A10 | 19 passed; one test compares the sections of 400 random documents with a list read from the expansion |
 | 8 faults put into `packages/ui/src/nested-layers.ts` one at a time | A10 | the unit file fails each time; one fault passed at first (a deeper section read from the stored component, not from the one shown after a swap) and got a case |
-| `test:v171-exposed-preferred`, new, headless on SwiftShader | A10, A11, A15 | 4 passed: the studio path of A11 with canvas pixels, two undos, a reload and the switch off; the commands of a section against those of the focused layer; no cut legend or row at 239 px in English and in Korean |
+| `test:v171-exposed-preferred`, new, headless on SwiftShader | A09 to A11, A15 | 4 passed: the studio path of A11 with canvas pixels, two undos, a reload and the switch off; the commands of a section against those of the focused layer; no cut legend or row at 239 px in English and in Korean |
 | `vitest run`, the whole unit suite | A08 | 13,646 passed, 20 skipped, 0 failed; the case named above was added afterwards, and its file passed again |
 | `test:v122-nested-instances`, `test:v122-component-properties`, `test:v159-reorder-properties`, `test:v101-component-list`, `test:v37-next-host`, `test:v121-newer-documents`, `test:m8-next-host`, headless on SwiftShader | A08 | 2, 2, 4, 3, 1, 4 and 18 passed |
 | `test:v146-panel-layout`, `test:v62-panel-names`, the same way | A08, A15 | 28 and 6 passed; the base heights are the committed ones, and V-146's control list gained the switch in one selection |
@@ -63,6 +63,10 @@ Linux container, 4 cores, no GPU, Node 24.22.1, on main at 83184111.
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A08 | passed |
 
 Screenshots of the new browser test: [the switch](u2-expose-switch.png), [the section on an instance](u2-exposed-section.png).
+
+### Review
+
+The independent code review at e6150267 was READY WITH FOLLOW-UPS, with no blocking finding. Its should-fix finding: below a section named "Icon (2)" a deeper name started with "Icon". The name now starts with that of the section above it, with a test. Its nits: a rare equal accessible name is written into section 10 of the contract, and A09 is named at the browser suite above, which counts one step for a press of the switch. After the change the V-171 and V-162 unit files, the four tests of `test:v171-exposed-preferred`, `lint`, `format:check` and `build` passed; the whole unit suite runs in CI.
 
 The Korean words of the sections were changed from the contract's first text; its section 8 (W1) says why.
 

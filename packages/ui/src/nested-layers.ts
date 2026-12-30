@@ -218,7 +218,7 @@ function shownVisible(document: DocumentV8, id: string, key: string): boolean {
 export type ExposedLayer = Readonly<{
   /** Its override key. */
   key: string;
-  /** Its layer name, after those of the exposed instances above it; unlike that of any other. */
+  /** Its layer name, after the name of the section above it; unlike that of any other section. */
   name: string;
 }>;
 
@@ -257,8 +257,8 @@ export function exposedLayers(
           continue;
         }
         const key = overridePath([...ids, child]);
-        const name = `${above}${node.name}`;
-        found.push({ key, name: free(name) });
+        const name = free(`${above}${node.name}`);
+        found.push({ key, name });
         inComponent(nestedLayer(document, id, key)?.shows ?? null, [...ids, child], `${name} / `);
       }
     };
