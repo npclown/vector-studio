@@ -122,6 +122,8 @@ export {
   paragraphsField,
   sameTextStyle,
   TYPOGRAPHY_KEYS,
+  boundTypography,
+  followsTextStyle,
   runTypography,
   sameRunTypography,
   typographyOf,

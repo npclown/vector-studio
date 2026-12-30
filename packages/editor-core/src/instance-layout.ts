@@ -230,7 +230,8 @@ function isRead(tree: WritableTree, id: string): boolean {
 /**
  * Runs the step on `tree`, which holds the subtree of one direct child of a source with the
  * overrides of this level applied. `stored` are the source's own nodes of that subtree, in
- * pre-order; `texts` the texts whose runs the instance set. The caller validates what changed.
+ * pre-order; `texts` the texts whose runs or typography the instance set (V172-X3). The caller
+ * validates what changed.
  * With `root`, a source with auto layout, `tree` holds it too: its direct children are measured as
  * those of a frame (V125-X1), and it and the absolute children are left to `layoutRoot`.
  */

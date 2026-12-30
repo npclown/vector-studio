@@ -8,6 +8,8 @@ Amended 2026-12-29 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U
 
 Amended 2026-12-31 by [V-171](viz-v171-exposed-properties-preferred-values-contract.md), unit U1: a definition of the type `instanceSwap` may hold `preferred` (P1; V171-S2) and a nested instance `exposed` (P2; V171-S1), each with a command (P5, P6; V171-C1, C2) and its upkeep (P7, C3, C4; V171-K1 to K3); the content match of C5 leaves both keys out, and a paste corrects the entries of a copied definition (V171-K4).
 
+Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U1: the `typography` of two overrides of one layer merges key by key, as property values do (X2; V172-X1).
+
 Owners: this file owns the rules for an instance inside a component, the reference cycle rule, override keys that reach into a nested instance, component properties (definitions, layer references, instance values), their commands, codes and UI, criteria V122-A01 to A31 and the units. The [M7 contract](mvp-m7-symbols-contract.md), the [V-37 contract](viz-v37-variants-overrides-contract.md), the [V-101 contract](viz-v101-component-list-swap-contract.md) and the [V-121 contract](viz-v121-newer-documents-contract.md) stay in force except as section 1.2 lists. "Component" below means a `symbol` outside a set, or a `symbolSet` with its variants; "source" means a `symbol` node.
 
 ## 1. Scope and order

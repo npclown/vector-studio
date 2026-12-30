@@ -3,12 +3,15 @@ import {
   overridePath,
   sameTextStyle,
   splitOverridePath,
+  withRuns,
   type DocumentV8,
   type InstanceNodeV8,
   type LayoutSizing,
   type NodeOverride,
   type NodeV8,
+  type OverrideTypography,
   type PropertyValues,
+  type TextNodeV8,
   type TextOverride,
   type TextRun,
   type VariableSet,
@@ -24,6 +27,7 @@ import {
   sortedValues,
   type BoundFields,
 } from './component-properties.js';
+import { mergedTypography, withTypography } from './instance-typography.js';
 import {
   documentModes,
   followedRuns,
@@ -142,10 +146,19 @@ export function reachesNested({ textOverrides, overrides, properties }: Instance
   );
 }
 
-/** `outer` over `inner` field by field, the property values by ID (V122-X2). */
+/**
+ * `outer` over `inner` field by field, the property values by ID (V122-X2) and the typography key
+ * by key (V172-X1).
+ */
 function mergedOverride(inner: NodeOverride | undefined, outer: NodeOverride): NodeOverride {
   const properties = mergedValues(inner?.properties, outer.properties);
-  return { ...inner, ...outer, ...(properties === undefined ? {} : { properties }) };
+  const typography = mergedTypography(inner?.typography, outer.typography);
+  return {
+    ...inner,
+    ...outer,
+    ...(properties === undefined ? {} : { properties }),
+    ...(typography === undefined ? {} : { typography }),
+  };
 }
 
 /**
@@ -334,6 +347,34 @@ export function layerRuns({ node, holder, bound, followed }: Layer): TextOverrid
   if (node.type !== 'text') return null;
   const override = own(holder.textOverrides, node.id);
   return override === undefined ? (bound?.text?.runs ?? node.runs) : followed(override.runs);
+}
+
+/** The look of a text layer of an instance (V172-X1). */
+export type LayerTypography = Readonly<{
+  /** What the instances on the way to the layer give it, folded into one; null for nothing. */
+  record: OverrideTypography | null;
+  /** The text as it shows, in its component's space: before the scale of the instance. */
+  text: TextNodeV8;
+  /** The text style in effect (V172-X5); without a record, the one of the component's text. */
+  style: string | null;
+}>;
+
+/** The look of the text layer that `key` names in instance `id`, or null for another layer. */
+export function layerTypography(
+  document: DocumentV8,
+  id: string,
+  key: string,
+): LayerTypography | null {
+  const nodeAt = nodesOf(document);
+  const instance = nodeAt(id);
+  if (instance?.type !== 'instance') return null;
+  const layer = layerAt(nodeAt, instance, splitOverridePath(key));
+  if (layer?.node.type !== 'text') return null;
+  const shown = withRuns(layer.node, layerRuns(layer)!);
+  const record = own(layer.holder.overrides, layer.node.id)?.typography;
+  const text = record === undefined ? shown : withTypography(shown, record);
+  const ref = text.bindings?.textStyle;
+  return { record: record ?? null, text, style: ref && 'style' in ref ? ref.style : null };
 }
 
 /** The path of `id` below `source`: each node's name and its index among same-named siblings. */
