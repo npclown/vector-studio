@@ -84,6 +84,6 @@ The independent code review at c574583 was READY WITH FOLLOW-UPS, with no blocki
 
 ### Main PC
 
-NOT RUN yet: headed Chrome and Edge.
+The six browser suites above and `test:v30-export` run in headed Chrome and Edge at 9fc49ed9 before the merge; later heads change documents only. Their counts are in the description of [#835](https://github.com/npclown/vector-studio/pull/835). None of them touches the system clipboard.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U3.
