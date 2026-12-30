@@ -24,6 +24,25 @@ The independent code review at a076540 was READY, with no blocking and no should
 
 ### Main PC
 
-NOT RUN yet: headed Chrome and Edge. `test:v122-nested-instances` uses the system clipboard and waits for the user's yes.
+Headed Chrome and Edge at 61a5b45 (the same files as 695782e, which holds main at b898b62), fresh clone, 2026-12-31 05:49 to 05:55 KST: 68 of 68 passed, with no failure and no repeat.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v122-component-properties` | 2 | 2 |
+| `test:v159-reorder-properties` | 4 | 4 |
+| `test:v101-component-list` | 3 | 3 |
+| `test:v37-next-host` | 1 | 1 |
+| `test:v121-newer-documents` | 4 | 4 |
+| `test:v124-instance-layout` | 2 | 2 |
+| `test:m8-next-host`, with the baseline | 18 | 18 |
+
+Differences from the committed setup: port 4196 (V-37 on 4197, V-121 on 4241), `--trace off`, and the geometry WASM copied from the main checkout (570,676 bytes). The PC was locked.
+
+NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits for the user's yes.
+
+### Not covered by a browser
+
+- No browser test runs `setInstanceExposed` or `setPreferredValues`, or opens a document that holds either key. They have unit tests only, until U2 and U3 add the controls.
+- The change to `packages/editor-core/src/clipboard.ts` has no headed run. Its rules for the two keys are covered by six unit tests in `v171-commands.test.ts` that copy or paste. The headless run of `test:v122-nested-instances` above copied and pasted in a browser, with a document that holds neither key.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U2 and U3.
