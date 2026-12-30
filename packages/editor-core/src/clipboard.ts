@@ -39,7 +39,13 @@ import {
 } from './carried-tables.js';
 import { arranged, preorder, type Finish } from './arrange.js';
 import { autoLayoutOf, isAbsolute, layoutSizingOf } from './auto-layout.js';
-import { outsideSet, withRefs } from './component-properties.js';
+import {
+  copiedPreferred,
+  outsideSet,
+  withoutExposed,
+  withPreferred,
+  withRefs,
+} from './component-properties.js';
 import { Draft, fail, withPosition, withSizing, type Failure } from './draft.js';
 import {
   isPoint,
@@ -232,13 +238,14 @@ export function copyFragment(
     for (const { target } of storedReferences(node)) symbols.add(target);
   };
   for (const root of roots) {
-    // V122-C5: a reference is written below a copied symbol only.
+    // V122-C5, V171-K1: a reference and `exposed` are written below a copied symbol only.
     const inside = new Set<string>();
     for (const id of subtree(tree, root)) {
       const node = document.nodes[id]!;
       if (node.type === 'instance') refer(node);
       if (node.type === 'symbol' || (id !== root && inside.has(node.parent))) inside.add(id);
-      nodes.set(id, id !== root && inside.has(node.parent) ? node : withRefs(node, undefined));
+      const below = id !== root && inside.has(node.parent);
+      nodes.set(id, below ? node : withoutExposed(withRefs(node, undefined)));
     }
     const node = nodes.get(root)!;
     let placement = { frame: node.frame, rotation: node.rotation };
@@ -444,7 +451,7 @@ function readFields(
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
     // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1), a
     // `variableMode` (V138-B-S1), `exportSettings` (V165-S1), an `aspectLock` (V166-S1),
-    // `cornerSmoothing` (V170-S1) and a frame's `cornerRadii`, which a rectangle had before (V87-S1), `moreStrokes` (V86-S2), a path's `shape` (V131-S1) and line ends (V168-S2), and the component property fields (V122-P1 to P3).
+    // `cornerSmoothing` (V170-S1) and a frame's `cornerRadii`, which a rectangle had before (V87-S1), `moreStrokes` (V86-S2), a path's `shape` (V131-S1) and line ends (V168-S2), and the component property fields (V122-P1 to P3, V171-S1).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
         ? (
@@ -466,6 +473,7 @@ function readFields(
               ...(raw.type === 'line' ? [] : (['startArrow', 'endArrow'] as const)),
               'propertyRefs',
               'properties',
+              'exposed',
             ] as const
           ).find((field) => Object.hasOwn(raw, field))
         : undefined;
@@ -1043,14 +1051,14 @@ function subtreeOf(nodes: Readonly<Record<string, NodeV8>>, root: string): NodeV
  * The content of a source for the content match of section 6, rule (2), as canonical text: its
  * size, `fill`, `stroke`, `opacity` (M4-Q18 (a): it reaches every instance under M4-Q15 (a)),
  * children and every descendant; its placement, name, constraints and visibility do not count,
- * nor the lock (V31-S2), the export settings (V165-C4) or the ratio lock (V166-C4) of any
- * node. `all` holds the set of a variant, which is compared as the fragment writer writes it: without its `variant`, with its
+ * nor the lock (V31-S2), the export settings (V165-C4), the ratio lock (V166-C4) or the `exposed` of
+ * any node, nor the preferred components of its properties (V171-K4). `all` holds the set of a variant, which is compared as the fragment writer writes it: without its `variant`, with its
  * set's properties (V122-C5).
  */
 function contentText(nodes: readonly NodeV8[], all: Readonly<Record<string, NodeV8>>): string {
   const [root, ...rest] = nodes as [SymbolNodeV8, ...NodeV8[]];
   const normalized: NodeV8 = {
-    ...(standalone(all, root) as SymbolNodeV8),
+    ...withPreferred(standalone(all, root) as SymbolNodeV8, () => []),
     name: '',
     parent: '',
     frame: { x: 0, y: 0, width: root.frame.width, height: root.frame.height },
@@ -1058,8 +1066,10 @@ function contentText(nodes: readonly NodeV8[], all: Readonly<Record<string, Node
     constraints: START,
     visible: true,
   };
-  // V31-S2, V165-C4, V166-C4: no node's lock, export settings or ratio lock count in the match.
-  const matched = [normalized, ...rest].map((n) => {
+  // V31-S2, V165-C4, V166-C4, V171-K4: no node's lock, export settings, ratio lock or `exposed`
+  // count in the match.
+  const matched = [normalized, ...rest].map((node) => {
+    const n = withoutExposed(node);
     if (n.locked === undefined && n.aspectLock === undefined) return withoutExportSettings(n);
     const copy: Record<string, unknown> = { ...n };
     delete copy.locked;
@@ -1319,6 +1329,8 @@ export function pasteTargetOf(document: DocumentV8, context: EditContext): strin
 
 /** A fragment made ready to be pasted into a document, once or several times. */
 type Prepared = Readonly<{
+  /** The target before the command. */
+  document: DocumentV8;
   fragment: Fragment;
   /** The nodes of the fragment, root by root, each subtree in pre-order. */
   originals: readonly string[];
@@ -1407,7 +1419,7 @@ function prepare(
           ...Object.values(fragment.nodes),
           ...Object.values(fragment.sourceNodes),
         ]);
-  return { fragment, originals, choose, resolved, images, slots, invalid, tables };
+  return { document, fragment, originals, choose, resolved, images, slots, invalid, tables };
 }
 
 /** Joins the images of `prepared`, and its new entries under `entryIds`, to those of `draft`. */
@@ -1423,7 +1435,7 @@ function addTables(draft: Draft, prepared: Prepared, entryIds: readonly string[]
  */
 function writeCopies(
   draft: Draft,
-  { fragment, originals, choose, resolved, tables }: Prepared,
+  { document, fragment, originals, choose, resolved, tables }: Prepared,
   ids: readonly string[],
   entryIds: readonly string[],
   target: string,
@@ -1471,7 +1483,9 @@ function writeCopies(
       continue;
     }
     const copy: Record<string, unknown> = {
-      ...(node.type === 'instance' ? link(node) : node),
+      ...(node.type === 'instance'
+        ? link(node)
+        : copiedPreferred(node, fragment.nodes, copyOf, document)),
       id: own,
       parent,
     };

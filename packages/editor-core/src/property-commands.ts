@@ -2,6 +2,7 @@ import {
   isPropertyText,
   MAX_COMPONENT_PROPERTIES,
   MAX_OVERRIDE_PATH,
+  MAX_PREFERRED_VALUES,
   propertyRefFits,
   splitOverridePath,
   validateNode,
@@ -25,10 +26,11 @@ import {
   sortedValues,
   valueType,
   withDefinitions,
+  withoutExposed,
   withRefs,
 } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
-import { nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
+import { nodeOf, success, uniqueIds, type EditContext, type EditResult } from './edit-support.js';
 import {
   carryShown,
   layerAt,
@@ -299,6 +301,87 @@ export function moveComponentProperty(
   properties.splice(to, 0, ...properties.splice(index, 1));
   const draft = new Draft(document);
   draft.set(withDefinitions(component, properties));
+  return success(finish(draft), draft, []);
+}
+
+/**
+ * `setPreferredValues { id, property, values }` (V171-C2): the shape (`editor.invalid-command` at
+ * `/id`, `/property`, `/values` or `/values/<index>`), the checks of a removal,
+ * `editor.invalid-property` at `/property` for one that is no instance swap, `editor.not-a-symbol` at
+ * the first entry that names no component of the document, then `editor.invalid-property` at
+ * `/values` for more than MAX_PREFERRED_VALUES components. A variant is stored as its set, a
+ * component once, at its first place; an empty list removes the key. The same list records no step.
+ */
+export function setPreferredValues(
+  document: DocumentV8,
+  command: Of<'setPreferredValues'>,
+  finish: Finish,
+): EditResult {
+  const { id, property } = command;
+  const values: unknown = command.values;
+  const shape = notString(command, ['id', 'property']);
+  if (shape !== null) return shape;
+  if (!Array.isArray(values)) return fail('editor.invalid-command', '/values');
+  const odd = (values as unknown[]).findIndex((entry) => typeof entry !== 'string');
+  if (odd >= 0) return fail('editor.invalid-command', `/values/${odd}`);
+  const found = definitionAt(document, id, property);
+  if ('ok' in found) return found;
+  const { component, index } = found;
+  const properties = ownDefinitions(component);
+  const { preferred = [], ...definition } = properties[index]!;
+  if (definition.type !== 'instanceSwap') return fail('editor.invalid-property', '/property');
+  const listed = new Set<string>();
+  for (const [at, value] of (values as string[]).entries()) {
+    const named = componentOf(document, value);
+    if ('ok' in named) return fail('editor.not-a-symbol', `/values/${at}`);
+    listed.add(named.id);
+  }
+  if (listed.size > MAX_PREFERRED_VALUES) return fail('editor.invalid-property', '/values');
+  const next = [...listed];
+  if (next.length === preferred.length && next.every((value, i) => value === preferred[i])) {
+    return unchanged(document);
+  }
+  const changed = next.length === 0 ? definition : { ...definition, preferred: next };
+  const draft = new Draft(document);
+  draft.set(
+    withDefinitions(
+      component,
+      properties.map((entry, i) => (i === index ? changed : entry)),
+    ),
+  );
+  return success(finish(draft), draft, []);
+}
+
+/**
+ * `setInstanceExposed { ids, exposed }` (V171-C1): the shape (`editor.invalid-command` at `/ids` or
+ * `/exposed`), `editor.unknown-node` (also off the active page), `editor.not-an-instance`, then
+ * `editor.invalid-property` at `/ids/<index>` for the first instance outside every component. No
+ * change records no step.
+ */
+export function setInstanceExposed(
+  document: DocumentV8,
+  command: Of<'setInstanceExposed'>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const ids = uniqueIds(command.ids);
+  if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');
+  const exposed: unknown = command.exposed;
+  if (typeof exposed !== 'boolean') return fail('editor.invalid-command', '/exposed');
+  const tree = documentTree(document);
+  const nodes = ids.map((id) => nodeOf(document, id));
+  if (nodes.some((node) => !node || pageOf(tree, node.id) !== context.activePage)) {
+    return fail('editor.unknown-node');
+  }
+  if (nodes.some((node) => node!.type !== 'instance')) return fail('editor.not-an-instance');
+  const outside = ids.findIndex((id) => holdingSource(tree, id) === undefined);
+  if (outside >= 0) return fail('editor.invalid-property', `/ids/${outside}`);
+  const draft = new Draft(document);
+  for (const node of nodes as InstanceNodeV8[]) {
+    if (exposed === (node.exposed === true)) continue;
+    draft.setChecked(exposed ? { ...node, exposed: true } : withoutExposed(node), true);
+  }
+  if (draft.touched.size === 0) return unchanged(document);
   return success(finish(draft), draft, []);
 }
 

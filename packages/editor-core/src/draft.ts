@@ -59,12 +59,15 @@ import {
 } from './auto-layout.js';
 import {
   definedPropertyIds,
+  definitionHolder,
   distinctName,
   filteredRefs,
   ownDefinitions,
   outsideSet,
   renamedValues,
   withDefinitions,
+  withoutExposed,
+  withPreferred,
   withRefs,
   withRenamedRefs,
 } from './component-properties.js';
@@ -551,6 +554,7 @@ export class Draft implements WritableTree {
       throw error;
     }
     this.roundPolygons();
+    this.correctPreferred();
     this.detachBindings();
     const invalid = this.checkFields();
     if (invalid !== null) return invalid;
@@ -1143,7 +1147,8 @@ export class Draft implements WritableTree {
             entry.name,
             (text) => list.some((other) => other.name === text) || Object.hasOwn(variant, text),
           );
-          list.push({ id: own, name, type: entry.type });
+          // V171-K2: with its preferred components.
+          list.push({ ...entry, id: own, name });
         }
         if (renewed.size > 0) names.set(child, renewed);
       }
@@ -1184,11 +1189,13 @@ export class Draft implements WritableTree {
 
   /**
    * V122-P7: a changed node keeps only the references that fit its type, and one that is new or
-   * moved with every node below it none outside a component.
+   * moved with every node below it none outside a component. V171-K1: likewise `exposed`.
    */
   private dropPropertyRefs(): void {
     const drop = (id: string, inside: boolean) => {
-      const node = this.nodes.get(id)!;
+      const written = this.nodes.get(id)!;
+      const node = inside && written.type === 'instance' ? written : withoutExposed(written);
+      if (node !== written) this.rewrite(node);
       const refs = 'propertyRefs' in node ? node.propertyRefs : undefined;
       if (refs === undefined) return;
       const kept = inside ? filteredRefs(node, (field) => propertyRefFits(field, node.type))! : {};
@@ -1213,6 +1220,50 @@ export class Draft implements WritableTree {
         if (this.nodes.get(next)!.type !== 'symbol') stack.push(...childrenOf(this, next));
       }
     }
+  }
+
+  /**
+   * V171-K3: every preferred list loses its entries for the components the command removed. In
+   * place of a variant whose set stays comes the set; in place of a set, the component of the first
+   * of its variants that is still there. Neither comes twice.
+   */
+  private correctPreferred(): void {
+    const { nodes } = this.base;
+    const removed = new Map<string, NodeV8>();
+    for (const id of this.touched) {
+      const old = Object.hasOwn(nodes, id) ? nodes[id]! : undefined;
+      if (old === undefined || this.nodes.get(id) !== undefined) continue;
+      if (old.type === 'symbol' || old.type === 'symbolSet') removed.set(id, old);
+    }
+    if (removed.size === 0) return;
+    const nodeAt = (id: string) => this.nodes.get(id);
+    const successor = (old: NodeV8): string | undefined => {
+      if (old.type !== 'symbolSet') {
+        return nodeAt(old.parent)?.type === 'symbolSet' ? old.parent : undefined;
+      }
+      const first = old.children.find((child) => nodeAt(child)?.type === 'symbol');
+      return first === undefined ? undefined : definitionHolder(nodeAt, first)!.id;
+    };
+    const written: NodeV8[] = [];
+    for (const node of this.nodes.values()) {
+      const next = withPreferred(node, (list) => {
+        const out: string[] = [];
+        for (const id of list) {
+          const old = removed.get(id);
+          if (old === undefined) {
+            out.push(id);
+            continue;
+          }
+          const instead = successor(old);
+          if (instead !== undefined && !list.includes(instead) && !out.includes(instead)) {
+            out.push(instead);
+          }
+        }
+        return out;
+      });
+      if (next !== node) written.push(next);
+    }
+    for (const node of written) this.rewrite(node);
   }
 
   /** Replaces a node by one that differs in checked fields only, keeping what is left to check. */

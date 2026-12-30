@@ -720,6 +720,12 @@ export type ComponentProperty = Readonly<{
   id: string;
   name: string;
   type: ComponentPropertyType;
+  /**
+   * V-171 contract (docs/plans/viz-v171-exposed-properties-preferred-values-contract.md), V171-S2:
+   * on an `instanceSwap` only, 1 to MAX_PREFERRED_VALUES distinct component IDs to offer first;
+   * absent without any. An entry that names no component has no effect.
+   */
+  preferred?: readonly string[];
 }>;
 
 /** V122-P3: the value of a text, a boolean or an instance swap property. */
@@ -890,6 +896,12 @@ export type InstanceNodeV8 = InstanceNodeV5 &
     overrides?: Readonly<Record<string, NodeOverride>>;
     /** V122-P3: values for the properties of the component it shows; an unknown ID has no effect. */
     properties?: PropertyValues;
+    /**
+     * V171-S1: on an instance inside a symbol, `true` when an instance of that component offers this
+     * layer's component and properties beside its own; absent when it does not. Nothing drawn
+     * reads it.
+     */
+    exposed?: true;
   }>;
 
 /**
