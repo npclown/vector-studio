@@ -81,6 +81,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -182,6 +183,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -264,6 +266,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -391,6 +394,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -516,6 +520,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -882,6 +887,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -1050,6 +1056,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -1193,6 +1200,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -1340,6 +1348,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -1442,6 +1451,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -1536,6 +1546,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -1633,6 +1644,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -1730,6 +1742,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -1821,6 +1834,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -2134,6 +2148,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -2369,6 +2384,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -2963,6 +2979,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -3014,7 +3031,10 @@
     },
     {
       "legend": "Polygon",
-      "controls": ["textbox \"Sides\" = \"5\""]
+      "controls": [
+        "textbox \"Sides\" = \"5\"",
+        "textbox \"Corner radius\" #shape-corner-radius = \"0\""
+      ]
     },
     {
       "legend": "Fill",
@@ -3359,6 +3379,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -3523,6 +3544,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -3629,6 +3651,7 @@
         "textbox \"Corner radius top right\" = \"6\"",
         "textbox \"Corner radius bottom right\" = \"6\"",
         "textbox \"Corner radius bottom left\" = \"6\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },
@@ -3720,6 +3743,7 @@
         "textbox \"Corner radius top right\" = \"0\"",
         "textbox \"Corner radius bottom right\" = \"0\"",
         "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner smoothing\" #corner-smoothing-toggle",
         "button \"Corner radius variable\" #corner-radius-bind"
       ]
     },

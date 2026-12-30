@@ -509,6 +509,8 @@ export const EN_WORDS = {
   'radii.link': 'link',
   'radii.linkName': 'Link corner radii',
   'radii.variable': 'Corner radius variable',
+  'radii.smoothingToggle': 'Corner smoothing',
+  'radii.smoothing': 'Smoothing',
   'radii.corner.top-left': 'Top left',
   'radii.corner.top-right': 'Top right',
   'radii.corner.bottom-right': 'Bottom right',
@@ -704,6 +706,7 @@ export const EN_WORDS = {
   'mode.auto': 'Auto ({name})',
 
   // Shapes, lines, constraints, booleans and paths.
+  'shape.cornerRadius': 'Corner radius',
   'arc.start': 'Start',
   'arc.sweep': 'Sweep',
   'arc.ratio': 'Ratio',
