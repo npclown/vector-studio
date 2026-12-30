@@ -195,8 +195,8 @@ function fill(value: Fill): Ordered {
  * `blendMode` (V35-S2), `effects` (E41-S1), `autoLayout`, `layoutSizing`, `layoutPosition` and
  * `layoutLimits` when present (V34-S4, V78-S2, V78-S3), `clipContent` only when false (V84-S1),
  * a frame's or symbol's `cornerRadii` when present (V87-S1),
- * `locked` only when true (V31-S1), `aspectLock` only when true (V166-S2), a text's or instance's flips (V67-S3), `exportSettings`
- * when not empty (V165-S2), `variableMode` when present (V138-B-S1), then `bindings` when
+ * `locked` only when true (V31-S1), `aspectLock` only when true (V166-S2), a
+ * text's or instance's flips (V67-S3), `exportSettings` when not empty (V165-S2), `variableMode` when present (V138-B-S1), then `bindings` when
  * present (V39-S7), the V-37 keys, and `propertyRefs` and `properties` when not empty (V-122).
  */
 function nodeV8(value: NodeV8): Ordered {

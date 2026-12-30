@@ -276,7 +276,7 @@ describe('V166-A05 what a Shift drag does to the other axis', () => {
         children: { r: layer },
       },
     });
-    const { held } = same(document, ['r'], ['r'], CORNER, none, [
+    const { held } = same(document, ['r'], ['r'], EDGE, none, [
       [5, 0],
       [100, 0],
     ]);

@@ -8,7 +8,7 @@ Linux container, no GPU, Node 24.22.1, on main 22b1d40d.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/unit/v166-aspect-lock.test.ts`, `tests/unit/v166-aspect-lock-handles.test.ts` | A01, A02, A03, A05 | 48 and 52 passed |
+| `tests/unit/v166-aspect-lock.test.ts`, `tests/unit/v166-aspect-lock-handles.test.ts` | A01, A02, A03, A05 | 49 and 52 passed |
 | `vitest run`, the whole unit suite with the product code of this unit, before the two new files | A08, and the M8 lists of A09 | 12,645 passed, 20 skipped; no existing test changed but the command list of `v131-shape-random` |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A08 | passed; `lint` of the whole repository before the two new files, which were then linted by themselves |
 | The studio of this build and of 22b1d40d in turn, on one origin and one profile, headless Chromium (steps below) | A04 | passed |
@@ -22,5 +22,9 @@ The steps of A04, one server at a time on the same port:
 2. The build of 22b1d40d: "Saved by a newer version of Vector Studio. Not opened; the stored copy is kept. Changes here are not saved: use New file.", no "Discard stored document"; after a rectangle is drawn there the stored text is the same, byte for byte.
 3. This build opens the file, a third rectangle is drawn, and `setAspectLock` with `lock: false` frees the layer; the saved text has no `formatRevision`.
 4. The build of 22b1d40d opens it, with its three layers.
+
+Independent code review at 9872cf51: READY with follow-ups, no blocking finding; it broke 24 rules one at a time in a scratch copy, and each made a test fail. Applied: the maximum width case drags the edge handle, as A05 asks, a mask group among the layers that start free, and three long comment lines.
+
+The whole suite and `lint` on the committed revision are CI's (Validate, pull request 818).
 
 Nothing on screen changes in this unit, so there is no screenshot and no hand check: the button and the W and H fields are U2.

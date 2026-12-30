@@ -370,6 +370,14 @@ describe('V166-A03 outlineStrokes', () => {
 describe('V166-A03 a layer made around or from others starts free', () => {
   const page = () =>
     editorOf({
+      m: {
+        ...{ type: 'path', fills: RED, ...LOCK },
+        path: {
+          verbs: ['move', 'line', 'line', 'close'],
+          points: [0, 0, 1, 0, 1, 1],
+          fillRule: 'nonzero',
+        },
+      },
       a: { fills: RED, ...LOCK },
       b: { fills: RED, frame: box(5, 0, 10, 10), ...LOCK },
       c: symbol({ d: LOCK }, LOCK),
@@ -378,6 +386,7 @@ describe('V166-A03 a layer made around or from others starts free', () => {
   it.each<[string, Command, string]>([
     ['groupNodes', { type: 'groupNodes', ids: ['a', 'b'], kind: 'group' }, 'a'],
     ['groupNodes to a frame', { type: 'groupNodes', ids: ['a', 'b'], kind: 'frame' }, 'a'],
+    ['groupNodes to a mask', { type: 'groupNodes', ids: ['m', 'a'], kind: 'maskGroup' }, 'a'],
     ['createSymbol', { type: 'createSymbol', ids: ['a', 'b'] }, 'a'],
     ['booleanNodes', { type: 'booleanNodes', ids: ['a', 'b'], op: 'union' }, 'a'],
     ['addAutoLayout', { type: 'addAutoLayout', ids: ['a', 'b'] }, 'a'],
