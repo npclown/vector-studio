@@ -46,3 +46,56 @@ NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits
 - The change to `packages/editor-core/src/clipboard.ts` has no headed run. Its rules for the two keys are covered by six unit tests in `v171-commands.test.ts` that copy or paste. The headless run of `test:v122-nested-instances` above copied and pasted in a browser, with a document that holds neither key.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U2 and U3.
+
+## U2 (exposing in the panel), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, on main at 83184111.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v171-panel.test.ts` | A09, A10 | 19 passed; one test compares the sections of 400 random documents with a list read from the expansion |
+| 8 faults put into `packages/ui/src/nested-layers.ts` one at a time | A10 | the unit file fails each time; one fault passed at first (a deeper section read from the stored component, not from the one shown after a swap) and got a case |
+| `test:v171-exposed-preferred`, new, headless on SwiftShader | A09 to A11, A15 | 4 passed: the studio path of A11 with canvas pixels, two undos, a reload and the switch off; the commands of a section against those of the focused layer; no cut legend or row at 239 px in English and in Korean |
+| `vitest run`, the whole unit suite | A08 | 13,646 passed, 20 skipped, 0 failed; the case named above was added afterwards, and its file passed again |
+| `test:v122-nested-instances`, `test:v122-component-properties`, `test:v159-reorder-properties`, `test:v101-component-list`, `test:v37-next-host`, `test:v121-newer-documents`, `test:m8-next-host`, headless on SwiftShader | A08 | 2, 2, 4, 3, 1, 4 and 18 passed |
+| `test:v146-panel-layout`, `test:v62-panel-names`, the same way | A08, A15 | 28 and 6 passed; the base heights are the committed ones, and V-146's control list gained the switch in one selection |
+| `test:v162-theme`, the same way | words on screen | 114 passed, 8 failed: "Korean fits" finds the sign W 13 px wide in a box of 12 px with this container's fonts, as the records of V-162, V-165 and V-168 say for main |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A08 | passed |
+
+Screenshots of the new browser test: [the switch](u2-expose-switch.png), [the section on an instance](u2-exposed-section.png).
+
+### Review
+
+The independent code review at e6150267 was READY WITH FOLLOW-UPS, with no blocking finding. Its should-fix finding: below a section named "Icon (2)" a deeper name started with "Icon". The name now starts with that of the section above it, with a test. Its nits: a rare equal accessible name is written into section 10 of the contract, and A09 is named at the browser suite above, which counts one step for a press of the switch. After the change the V-171 and V-162 unit files, the four tests of `test:v171-exposed-preferred`, `lint`, `format:check` and `build` passed; the whole unit suite runs in CI.
+
+The Korean words of the sections were changed from the contract's first text; its section 8 (W1) says why.
+
+### Main PC
+
+Headed Chrome and Edge at 48b68ff5 (the head merged with main at 1705fcfd differs from it in two files under `docs/plans` only), fresh clone, 2026-12-31 06:57 to 07:11 KST: 354 of 354 passed, with no failure and no repeat.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v171-exposed-preferred` | 4 | 4 |
+| `test:v146-panel-layout` | 14 | 14 |
+| `test:v162-theme`, "Korean fits" among them | 122 | 122 |
+| `test:v62-panel-names` | 5 | 5 |
+| `test:v122-component-properties` | 2 | 2 |
+| `test:v159-reorder-properties` | 4 | 4 |
+| `test:v101-component-list` | 3 | 3 |
+| `test:v37-next-host` | 1 | 1 |
+| `test:v121-newer-documents` | 4 | 4 |
+| `test:m8-next-host`, with the baseline | 18 | 18 |
+
+Differences from the committed setup: port 4196 (V-162, V-37 and V-121 on their own ports), `--trace off`, and the geometry WASM copied from the main checkout (570,676 bytes). The PC was locked.
+
+NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits for the user's yes.
+
+### Hand check
+
+The steps are in Korean in the project's files (`v171/hand-checks-ko.md`). They were followed once from an empty canvas in the cloud's headless browser. The person's own check is open.
+
+### Noticed, not changed
+
+- With the keyboard focus on a menu (a `select`) of the property panel, Ctrl+Z does nothing. The Component menu of V-101 does the same on main; the toolbar's undo button works.
+- At 239 px the sign "W" of Transform is one pixel wider than its box with this container's fonts, and a very long layer name without a space widens a row of the instance's "Layers" list.

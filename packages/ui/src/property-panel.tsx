@@ -117,7 +117,13 @@ import {
 } from './fields.js';
 import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
-import { DefinitionsSection, ReferencesSection, ValuesSection } from './component-properties.js';
+import {
+  DefinitionsSection,
+  ReferencesSection,
+  ValueRows,
+  ValuesSection,
+} from './component-properties.js';
+import { propertyControls } from './component-property-model.js';
 import { FontField } from './font-field.js';
 import {
   aspectLockButton,
@@ -225,7 +231,7 @@ import {
   swapInstanceCommand,
 } from './component-model.js';
 import { variableModeCommand, variableModeRow, type VariableModeRow } from './mode-model.js';
-import { keysAbove, shownPaint } from './nested-layers.js';
+import { exposedLayers, keysAbove, shownPaint, type ExposedLayer } from './nested-layers.js';
 import {
   BindingLine,
   RowBinding,
@@ -2107,35 +2113,57 @@ const TOGGLE_WIDTH = 14;
 /** A row's key in a test ID, where U+0000 cannot be typed. */
 const keyName = (key: string): string => splitOverridePath(key).join('/');
 
+type NestedProps = Readonly<{
+  document: DocumentV8;
+  id: string;
+  /** The key of a nested instance; nothing shows for another layer. */
+  layer: string;
+  run: Run;
+  runAction: (action: Omit<PropertyAction, 'label'>) => void;
+}>;
+
 /**
  * V122-U2: the component that a focused nested instance shows, and its variant when that is in a
  * set. A choice writes the `symbol` override of that instance.
  */
-function NestedInstanceSection({
+function NestedInstanceSection(props: NestedProps) {
+  const t = useMessages();
+  const shown = shownComponent(props.document, props.id, props.layer);
+  if (shown === null) return null;
+  return (
+    <Section legend={t('panel.nestedInstance')}>
+      <NestedInstanceMenus
+        {...props}
+        shown={shown}
+        componentName={t('instance.layerComponent')}
+        variantName={(name) => t('variant.layerOf', { name })}
+      />
+    </Section>
+  );
+}
+
+/** The menus of a nested instance that shows component `shown`, with their accessible names. */
+function NestedInstanceMenus({
   document,
   id,
   layer,
+  shown,
+  componentName,
+  variantName,
   run,
   runAction,
-}: {
-  document: DocumentV8;
-  id: string;
-  layer: string;
-  run: Run;
-  runAction: (action: Omit<PropertyAction, 'label'>) => void;
-}) {
+}: NestedProps &
+  Readonly<{ shown: string; componentName: string; variantName: (name: string) => string }>) {
   const activePage = useActivePage();
   const components = useMemo(() => componentRows(document, activePage), [document, activePage]);
   const t = useMessages();
-  const shown = shownComponent(document, id, layer);
-  if (shown === null) return null;
   const labels = Object.fromEntries(components.map((row) => [row.id, row.label]));
   const dropdowns = variantDropdowns(document, id, layer) ?? [];
   return (
-    <Section legend={t('panel.nestedInstance')}>
+    <>
       <Row>
         <Choice
-          label={t('instance.layerComponent')}
+          label={componentName}
           caption={t('panel.component')}
           value={componentOfSource(document, shown)}
           options={components.map((row) => row.id)}
@@ -2152,7 +2180,7 @@ function NestedInstanceSection({
       {dropdowns.map((dropdown) => (
         <VariantMenu
           key={dropdown.name}
-          label={t('variant.layerOf', { name: dropdown.name })}
+          label={variantName(dropdown.name)}
           dropdown={dropdown}
           choose={(value) => {
             const command = layerVariantCommand(document, id, layer, dropdown.name, value);
@@ -2160,6 +2188,33 @@ function NestedInstanceSection({
           }}
         />
       ))}
+    </>
+  );
+}
+
+/** V171-P2 and P3: the section of the exposed nested instance `layer`, called `name`. */
+function ExposedSection({ name: layerName, ...props }: NestedProps & Readonly<{ name: string }>) {
+  const { document, id, layer, run } = props;
+  const t = useMessages();
+  const shown = shownComponent(document, id, layer);
+  if (shown === null) return null;
+  return (
+    <Section named legend={t('exposed.legend', { layer: layerName })}>
+      <NestedInstanceMenus
+        {...props}
+        shown={shown}
+        componentName={t('exposed.component', { layer: layerName })}
+        variantName={(name) => t('exposed.variant', { name, layer: layerName })}
+      />
+      <ValueRows
+        document={document}
+        id={id}
+        layer={layer}
+        controls={propertyControls(document, id, layer)}
+        valueName={(name) => t('exposed.value', { name, layer: layerName })}
+        resetName={(name) => t('exposed.reset', { name, layer: layerName })}
+        run={run}
+      />
     </Section>
   );
 }
@@ -2369,7 +2424,8 @@ function LayerControlsSection({
  * V-37 sections 6.1 and 6.2: "Combine as variants", a set's properties, a variant's value
  * fields and, for the target instance (the one selected, or under the selected group's focus),
  * its Variant dropdowns, Layers list and focused layer controls; with the component properties of
- * V-122 (V122-U3 to U5): a component's list, a layer's references and an instance's values.
+ * V-122 (V122-U3 to U5): a component's list, a layer's references and an instance's values, which
+ * the sections of its exposed nested instances follow (V171-P2).
  */
 function VariantSections({
   document,
@@ -2390,6 +2446,23 @@ function VariantSections({
   const set = selectedSet(document, selection);
   const target = targetInstance(document, selection, focus);
   const layer = target !== null && focus?.instance === target ? focus.layer : null;
+  const exposed = target === null ? [] : exposedLayers(document, target);
+  // V171-P5: also those of the component a focused nested instance shows, named from there.
+  const names = exposed.map(({ name }) => name);
+  const belowFocus =
+    target === null || layer === null ? [] : exposedLayers(document, target, layer, names);
+  const exposedSection = ({ key, name }: ExposedLayer) =>
+    target !== null && (
+      <ExposedSection
+        key={key}
+        document={document}
+        id={target}
+        layer={key}
+        name={name}
+        run={run}
+        runAction={runAction}
+      />
+    );
   return (
     <>
       {combine !== null && (
@@ -2409,6 +2482,7 @@ function VariantSections({
       )}
       {target !== null && <InstanceVariantSection document={document} id={target} run={run} />}
       {target !== null && <ValuesSection document={document} id={target} run={run} />}
+      {exposed.map((entry) => exposedSection(entry))}
       {target !== null && (
         <InstanceLayersSection key={target} document={document} id={target} focus={focus} />
       )}
@@ -2424,6 +2498,7 @@ function VariantSections({
       {target !== null && layer !== null && (
         <ValuesSection document={document} id={target} layer={layer} run={run} />
       )}
+      {belowFocus.map((entry) => exposedSection(entry))}
       {target !== null && layer !== null && (
         <LayerControlsSection
           document={document}
