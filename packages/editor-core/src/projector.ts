@@ -34,6 +34,7 @@ import type {
   Gradient,
   ImageAsset,
   LineNodeV8,
+  PathNodeV8,
   NodeV8,
   Paint,
   PathData,
@@ -47,15 +48,29 @@ import {
   MAX_EFFECTS,
   MAX_FILLS,
   MAX_STROKES,
+  OLDER_ARROWS,
   isImagePaint,
   storedReferences,
 } from '@vector-studio/model';
+import { contoursPath } from './boolean-command.js';
 import { equalPath } from './boolean-path.js';
+import type { BSegment } from './boolean/index.js';
 import { BooleanResults, type BooleanOutcome, type SourceLookup } from './boolean-result.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { localTransform, multiply, QUARTER_ARC_HANDLE, type Matrix } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
 import { lineDashes, type LineDash } from './line-dash.js';
+import {
+  endKinds,
+  headContour,
+  headCut,
+  headVertices,
+  isFilledKind,
+  needsFillMode,
+  pathSource,
+  shownHeads,
+  showsHeads,
+} from './path-ends.js';
 import {
   fillCoverage,
   grownOutline,
@@ -68,6 +83,7 @@ import {
 } from './shadow-spread.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
 import { strokeBand } from './stroke-band.js';
+import { fillOutline as unitedPieces, headedOutline, headedPieces } from './stroke-outline.js';
 import { drawnStrokes, layerStrokes, nodeStrokes } from './strokes.js';
 import { displayText } from './text-case.js';
 import { layoutMarkers } from './text-lists.js';
@@ -223,6 +239,14 @@ class Outline {
     const q = { x: -m.y, y: m.x };
     const h = w / 2;
     return this.polygon([add(from, q, -h), add(to, q, -h), add(to, q, h), add(from, q, h)]);
+  }
+
+  /** A closed contour of lines and cubics. */
+  contour(segments: readonly BSegment[]): this {
+    const { verbs, points } = contoursPath([segments]);
+    this.verbs.push(...verbs);
+    for (const value of points) this.points.push(value + 0);
+    return this;
   }
 
   geometry(): ScenePathGeometry {
@@ -523,8 +547,8 @@ function halfDisc(outline: Outline, e: Vec, u: Vec, s: Vec, h: number): void {
 }
 
 /**
- * The scene content of a line (section 5, M4-P5): stroke mode (no `triangle` end and no dash,
- * or a dash and no head) keeps the line's stroke; fill mode is one filled outline in the stroke
+ * The scene content of a line (section 5, M4-P5, V168-G5): stroke mode (no filled head and no
+ * dash, or a dash and no head) keeps the line's stroke; fill mode is one filled outline in the stroke
  * paint, with the literal vertex lists, the shaft dashed in editor-core when the stroke is.
  */
 export function lineContent(node: LineNodeV8): PathContent {
@@ -546,8 +570,9 @@ export function lineContent(node: LineNodeV8): PathContent {
   if (stroke === null || w === 0 || length === 0) return strokeMode(plain);
   const d = { x: dx / length, y: dy / length };
   const n = { x: -d.y, y: d.x };
-  // Each end: tip T, outward direction u, base centre B = T − 4w·u, base corners B ± 2w·n, and
-  // the cap side N (n at P0, −n at P1).
+  // Each end: tip T, outward direction u, base centre B = T − 4w·u, base corners B ± 2w·n, the
+  // cap side N (n at P0, −n at P1), and how far the shaft stops before T: at a triangle's base,
+  // or at V168-G2's cut of a newer head.
   const ends = (
     [
       [node.startArrow, p0, { x: -d.x, y: -d.y }, n],
@@ -555,12 +580,15 @@ export function lineContent(node: LineNodeV8): PathContent {
     ] as const
   ).map(([arrow, tip, out, side]) => {
     const base = add(tip, out, -4 * w);
-    return { arrow, tip, out, side, base, plus: add(base, n, 2 * w), minus: add(base, n, -2 * w) };
+    const cut = arrow === 'triangle' ? 4 * w : headCut(arrow, w);
+    const foot = cut === 0 ? tip : arrow === 'triangle' ? base : add(tip, out, -cut);
+    const [plus, minus] = [add(base, n, 2 * w), add(base, n, -2 * w)];
+    return { arrow, tip, out, side, cut, foot, plus, minus };
   });
   const dash = stroke.dash;
   if (
     dash === null
-      ? ends.every((end) => end.arrow !== 'triangle')
+      ? ends.every((end) => !isFilledKind(end.arrow))
       : ends.every((end) => end.arrow === 'none')
   ) {
     // A dashed line here has no head; `line` heads join the stroke only when it is solid.
@@ -575,18 +603,18 @@ export function lineContent(node: LineNodeV8): PathContent {
   if (dash !== null && dashes === null) return strokeMode(plain);
   const outline = new Outline();
   const [start, end] = [ends[0]!, ends[1]!];
-  const s0 = start.arrow === 'triangle' ? start.base : start.tip;
-  const s1 = end.arrow === 'triangle' ? end.base : end.tip;
+  const s0 = start.foot;
+  const s1 = end.foot;
   // The shaft and its cap pieces, unless the heads leave no shaft (tested before extension).
   if ((s1.x - s0.x) * d.x + (s1.y - s0.y) * d.y > 0) {
     if (dashes === null) {
       const square = stroke.cap === 'square';
-      const a0 = square && start.arrow !== 'triangle' ? add(s0, d, -w / 2) : s0;
-      const a1 = square && end.arrow !== 'triangle' ? add(s1, d, w / 2) : s1;
+      const a0 = square && start.cut === 0 ? add(s0, d, -w / 2) : s0;
+      const a1 = square && end.cut === 0 ? add(s1, d, w / 2) : s1;
       outline.bar(a0, a1, w);
       if (stroke.cap === 'round') {
-        for (const { arrow, tip: e, out: u, side: s } of ends) {
-          if (arrow !== 'triangle') halfDisc(outline, e, u, s, w / 2);
+        for (const { cut, tip: e, out: u, side: s } of ends) {
+          if (cut === 0) halfDisc(outline, e, u, s, w / 2);
         }
       }
     } else {
@@ -600,6 +628,8 @@ export function lineContent(node: LineNodeV8): PathContent {
       );
     } else if (head.arrow === 'line') {
       outline.bar(head.tip, head.plus, w).bar(head.tip, head.minus, w);
+    } else if (head.arrow !== 'none') {
+      outline.contour(headContour({ kind: head.arrow, tip: head.tip, out: head.out, w }));
     }
   });
   return {
@@ -608,7 +638,7 @@ export function lineContent(node: LineNodeV8): PathContent {
   };
 }
 
-type LineEnd = Readonly<{ arrow: string; base: Vec }>;
+type LineEnd = Readonly<{ cut: number; foot: Vec }>;
 type Shaft = Readonly<{
   p0: Vec;
   p1: Vec;
@@ -620,9 +650,9 @@ type Shaft = Readonly<{
 }>;
 
 /**
- * M4-P5: the dashes of the segment clipped to the shaft (from a triangle base, or the tip, to
+ * M4-P5: the dashes of the segment clipped to the shaft (from a filled head's cut, or the tip, to
  * the other), each a bar of width `w` with the stroke's cap at its ends, no cap at an end on a
- * triangle base; a zero-length dash is a disc, a local-axis-aligned `w × w` square (E24-K5) or
+ * cut; a zero-length dash is a disc, a local-axis-aligned `w × w` square (E24-K5) or
  * nothing for `butt`. Every piece winds as the solid shaft does, so the nonzero union holds.
  */
 function dashedShaft(
@@ -634,15 +664,15 @@ function dashedShaft(
 ): void {
   const { p0, p1, d, n, length, w, cap } = shaft;
   const h = w / 2;
-  const startCut = start.arrow === 'triangle';
-  const endCut = end.arrow === 'triangle';
-  const from = startCut ? 4 * w : 0;
-  const to = endCut ? length - 4 * w : length;
+  const startCut = start.cut > 0;
+  const endCut = end.cut > 0;
+  const from = start.cut;
+  const to = length - end.cut;
   const minusD = { x: -d.x, y: -d.y };
   const minusN = { x: -n.x, y: -n.y };
   const at = (s: number): Vec => {
-    if (startCut && s === from) return start.base;
-    if (endCut && s === to) return end.base;
+    if (startCut && s === from) return start.foot;
+    if (endCut && s === to) return end.foot;
     if (s === 0) return p0;
     if (s === length) return p1;
     return add(p0, d, s);
@@ -1087,6 +1117,108 @@ function bandContent(
   };
 }
 
+/**
+ * V168-K4: the outlines of filled strokes with heads by the values they are made from, the least
+ * recently used first; null where none could be made.
+ */
+const headedOutlines = new Map<string, ScenePathGeometry | null>();
+const HEADED_OUTLINES = 64;
+
+/** Empties the table of V168-K4. */
+export function forgetHeadedOutlines(): void {
+  headedOutlines.clear();
+}
+
+/** The outline kept under `key`, made by `make` when it is not there. */
+function keptOutline(key: string, make: () => ScenePathGeometry | null): ScenePathGeometry | null {
+  let geometry = headedOutlines.get(key);
+  if (geometry === undefined) geometry = make();
+  else headedOutlines.delete(key);
+  headedOutlines.set(key, geometry);
+  if (headedOutlines.size > HEADED_OUTLINES) {
+    headedOutlines.delete(headedOutlines.keys().next().value!);
+  }
+  return geometry;
+}
+
+/** V168-K1: the filled outline of `stroke` on `node` with its heads, in pieces or `united`. */
+function headedGeometry(
+  node: PathNodeV8,
+  stroke: Stroke,
+  united: boolean,
+): ScenePathGeometry | null {
+  const { width: w, cap, join, miterLimit, dash } = stroke;
+  const { width, height } = node.frame;
+  const kinds = endKinds(node);
+  const { verbs, points, fillRule } = node.path;
+  const of = [verbs, points, fillRule, width, height, w, cap, join, miterLimit, dash, kinds];
+  return keptOutline(JSON.stringify([united, ...of]), () => {
+    const source = pathSource(node);
+    const region = united ? headedOutline(source, stroke, kinds) : null;
+    const contours = region?.ok === true ? region.contours : headedPieces(source, stroke, kinds);
+    return contours === null
+      ? null
+      : { kind: 'path', ...contoursPath(contours), fillRule: 'nonzero' };
+  });
+}
+
+/** The most verbs of a line's pieces that an export unites, about 0.2 s; only many dashes pass it. */
+const UNITED_LINE_VERBS = 2048;
+
+/**
+ * V168-K1: what a line draws, with one of the newer heads as united contours for an export; a
+ * line with the older kinds or many dashes keeps its pieces.
+ */
+function lineLeaf(node: LineNodeV8, united: boolean): PathContent {
+  const content = lineContent(node);
+  const { geometry, style } = content;
+  const older = OLDER_ARROWS.includes(node.startArrow) && OLDER_ARROWS.includes(node.endArrow);
+  if (!united || older || style.stroke !== null) return content;
+  if (geometry.verbs.length > UNITED_LINE_VERBS) return content;
+  const width = node.stroke?.width ?? 0;
+  const kept = keptOutline(JSON.stringify(['line', geometry.verbs, geometry.points, width]), () => {
+    const region = unitedPieces(geometry, width);
+    return region.ok
+      ? { kind: 'path', ...contoursPath(region.contours), fillRule: 'nonzero' }
+      : null;
+  });
+  return kept === null ? content : { geometry: kept, style };
+}
+
+/**
+ * V168-K1: what a stroke that shows heads draws, its shaft and heads as one node: stroked with
+ * `line` heads as open subpaths, else filled. Null when the filled outline cannot be made
+ * (V168-K3).
+ */
+function headedContent(node: PathNodeV8, stroke: Stroke, united: boolean): LeafContent | null {
+  const { width, height } = node.frame;
+  if (!needsFillMode(node, stroke)) {
+    const { verbs, points, fillRule } = pathGeometry(node.path, width, height);
+    const heads = new Outline();
+    for (const head of shownHeads(node, stroke)) {
+      const [a, tip, b] = headVertices(head) as [Vec, Vec, Vec];
+      heads.move(a).line(tip).line(b);
+    }
+    return {
+      kind: 'path',
+      geometry: {
+        kind: 'path',
+        verbs: [...verbs, ...heads.verbs],
+        points: [...points, ...heads.points],
+        fillRule,
+      },
+      style: { fill: null, stroke: pathStroke(stroke, width, height) },
+    };
+  }
+  const geometry = headedGeometry(node, stroke, united);
+  if (geometry === null) return null;
+  return {
+    kind: 'path',
+    geometry,
+    style: { fill: composePaint(stroke.color, width, height), stroke: null },
+  };
+}
+
 /** The scene ID of fill `index` of an expanded leaf (V35-P2). */
 export function fillLeafId(nodeId: string, index: number): string {
   return `${nodeId}\u0000fill${index}`;
@@ -1306,6 +1438,8 @@ export type LeafEmit = Readonly<{
   mask: boolean;
   /** V32-S4: the image table to project image fills with, or null/absent for none. */
   images?: ImageProjection;
+  /** V168-K1: strokes with heads as united contours, for an export. */
+  united?: boolean;
 }>;
 
 /**
@@ -1362,7 +1496,7 @@ export function projectLeaf(
             id: strokeLeafId(node.id, index),
             ...inner,
             kind: 'path',
-            ...lineContent({ ...node, stroke }),
+            ...lineLeaf({ ...node, stroke }, emit.united === true),
           })),
         );
       }
@@ -1371,7 +1505,7 @@ export function projectLeaf(
           ...base,
           ...blendField(node.blendMode, false, blend),
           kind: 'path',
-          ...lineContent(node),
+          ...lineLeaf(node, emit.united === true),
         },
       ];
     }
@@ -1440,6 +1574,8 @@ export function projectLeaf(
         strokes.length < 2 &&
         // V167-K2: a rectangle with a sided stroke expands.
         strokes[0]?.sides === undefined &&
+        // V168-K2: so does a path with a shown head.
+        !strokes.some((stroke) => showsHeads(node, stroke)) &&
         (drawing.length === 0 ||
           (drawing.length === 1 &&
             drawing[0]!.fill.blendMode === 'normal' &&
@@ -1483,7 +1619,11 @@ export function projectLeaf(
           }
           continue;
         }
-        const content = filledContent(node, custom, null, stroke);
+        const headed =
+          node.type === 'path' && showsHeads(node, stroke)
+            ? headedContent(node, stroke, emit.united === true)
+            : null;
+        const content = headed ?? filledContent(node, custom, null, stroke);
         if (content === null) return null;
         leaves.push({ id: strokeLeafId(node.id, index), ...inner, ...within, ...content });
       }
@@ -1908,6 +2048,7 @@ type ExpansionContext = Readonly<{
   blend: boolean;
   images: ImageProjection;
   results: BooleanResults;
+  united: boolean;
 }>;
 
 /** The source of `instance` in `document`, or undefined when there is none. */
@@ -2028,7 +2169,7 @@ function projectExpanded(
   context: ExpansionContext,
   textless: string[],
 ): string[] {
-  const { custom, layout, effects, blend, images, results } = context;
+  const { custom, layout, effects, blend, images, results, united } = context;
   const walk = (ids: readonly string[], parentId: string, maskSource?: string): string[] => {
     const projected: string[] = [];
     for (const id of ids) {
@@ -2108,6 +2249,7 @@ function projectExpanded(
             blend,
             mask: id === maskSource,
             images,
+            united,
           });
           if (leaf === null) {
             if (node.type === 'text') textless.push(scene);
@@ -2162,7 +2304,7 @@ export function projectedTexts(memo: ReadonlyMap<string, MemoEntry>): Map<string
  * memo), only the units it names are walked: the result lists those units and the invalid
  * instances among their children, with the full `rootOrder` (E26 contract, section 4.3). Text
  * nodes, expanded ones included, project through `layout` (M6c-P2); without it they are left
- * out and listed in `textless`.
+ * out and listed in `textless`. `united` is for an export (V168-K1).
  */
 export function projectPage(
   document: DocumentV8,
@@ -2177,6 +2319,7 @@ export function projectPage(
   blend = false,
   projectImages = false,
   results: BooleanResults = new BooleanResults({ geometry: custom }),
+  united = false,
 ): PageProjection {
   // V32-S4: the document's table when images project, else none (image fills project as no fill).
   const images: ImageProjection = projectImages ? (document.images ?? {}) : null;
@@ -2195,6 +2338,7 @@ export function projectPage(
     blend,
     images,
     results,
+    united,
   };
 
   /** The entry of instance `node` with its expansion, or null when it is invalid. */
@@ -2293,6 +2437,7 @@ export function projectPage(
             blend,
             mask: id === maskSource,
             images,
+            united,
           });
         if (leaf === null) {
           if (node.type === 'text') textless.push(id);

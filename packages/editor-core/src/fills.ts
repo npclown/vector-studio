@@ -6,6 +6,7 @@ import {
   type NodeV8,
   type Stroke,
 } from '@vector-studio/model';
+import { hasHeadedEnd, showsHeads } from './path-ends.js';
 import { spreadSceneBound } from './shadow-spread.js';
 import { layerStrokes } from './strokes.js';
 
@@ -93,7 +94,8 @@ export function frameSceneCount(
 /**
  * Scene nodes a leaf projects as (V35-P1, P2): one, or its container, a leaf per drawing fill
  * and one per stroke when it has more than one drawing fill, a non-normal one, more than one
- * stroke (V86-R1), or a stroke with uneven sides (V167-K2, which an empty box does not draw).
+ * stroke (V86-R1), a stroke with uneven sides (V167-K2, which an empty box does not draw), or a
+ * path's stroke that shows a head (V168-K2).
  */
 export function leafSceneCount(node: NodeV8): number {
   if (node.type === 'frame' || node.type === 'symbol') return 1;
@@ -115,7 +117,13 @@ export function leafSceneCount(node: NodeV8): number {
     node.type === 'rectangle' &&
     node.bindings?.strokeWidth !== undefined &&
     node.stroke?.sides !== undefined;
-  const plain = strokes.length <= 1 && strokes[0]?.sides === undefined && !varies;
+  // V168-K2: a bound width can show the heads in one mode and not in another.
+  const headed =
+    strokes.length > 0 &&
+    hasHeadedEnd(node) &&
+    (node.bindings?.strokeWidth !== undefined ||
+      strokes.some((stroke) => showsHeads(node, stroke)));
+  const plain = strokes.length <= 1 && strokes[0]?.sides === undefined && !varies && !headed;
   if (shadows === 0 && drawing <= 1 && !blended && plain) return 1;
   return 1 + drawing + strokes.length + shadows;
 }

@@ -1,5 +1,6 @@
 import { nodeShowsSpread, spreadOf } from './shadow-spread.js';
 import type {
+  Arrow,
   DocumentV8,
   Frame,
   InstanceNodeV8,
@@ -13,6 +14,7 @@ import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
 import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
+import { headPoint, headVertices, isFilledKind, shownHeads, type Head } from './path-ends.js';
 import { isOpen } from './tree.js';
 import { sideReach, widerSides } from './stroke-band.js';
 import { drawnStrokes, layerStrokes, nodeStrokes, withStrokes } from './strokes.js';
@@ -59,6 +61,13 @@ function include(box: Box, p: PagePoint, by = 0): Box {
   return union(box, { minX: p.x - by, minY: p.y - by, maxX: p.x + by, maxY: p.y + by });
 }
 
+/** V168-E4: `box` with a head: a disc by its box, a `line` head's points grown as its stroke's. */
+function withHead(box: Box, head: Head, stroke: Stroke): Box {
+  if (head.kind === 'circle') return include(box, headPoint(head, -2 * head.w, 0), 2 * head.w);
+  const by = head.kind === 'line' ? strokeGrowth(stroke, undefined) : 0;
+  return headVertices(head).reduce((all, p) => include(all, p, by), box);
+}
+
 /** The path rule above, in the node's unrotated frame. */
 function pathBox(node: Extract<NodeV8, { type: 'path' }>): Box {
   const { frame, stroke } = node;
@@ -71,7 +80,16 @@ function pathBox(node: Extract<NodeV8, { type: 'path' }>): Box {
     });
   }
   if (stroke === null || !(stroke.width > 0) || points.length === 0) return box;
-  return grow(box, strokeGrowth(stroke, effectiveStrokeAlign(stroke, node.path.verbs)));
+  box = grow(box, strokeGrowth(stroke, effectiveStrokeAlign(stroke, node.path.verbs)));
+  // V168-E4: and the heads it shows.
+  for (const head of shownHeads(node, stroke)) {
+    box = withHead(
+      box,
+      { ...head, tip: { x: frame.x + head.tip.x, y: frame.y + head.tip.y } },
+      stroke,
+    );
+  }
+  return box;
 }
 
 /**
@@ -95,12 +113,13 @@ export function strokeGrowth(
  * A head has its tip T at the end and its base corners at T − 4w·u ± 2w·n.
  * - No head: one stroked segment, bounded exactly: the shaft w wide (w/2 each side of the axis),
  *   a square cap's corners w/2 beyond the end, a round cap's circle of radius w/2.
- * - `line` heads and no `triangle` (stroke mode): the renderer strokes the open polyline
+ * - `line` heads and no filled one (stroke mode): the renderer strokes the open polyline
  *   corner → tip → corner with the line's cap and join, so the outline's points (the ends and
  *   each head's corners) take the path rule, w/2 · max(1, miter limit, 1.5 for a square cap),
  *   which covers the miter at the tip and the diagonal caps at the corners.
  * - A `triangle` end (fill mode): one filled outline, the shaft and caps as above, triangle heads
  *   exactly, a `line` head as two w-wide bars (so its points grow by w/2).
+ * - Another filled head (V168-G5): its points, or a disc's box.
  */
 function lineBox(node: Extract<NodeV8, { type: 'line' }>): Box {
   const { frame, stroke } = node;
@@ -118,11 +137,11 @@ function lineBox(node: Extract<NodeV8, { type: 'line' }>): Box {
     x: p.x + s * u.x + t * n.x,
     y: p.y + s * u.y + t * n.y,
   });
-  const ends: [string, PagePoint, PagePoint][] = [
+  const ends: [Arrow, PagePoint, PagePoint][] = [
     [node.startArrow, p0, { x: -d.x, y: -d.y }],
     [node.endArrow, p1, d],
   ];
-  if (ends.some(([arrow]) => arrow === 'line') && ends.every(([arrow]) => arrow !== 'triangle')) {
+  if (ends.some(([arrow]) => arrow === 'line') && ends.every(([arrow]) => !isFilledKind(arrow))) {
     let outline = include(box, p0);
     for (const [arrow, tip, u] of ends) {
       if (arrow !== 'line') continue;
@@ -132,6 +151,10 @@ function lineBox(node: Extract<NodeV8, { type: 'line' }>): Box {
     return grow(outline, strokeGrowth(stroke, undefined));
   }
   for (const [arrow, tip, u] of ends) {
+    if (isFilledKind(arrow) && arrow !== 'triangle') {
+      box = withHead(box, { kind: arrow, tip, out: u, w }, stroke);
+      continue;
+    }
     // The shaft's corners at this end: a square cap moves them w/2 outward at every end but a
     // triangle's base, a `line` head's tip included (M4-U2 review, N5).
     const out = arrow !== 'triangle' && stroke.cap === 'square' ? w / 2 : 0;

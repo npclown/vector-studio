@@ -1,5 +1,7 @@
 # V-75 contract: outline strokes and simplify paths
 
+Amended 2026-12-30 by [V-168](viz-v168-arrowheads-contract.md): "Outline stroke" of a path's stroke holds the arrowheads it shows (V75-O2; V168-E5).
+
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): a stroke with a width for each side is outlined as its band, and has a width when one of its sides does (V75-O1, O4; V167-E6).
 
 Status: ADOPTED 2026-12-24 (r3), Full tier (two public commands, a default shortcut, error codes and user-visible behaviour). Visualization-track item [V-75](d9-visualization-track.md#status-index), from the deferred part of the feature inventory. The user asked on 2026-12-24 for new work to keep starting with the recommended options ("추천사항으로 진행"), so the choices in section 7 take option (a) (추천안 자동 채택 2026-12-24).

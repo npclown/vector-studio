@@ -43,6 +43,7 @@ import { svgNumber as number, svgPathData, type ExportSource } from './export.js
 import { fillDraws } from './fills.js';
 import { apply, localTransform, rotatedBounds } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
+import { showsHeads } from './path-ends.js';
 import { composePaint, fillOutline } from './projector.js';
 import { fillCoverage, layerOutline, showsSpread, spreadOf } from './shadow-spread.js';
 import { documentModes, rootMode, shownRoot } from './shown-modes.js';
@@ -1011,7 +1012,12 @@ function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): vo
 
 function writeOutline(sheet: Sheet, layer: Layer, rule: Rule): void {
   const { node } = layer;
-  if (visibleStrokes(layer).length > 0) rule.note(`the stroke (${SVG_KEEPS})`);
+  const strokes = visibleStrokes(layer);
+  if (strokes.length > 0) rule.note(`the stroke (${SVG_KEEPS})`);
+  // V168-X2.
+  if (strokes.some((stroke) => showsHeads(node, stroke))) {
+    rule.note(`the arrowheads (${SVG_KEEPS_ALL})`);
+  }
   let shape = node;
   if (node.type === 'boolean') {
     const equal = equalPath(

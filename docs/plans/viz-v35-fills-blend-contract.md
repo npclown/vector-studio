@@ -1,5 +1,7 @@
 # V-35 contract: multiple fills and blend modes
 
+Amended 2026-12-30 by [V-168](viz-v168-arrowheads-contract.md): a path that shows an arrowhead expands into leaves whatever its fills (V35-P2; V168-K2).
+
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): a rectangle with a stroke whose sides differ in width expands into leaves whatever its fills (V35-P2; V167-K2).
 
 Status: **DONE 2026-11-12**: exit record accepted by the user on 2026-11-12 with the A10 and A05 disclosures ([exit record](../evidence/v35/exit-2026-11-12.md)). Contract adopted 2026-11-12 (review round 2 READY WITH FOLLOW-UPS, follow-ups applied), Full tier. Visualization-track item [V-35](d9-visualization-track.md#status-index), with renderer units. Requested by the user on 2026-11-12 (item 5 of the Figma gap list, "1~10번까지 다 진행해줘"), which lifts the [requirements.md](../requirements.md) deferral of multiple fills and blend modes. The open choices in section 9 take the recommended option under the user's standing instruction of 2026-10-24 unless the user picks otherwise.

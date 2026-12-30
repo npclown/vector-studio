@@ -11,6 +11,7 @@
 // would stop a Server Component importing this entry (M8-H5). `tests/unit/m8-u3-ui-api.test.ts`
 // compares both lists with react's built entry, so they cannot drift.
 export {
+  ARROWS,
   EditorCanvas,
   EditorProvider,
   copyAs,
@@ -29,6 +30,7 @@ export {
   pickImageFiles,
   placeImageFiles,
   placeImagesFromPicker,
+  pathEnds,
   plainStroke,
   raiseImageNotice,
   readImageHeader,

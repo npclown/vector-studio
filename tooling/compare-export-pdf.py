@@ -38,6 +38,7 @@ SCENES = {
     "adjusted-images",
     "adjusted-pages",
     "aligned-strokes",
+    "arrowheads",
     "clips-and-mask",
     "cropped-images",
     "dashed-corners",

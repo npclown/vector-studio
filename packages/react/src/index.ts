@@ -113,6 +113,12 @@ export {
   sidedStroke,
   plainStroke,
   /**
+   * The kinds of line end in the order they are shown, and the number of ends a path has: two for
+   * each open part with a length, 0 for another layer (V-168 contract, V168-S1 and G4).
+   */
+  ARROWS,
+  pathEnds,
+  /**
    * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
    * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
    */

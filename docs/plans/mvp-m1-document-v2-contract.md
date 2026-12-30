@@ -1,5 +1,7 @@
 # MVP M1 contract: document v2 and containers
 
+Amended 2026-12-30 by [V-168](viz-v168-arrowheads-contract.md): `Arrow` has three more values, `reversedTriangle`, `circle` and `diamond`, whose shapes are that contract's table (sections 2 and 5, M1-Q5; V168-S1, G2), and an open `path` takes the two keys as well (V168-S2).
+
 Status: APPROVED 2026-10-28 under the user's standing instruction of 2026-10-24, after independent review rounds 1 to 3 (NOT READY, applied) and 4 (READY WITH FOLLOW-UPS, applied); Full tier (document schema, public commands, product behavior). Visualization-track item [V-8](d9-visualization-track.md#status-index), milestone M1 of the [MVP editor plan](mvp-editor-plan.md#m1-document-v2-and-containers). The user approved starting M1 on 2026-10-28 (decision card: contract first, then implementation). Open questions M1-Q1 to M1-Q8 (section 10) are adopted as recommended under that instruction (recommended options auto-adopted, 2026-10-28).
 
 Owners: this file owns M1 scope, schema v2, the M1 commands and their failure codes, projection and hit-testing rules for the new nodes, acceptance criteria M1-A01 to M1-A14 and the units. Product behavior stays in [`requirements.md`](../requirements.md); the milestone order in the MVP plan; the P5 rules that M1 does not restate stay in force as written in the [P5 plan](p5-editor-slice.md) (transactions, gestures, history, events, extension boundary).

@@ -104,8 +104,10 @@ const AT_17A2B0A: Readonly<Record<'editor-core' | 'react' | 'ui', readonly strin
 /** The re-exports M8 added that carry a comment of their own at the re-export. */
 const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   // V-122 (V122-U6): the keys of the override commands, from the model; V-138 (A-S2): the value of
-  // a variable; V-161 (K1): the check of a link; V-167 (S3): the sides of a stroke.
+  // a variable; V-161 (K1): the check of a link; V-167 (S3): the sides of a stroke;
+  // V-168 (S1): the kinds of line end.
   'editor-core': [
+    'ARROWS',
     'isTextLink',
     'overridePath',
     'plainStroke',
@@ -116,10 +118,12 @@ const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = 
   ],
   // V-134: the coefficients of the image adjustments, from the contracts.
   react: [
+    'ARROWS',
     'extensionCommand',
     'imageAdjustCoefficients',
     'isTextLink',
     'overridePath',
+    'pathEnds',
     'plainStroke',
     'resolvedVariableValue',
     'shownArc',
@@ -134,6 +138,9 @@ const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = 
 /** The exports M8 added that the check covers, per package. */
 const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   'editor-core': [
+    // V-168 (arrowheads on open paths) adds the kinds and which ends of a path take one.
+    'ARROWS',
+    'pathEnds',
     // V-78 adds the auto layout patch of `setLayout`.
     'AutoLayoutPatch',
     // V-131 (polygons and arcs) adds the values that an arc shows.
@@ -221,6 +228,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'svgToFragment',
   ],
   react: [
+    // V-168 (arrowheads on open paths).
+    'ARROWS',
+    'pathEnds',
     // V-104 adds the copy of an export to the system clipboard.
     'CopyAsFormat',
     'CopyAsNotice',

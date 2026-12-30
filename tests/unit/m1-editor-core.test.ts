@@ -784,7 +784,7 @@ describe('M1-A04 creation commands', () => {
         type: 'createLine',
         start: { x: 0, y: 0 },
         end: { x: 1, y: 1 },
-        endArrow: 'circle' as never,
+        endArrow: 'square' as never,
       }),
       'document.invalid-field',
       '/endArrow',

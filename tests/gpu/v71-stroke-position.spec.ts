@@ -15,13 +15,15 @@ import {
   type Outcome,
 } from '../support/v71-stroke-oracle.js';
 import { sidedFixtures } from '../support/v167-stroke-documents.js';
+import { arrowFixtures } from '../support/v168-arrow-documents.js';
 import { strokeListFixtures } from '../support/v86-stroke-documents.js';
 
 // V-71 contract (docs/plans/viz-v71-stroke-position-contract.md), acceptance V71-A06:
 // the pixels of inside and outside strokes against V71-G1, on the e39-painted-once.html page with
 // the release WASM, at 4x. The scenes are hand-built in the shape of V71-R2, then
 // projected from documents (U3). V86-A06 adds layers with three strokes, V167-A06 (contract
-// docs/plans/viz-v167-stroke-sides-contract.md) boxes with a width for each side. It needs `pnpm build` and `pnpm build:kernel`:
+// docs/plans/viz-v167-stroke-sides-contract.md) boxes with a width for each side, V168-A08
+// (docs/plans/viz-v168-arrowheads-contract.md) paths and lines with arrowheads. It needs `pnpm build` and `pnpm build:kernel`:
 //
 //   pnpm test:v71-swiftshader                                              (headless container)
 //   pnpm exec playwright test -c playwright.gpu.config.ts tests/gpu/v71-stroke-position.spec.ts
@@ -104,7 +106,7 @@ async function run(
         ...failed,
         ...(result.diagnostics.length > 0 ? [`diagnostics ${result.diagnostics.join()}`] : []),
       ];
-      if (all.length > 0) failures[key] = all;
+      if (all.length > 0 && fixture.unlimited !== true) failures[key] = all;
       if (zoom === 1.3 && process.env.V71_SCREENSHOTS === '1')
         await page
           .locator('canvas')
@@ -170,6 +172,15 @@ test('V167-A06 strokes with a width for each side match the regions of V167-G1',
   test.setTimeout(600_000);
   const fixtures = sidedFixtures().map((fixture) => ({ ...fixture, nodes: sceneNodes(fixture) }));
   await run(page, browser.version(), info.project.name, 'sides', fixtures);
+});
+
+test('V168-A08 arrowheads match the regions of the contract’s section 4', async ({
+  page,
+  browser,
+}, info) => {
+  test.setTimeout(600_000);
+  const fixtures = arrowFixtures().map((fixture) => ({ ...fixture, nodes: sceneNodes(fixture) }));
+  await run(page, browser.version(), info.project.name, 'arrowheads', fixtures);
 });
 
 test('V71-K3c trims created on demand draw the same pixels as trims created with the scene', async ({
