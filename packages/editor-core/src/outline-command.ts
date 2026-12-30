@@ -164,6 +164,11 @@ function positionField({ layoutPosition }: NodeV8): Pick<NodeV8, 'layoutPosition
   return layoutPosition === undefined ? {} : { layoutPosition };
 }
 
+/** V165-C2: what takes the layer's place takes its export settings. */
+function exportField({ exportSettings }: NodeV8): Pick<NodeV8, 'exportSettings'> {
+  return exportSettings === undefined ? {} : { exportSettings };
+}
+
 function outlined(
   node: Stroked,
   stroke: Stroke,
@@ -202,6 +207,7 @@ function outlined(
       visible: node.visible,
       ...positionField(node),
       ...(node.locked === undefined ? {} : { locked: node.locked }),
+      ...exportField(node),
       effects: node.effects,
       blendMode: node.blendMode,
       path: { verbs, points: unit, fillRule: 'nonzero' },
@@ -246,9 +252,11 @@ function grouped(
     locked,
     bindings = {},
     propertyRefs: _refs,
+    exportSettings: _settings,
     ...shape
   } = node;
   void _refs;
+  void _settings;
   void _sizing;
   void _position;
   void _limits;
@@ -265,11 +273,13 @@ function grouped(
     const {
       layoutPosition: _outlinePosition,
       locked: _locked,
+      exportSettings: _outlineSettings,
       bindings: outlineBindings = {},
       ...path
     } = outline;
     void _outlinePosition;
     void _locked;
+    void _outlineSettings;
     return {
       ...path,
       ...child,
@@ -292,6 +302,7 @@ function grouped(
       visible: node.visible,
       ...positionField(node),
       ...(locked === undefined ? {} : { locked }),
+      ...exportField(node),
       effects: node.effects,
       blendMode: node.blendMode === 'normal' ? 'passThrough' : node.blendMode,
       children: [...(keeps ? [node.id] : []), ...outlineIds],

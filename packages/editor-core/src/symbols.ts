@@ -31,6 +31,7 @@ import {
   type EditResult,
 } from './edit-support.js';
 import { sourceAppearance, type Expansion, type ExpansionCache } from './expansion.js';
+import { withoutExportSettings } from './export-settings-command.js';
 import { inMode, nodesOf, withoutReferences } from './override-paths.js';
 import type { Size } from './resize.js';
 import { contentModes, documentModes, ownMode, rootMode } from './shown-modes.js';
@@ -88,9 +89,9 @@ export function detachment(
   const nested = new Map<string, Detachment>();
   for (const [id, inner] of expansion.nested) {
     const node = expansion.nodes.get(id) as InstanceNodeV8;
-    // V122-C3: a copy refers to no property.
+    // V122-C3, V165-C3: a copy refers to no property and has no export settings.
     if (!inTurn(node.symbol)) continue;
-    const copy = withRefs(node, undefined);
+    const copy = withoutExportSettings(withRefs(node, undefined));
     nested.set(id, detachment(copy, inner, sourceOf, inTurn, modes.get(id)));
   }
   return { instance, source, expansion, modes, nested };
@@ -157,8 +158,10 @@ export function detachInto(
       draft.keepIndex(frame.id, true);
       continue;
     }
+    const own = withRefs(node.type === 'instance' ? link(node, modes.get(key)) : node, undefined);
     const copy: Record<string, unknown> = {
-      ...withRefs(node.type === 'instance' ? link(node, modes.get(key)) : node, undefined),
+      // V165-C3: only the outermost frame has export settings, its instance's.
+      ...withoutExportSettings(own),
       id: copyOf.get(key)!,
       parent: parentOf(node),
     };
@@ -231,6 +234,8 @@ export function detachedFrame(
     blendMode: instance.blendMode,
     // V31-S3: detach keeps the instance's lock, as it keeps `visible`.
     ...(instance.locked === true ? { locked: true } : {}),
+    // V165-C2: and its export settings.
+    ...(instance.exportSettings === undefined ? {} : { exportSettings: instance.exportSettings }),
     // V-38 contract, V38-S2: the source's layout grids.
     ...(source.layoutGrids === undefined ? {} : { layoutGrids: source.layoutGrids }),
     // V84-E4: and whether its content shows outside.

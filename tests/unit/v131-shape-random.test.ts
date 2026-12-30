@@ -231,6 +231,10 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       shape: randomRecipe(next),
     }),
     convertToPath: () => ({ id: id('rectangle', 'ellipse') }),
+    setExportSettings: () => ({
+      ids: ids(),
+      settings: pick([null, [], [{ format: 'svg' }, { format: 'png', scale: 2, suffix: '@2x' }]]),
+    }),
     setLayerState: () => ({ ids: ids(), ...pick([{ locked: chance(0.3) }, { visible: true }]) }),
     setStyle: () => ({
       ids: ids(),

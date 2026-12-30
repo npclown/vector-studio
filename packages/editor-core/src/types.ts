@@ -27,6 +27,7 @@ import type {
   DocumentErrorCode,
   DocumentV8,
   Effect,
+  ExportSetting,
   FillRule,
   Frame,
   Gradient,
@@ -706,6 +707,17 @@ export type DocumentCommand =
    * transaction (one undo step); `locked: false` removes the key; returns empty `ids`.
    */
   | Readonly<{ type: 'setLayerState'; ids: readonly string[]; locked?: boolean; visible?: boolean }>
+  /**
+   * V-165 contract, V165-C1: replaces the export settings of each node of `ids`, nodes of the
+   * active page, by `settings` (at most 16), and removes them with `null` or an empty list, in one
+   * undo step; no step when every node has equal ones. A setting is stored without a `scale` of 1
+   * and an empty `suffix`. Returns empty `ids`.
+   */
+  | Readonly<{
+      type: 'setExportSettings';
+      ids: readonly string[];
+      settings: readonly ExportSetting[] | null;
+    }>
   /**
    * Sets appearance on nodes of the active page at any depth in one transaction (MVP M4
    * contract, section 4.2); returns empty `ids`, and a change of no value records no step.
