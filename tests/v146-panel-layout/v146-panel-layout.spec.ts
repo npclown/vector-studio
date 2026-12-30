@@ -531,6 +531,17 @@ const PAINTS: typeof SELECTIONS = {
     await ok(page, { type: 'setStyle', ids, style: { stroke: { sides: 'own' } } });
     return ids;
   },
+  // With two kinds that differ, so the button of V168-P1 takes the focus.
+  'a line': async (page) =>
+    ok(page, {
+      ...{ type: 'createLine', start: { x: 100, y: 100 }, end: { x: 300, y: 200 } },
+      endArrow: 'reversedTriangle',
+    }),
+  'an open path': async (page) =>
+    ok(page, {
+      ...{ type: 'createPath', verbs: ['move', 'line'], points: [100, 100, 300, 200] },
+      endArrow: 'reversedTriangle',
+    }),
   'a bound fill and stroke width': async (page) => {
     const ids = await SELECTIONS['rectangle with a stroke']!(page);
     const [style] = await ok(page, { type: 'createColorStyle', name: 'Red', paint: RED });

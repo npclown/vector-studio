@@ -1,4 +1,4 @@
-import { isTextLink } from '@vector-studio/react';
+import { isTextLink, pathEnds } from '@vector-studio/react';
 import type {
   Arrow,
   Color,
@@ -335,11 +335,6 @@ export function targetCommand(
 
 // M8-R3 layer, line and constraints.
 
-/** The kinds of line end the panel offers until V-168 U2: those with words. */
-type PanelArrow = Extract<Arrow, 'none' | 'line' | 'triangle'>;
-
-/** The line end arrows the panel offers, in the model's order. */
-export const ARROWS: readonly PanelArrow[] = Object.freeze(['none', 'line', 'triangle']);
 /** The constraint values, in the model's order. */
 export const CONSTRAINTS: readonly Constraint[] = Object.freeze([
   'start',
@@ -349,9 +344,19 @@ export const CONSTRAINTS: readonly Constraint[] = Object.freeze([
   'scale',
 ]);
 
-/** The selected lines. */
-export const lineNodes = (nodes: readonly NodeV8[]): Extract<NodeV8, { type: 'line' }>[] =>
-  nodes.filter((node): node is Extract<NodeV8, { type: 'line' }> => node.type === 'line');
+/** A layer that can have a kind at its ends. */
+type EndLayer = Extract<NodeV8, { type: 'line' | 'path' }>;
+type EndKey = 'startArrow' | 'endArrow';
+
+/** V168-P1: the selected lines, and the selected paths with an open part. */
+export const endLayers = (nodes: readonly NodeV8[]): EndLayer[] =>
+  nodes.filter(
+    (node): node is EndLayer =>
+      node.type === 'line' || (node.type === 'path' && pathEnds(node) > 0),
+  );
+
+/** The kind at one end; a path holds no `none` (V168-S2). */
+export const endKind = (node: EndLayer, key: EndKey): Arrow => node[key] ?? 'none';
 
 /**
  * The selected nodes whose constraints take effect: children of a frame or a symbol (the
@@ -375,8 +380,14 @@ export function visibleCommand(node: NodeV8): Command {
 }
 
 /** A line end arrow edit as one `setNodeProps` of `startArrow` or `endArrow`. */
-export function arrowCommand(line: NodeV8, key: 'startArrow' | 'endArrow', arrow: Arrow): Command {
-  return { type: 'setNodeProps', id: line.id, props: { [key]: arrow } };
+export function arrowCommand(node: NodeV8, key: EndKey, arrow: Arrow): Command {
+  return { type: 'setNodeProps', id: node.id, props: { [key]: arrow } };
+}
+
+/** V168-P1: the kinds of the two ends exchanged, as one `setNodeProps`. */
+export function swapEndsCommand(node: EndLayer): Command {
+  const props = { startArrow: endKind(node, 'endArrow'), endArrow: endKind(node, 'startArrow') };
+  return { type: 'setNodeProps', id: node.id, props };
 }
 
 /** The node IDs a field reads, as one key: a draft resets when it changes. */

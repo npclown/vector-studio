@@ -42,7 +42,7 @@ Clicking a name focuses its field. Pressing a new name does not take focus away 
 | Paint type | None, Solid, Linear gradient, Radial gradient, since 2026-12-27 Angular gradient and Diamond gradient ([V-133](viz-v133-angular-diamond-gradients-contract.md), P1), Image |
 | Gradient spread | Pad, Reflect, Repeat |
 | Stroke cap; join | Butt, Round, Square; Miter, Round, Bevel |
-| Arrows | None, Line, Triangle |
+| Arrows | None, Line, Triangle; since 2026-12-30 also Reversed triangle, Circle, Diamond ([V168-P2](viz-v168-arrowheads-contract.md#8-the-panel-ui-u2)) |
 | Constraints | Left, Right, Left and right, Centre, Scale; Top, Bottom, Top and bottom, Centre, Scale |
 | Text sizing; align | Auto width, Auto height, Fixed size; Left, Centre, Right |
 | Layout grid type | Grid, Columns, Rows |

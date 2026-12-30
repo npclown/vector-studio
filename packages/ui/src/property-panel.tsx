@@ -1,4 +1,5 @@
 import {
+  ARROWS,
   splitOverridePath,
   useActivePage,
   useEditor,
@@ -117,7 +118,6 @@ import { NUMBERS } from './number-input.js';
 import { DefinitionsSection, ReferencesSection, ValuesSection } from './component-properties.js';
 import { FontField } from './font-field.js';
 import {
-  ARROWS,
   aspectLockButton,
   CONSTRAINTS,
   MAX_LINES_RANGE,
@@ -140,10 +140,12 @@ import {
   commonText,
   constrainedNodes,
   constraintsCommand,
-  lineNodes,
+  endKind,
+  endLayers,
   nameCommand,
   visibleCommand,
   arrowCommand,
+  swapEndsCommand,
   choiceOf,
   fieldIdentity,
   parseFontSize,
@@ -593,13 +595,15 @@ function VariableModeSection({ row, run }: { row: VariableModeRow; run: Run }) {
   );
 }
 
+/** The kinds at the ends of a line or of an open path (V168-P1). */
 function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
   const t = useMessages();
   const messages = useMessageTable();
-  const lines = lineNodes(nodes);
-  const only = nodes.length === 1 ? lines[0] : undefined;
+  const layers = endLayers(nodes);
+  const only = nodes.length === 1 ? layers[0] : undefined;
+  const lines = layers.every(({ type }) => type === 'line');
   return (
-    <Section legend={t('panel.line')}>
+    <Section legend={t(lines ? 'panel.line' : 'panel.ends')}>
       <Row end>
         {(['startArrow', 'endArrow'] as const).map((key) => (
           <Choice
@@ -607,7 +611,8 @@ function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
             label={t(`line.${key}`)}
             caption={t(`line.${key}`)}
             names={optionNames(messages, 'line.arrow', ARROWS)}
-            value={choiceOf(commonOf(lines, (line) => line[key] as (typeof ARROWS)[number]))}
+            width="content"
+            value={choiceOf(commonOf(layers, (layer) => endKind(layer, key)))}
             options={ARROWS}
             disabled={only === undefined}
             onChange={(arrow) => {
@@ -617,6 +622,18 @@ function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
             }}
           />
         ))}
+      </Row>
+      <Row>
+        <button
+          type="button"
+          data-testid="line-swap-ends"
+          disabled={only === undefined || endKind(only, 'startArrow') === endKind(only, 'endArrow')}
+          onClick={() => {
+            if (only !== undefined) void run(swapEndsCommand(only));
+          }}
+        >
+          {t('line.swapEnds')}
+        </button>
       </Row>
     </Section>
   );
@@ -2663,7 +2680,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
         {parts?.radii}
         {errorOf('radii')}
         {appearance !== undefined && <ShapeSection />}
-        {lineNodes(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
+        {endLayers(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
         {constrained.length > 0 && (
           <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
         )}

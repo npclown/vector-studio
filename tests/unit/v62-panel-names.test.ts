@@ -131,6 +131,9 @@ describe('V62-A2 option words', () => {
         ['none', 'None'],
         ['line', 'Line'],
         ['triangle', 'Triangle'],
+        ['reversedTriangle', 'Reversed triangle'],
+        ['circle', 'Circle'],
+        ['diamond', 'Diamond'],
       ],
     ],
     [
