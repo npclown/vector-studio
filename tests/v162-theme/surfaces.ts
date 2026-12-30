@@ -248,7 +248,8 @@ export const SURFACES: Readonly<Record<string, Surface>> = {
   'the file list': async (page, look) => {
     await open(page, `&persist=1${look}`);
     await page.getByTestId('files').click();
-    await expect(page.locator('.vs-dialog[open]')).toBeVisible();
+    // The dialog opens empty, and the list is read after that.
+    await expect(page.getByTestId('files-dialog').getByRole('listitem')).toHaveCount(1);
     return '.vs-dialog[open]';
   },
   'the version history': async (page, look) => {

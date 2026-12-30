@@ -130,7 +130,7 @@ Loading, `loadDocument`, undo and redo take stored frames as they are. A font lo
 
 ## 6. UI
 
-- **Panel "Auto layout" section** for a selection containing frames: "+" when none has auto layout (adds to each); otherwise direction (two toggle buttons), gap, padding top/right/bottom/left, main alignment, cross alignment, "−". "Mixed" where selected frames differ; each edit is one `setLayout`.
+- **Panel "Auto layout" section** for a selection containing frames: "+" when none has auto layout (adds to each); otherwise direction (two toggle buttons), gap, padding top/right/bottom/left, main alignment, cross alignment, "−" (since 2026-12-31 also a fourth cross alignment for rows and two buttons on the heading line, [V169-P1 and P2](viz-v169-layout-baseline-strokes-stacking-contract.md#10-the-auto-layout-section-ui-u2)). "Mixed" where selected frames differ; each edit is one `setLayout`.
 - **"Resizing" W and H selects** (Fixed / Hug / Fill), shown when a choice beyond Fixed exists: Hug for auto-layout frames, Fill for their children. Fill is shown disabled for children that count as fixed (groups, mask groups, rotated children, zero-size axes). The Constraints section is hidden for children of auto-layout frames, and their X/Y fields are read-only.
 - **Context menu**: "Add auto layout" or "Remove auto layout" per the selection, with the key labels.
 - Known limits (disclosed 2026-11-12, implementation review): a padding edit across frames whose other sides differ sends no command (`setLayout` patches the whole `padding`, so the field stays as it was); a selection that mixes auto-layout frames with nodes that offer neither Hug nor Fill shows no Resizing section.

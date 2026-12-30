@@ -317,11 +317,14 @@ describe('V169-A07 inside an instance (X4)', () => {
   it.each([
     ['override', 'fixed'],
     ['override', 'hugs'],
+    ['path', 'fixed'],
+    ['path', 'hugs'],
     ['property', 'fixed'],
     ['property', 'hugs'],
   ])('a component of the mode that comes in by a swap (%s, %s)', (via, kind) => {
     const small = { frame: box(0, 0, 26, 22), ...HUG };
     const byKey = via === 'property';
+    const deep = via === 'path';
     const of = (label: Specs) => button(10, { children: label });
     const document = loaded({
       ...laidOut({
@@ -341,17 +344,25 @@ describe('V169-A07 inside an instance (X4)', () => {
             ...(byKey ? { properties: [{ id: 'kind', name: 'Kind', type: 'instanceSwap' }] } : {}),
           },
         ),
+        outer: symbol(
+          { sub: instance('mid', small) },
+          { ...small, frame: box(600, 300, 26, 22), autoLayout: row({}, {}).autoLayout },
+        ),
         card: symbol(
           {
             line: row(
               { ...BASELINE, gap: 10 },
               {
                 ct: words('Card', 20),
-                cm: instance('mid', {
+                cm: instance(deep ? 'outer' : 'mid', {
                   ...(kind === 'hugs' ? small : { frame: box(0, 0, 60, 50) }),
                   ...(byKey
                     ? { properties: { kind: { symbol: 'vary' } } }
-                    : { overrides: { part: { symbol: 'vary' } } }),
+                    : {
+                        overrides: {
+                          [deep ? overridePath(['sub', 'part']) : 'part']: { symbol: 'vary' },
+                        },
+                      }),
                 }),
               },
               { frame: box(0, 0, 200, 90) },

@@ -113,6 +113,11 @@ export {
   sidedStroke,
   plainStroke,
   /**
+   * How an auto layout aligns its layers across its direction (V-169 contract, V169-S1): a column
+   * keeps a stored `baseline`, which acts there as `start`.
+   */
+  crossAlignOf,
+  /**
    * The children of a layer in the order in which they are drawn, the last on top (V-169 contract,
    * V169-Z1): not `children` where a frame's or component's auto layout has `firstOnTop`.
    */
