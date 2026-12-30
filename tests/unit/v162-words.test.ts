@@ -644,6 +644,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
       // Shown after a press; the next test and the browser test look at them, at the ZIP file's only the
       // source test above.
       ...['path.simplifyNote', 'export.artboards', 'export.nothing', 'export.failed'],
+      ...['export.noneSaved', 'export.changed'],
       ...['export.pdfTooLarge', 'export.imageTooLarge', 'export.zipTooLarge'],
       // A path of one point, and a flip of a layer whose type an extension draws.
       ...['path.points.one', 'transform.flipNote'],

@@ -241,12 +241,12 @@ export function settingScales(scale: number): readonly number[] {
 
 /**
  * V165-X2: those of `ids` on `page` that an export by rows writes: with export settings, visible, and
- * in no hidden layer. In paint order.
+ * in no hidden layer. In paint order. Without `ids`, those of all layers of the page.
  */
 export function settingLayers(
   { nodes, pages }: Pick<DocumentV8, 'nodes' | 'pages'>,
   page: string,
-  ids: readonly string[],
+  ids: readonly string[] = Object.keys(nodes),
 ): string[] {
   const wanted = ids.filter((id) => {
     const node = nodes[id];
@@ -261,6 +261,20 @@ export function settingLayers(
     },
     wanted,
   );
+}
+
+/** Whether a layer of `page` has export settings, a hidden one too (V165-P6). */
+export function pageHasSettings(
+  { nodes, pages }: Pick<DocumentV8, 'nodes' | 'pages'>,
+  page: string,
+): boolean {
+  const pending = [...(pages.find(({ id }) => id === page)?.children ?? [])];
+  while (pending.length > 0) {
+    const node = nodes[pending.pop()!];
+    if (node?.exportSettings !== undefined) return true;
+    if (node !== undefined && 'children' in node) for (const id of node.children) pending.push(id);
+  }
+  return false;
 }
 
 /** One file of an export by rows. */
@@ -297,10 +311,14 @@ export function settingFiles(
   });
 }
 
-/** V165-X4: the name of the download of `files`: the one file's own, else a ZIP file's. */
-export function settingDownloadName(files: readonly SettingFile[]): string {
+/**
+ * V165-X4: the name of the download of `files`: the one file's own, else a ZIP file's, which for an
+ * export of the whole page is `pageName`.
+ */
+export function settingDownloadName(files: readonly SettingFile[], pageName?: string): string {
   const [first] = files;
   if (files.length === 1) return first!.name;
+  if (pageName !== undefined) return `${safeFileName(pageName)}.zip`;
   const oneLayer = files.every(({ id }) => id === first?.id);
   return `${first !== undefined && oneLayer ? safeFileName(first.layer) : 'export'}.zip`;
 }
