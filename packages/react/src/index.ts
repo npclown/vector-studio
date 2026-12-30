@@ -113,6 +113,11 @@ export {
   sidedStroke,
   plainStroke,
   /**
+   * The children of a layer in the order in which they are drawn, the last on top (V-169 contract,
+   * V169-Z1): not `children` where a frame's or component's auto layout has `firstOnTop`.
+   */
+  paintOrder,
+  /**
    * The kinds of line end in the order they are shown, and the number of ends a path has: two for
    * each open part with a length, 0 for another layer (V-168 contract, V168-S1 and G4).
    */

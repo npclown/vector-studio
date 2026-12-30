@@ -558,6 +558,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       'bindings.ts',
       // V-87: the corner radii of a node, type imports only.
       'corners.ts',
+      // V-169: how an auto layout aligns across its flow, a type import only.
+      'cross-align.ts',
       'envelope.ts',
       // V-121: the format revision, a type import only.
       'format-revision.ts',

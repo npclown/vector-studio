@@ -2,6 +2,8 @@
 
 Status: APPROVED 2026-12-28 (KST) under the standing rule (independent reviews r1 to r3 NOT READY, r4 one blocking finding whose fix the reviewer named as sufficient for READY WITH FOLLOW-UPS, all applied; record in section 10). Full tier (a public query, a select-tool gesture, user-visible behaviour). Planning only: this file is the contract, and section 8's unit is implemented in its own thread from it. Visualization-track item [V-148](d9-visualization-track.md#status-index), item 5 of the ranked gap audit of 2026-12-28, taken by the coordinator under the user's standing instruction of 2026-12-25 to keep going with the next step. The questions of section 7 take the recommended option (추천안 자동 채택, recommended option auto-adopted, 2026-12-28).
 
+Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: the padding handles lie inside the room of the strokes (V148-H2), and H3 counts that room with the paddings (V169-K4).
+
 The gap and the four paddings of an auto-layout frame can be set only in the panel's fields. This item puts handles on the canvas that change them by a drag, as Figma has. The document format, the commands, the layout rules, the scene contract, the renderer and every threshold stay as they are. This file owns the query `spacingHandles`, the select-tool state `spacing` and criteria V148-A01 to A07. [V-34](viz-v34-auto-layout-contract.md), [V-78](viz-v78-auto-layout-options-contract.md) and [V-125](viz-v125-layout-components-contract.md) keep the layout, [V-107](viz-v107-corner-handles-contract.md) the corner handles, and [V-147](viz-v147-variables-sizes-text-contract.md) the variables for gap and padding.
 
 ## 1. What a user can do

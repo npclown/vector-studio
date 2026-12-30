@@ -4,6 +4,8 @@ Status: APPROVED 2026-12-25 under the standing rule (independent review r1 to r3
 
 Amended 2026-12-29 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U3: where a layer binds spacing, a size, a font size, words or visibility to a variable, the component is first laid out with the values of the mode of the instance's place (V147-X1), and L2, L3, L5 and L8 read that component; where it has no valid result there, the plain result shows, as in L7.
 
+Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: a baseline row and a holder whose strokes take room are laid out in an instance also for the causes of V169-X2 (V124-L3).
+
 Owners: this file owns the layout step of an instance expansion, criteria V124-A01 to A13 and the units. The [V-34](viz-v34-auto-layout-contract.md), [V-78](viz-v78-auto-layout-options-contract.md), [M7](mvp-m7-symbols-contract.md), [M6a](mvp-m6a-text-model-contract.md), [V-37](viz-v37-variants-overrides-contract.md) and V-122 contracts stay in force except as section 2.2 lists. "Layout frame" means a `frame` with `autoLayout`. "Participant", "box", "seed" and "settle" are V-34's, "absolute", "limits" and "wrap" V-78's, "effective source", "holder" and "path key" V-122's.
 
 ## 1. What a person sees

@@ -1535,7 +1535,7 @@ function AutoLayoutSection({
   const select = <T extends string>(
     label: string,
     testId: string,
-    value: Common<T>,
+    value: Common<string>,
     options: readonly T[],
     names: Readonly<Record<T, string>>,
     patch: (value: T) => Partial<AutoLayout>,
@@ -1555,6 +1555,10 @@ function AutoLayoutSection({
           <option value="" disabled>
             {t('field.mixed')}
           </option>
+        )}
+        {/* V169-E1: a stored value without an option shows none. */}
+        {value.state === 'one' && !options.some((option) => option === value.value) && (
+          <option value={value.value} disabled hidden />
         )}
         {options.map((option) => (
           <option key={option} value={option}>

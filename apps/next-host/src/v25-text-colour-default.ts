@@ -1,4 +1,4 @@
-import type { PagePoint, TextStyle } from '@vector-studio/editor-core';
+import { paintOrder, type PagePoint, type TextStyle } from '@vector-studio/editor-core';
 import {
   cornerRadiiOf,
   DEFAULT_PAGE_BACKGROUND,
@@ -129,7 +129,8 @@ function backdropIn(
       // V-84: an open frame shows its children outside its box too, its own fill not.
       const within = inside(document, node, point);
       if (!within && node.clipContent !== false) continue;
-      const inner = backdropIn(document, node.children, point, inherited * node.opacity);
+      const children = paintOrder(node, (id) => document.nodes[id]);
+      const inner = backdropIn(document, children, point, inherited * node.opacity);
       if (inner !== null) return inner;
       if (within) return opaqueFill(node, inherited);
     } else if (node.type === 'rectangle' || node.type === 'ellipse') {

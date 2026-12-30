@@ -44,6 +44,26 @@ const at = (target: Editor, x: number, y: number) =>
   backdropColor(target.getSnapshot().document, 'p1', { x, y });
 
 describe('V-25 readable default text colour', () => {
+  it('reads the layer that "first on top" draws in front (V169-Z2)', () => {
+    const target = editor();
+    const at0 = (x: number) => ({ x, y: 0, width: 60, height: 60 });
+    const frame = ok(target, {
+      ...{ type: 'createFrame', parent: 'p1', index: 0 },
+      ...{ frame: { x: 0, y: 0, width: 200, height: 60 }, fill: white },
+    });
+    for (const [index, fill] of [black, { ...white, g: 0 }].entries()) {
+      ok(target, {
+        ...{ type: 'createRectangle', parent: frame, index, frame: at0(index * 40), fill },
+      });
+    }
+    const put = (autoLayout: object) => ok(target, { type: 'setLayout', ids: [frame], autoLayout });
+    ok(target, { type: 'addAutoLayout', ids: [frame] });
+    put({ direction: 'horizontal', gap: -20, padding: [0, 0, 0, 0] });
+    expect(at(target, 50, 30)).toEqual({ ...white, g: 0 });
+    put({ firstOnTop: true });
+    expect(at(target, 50, 30)).toEqual(black);
+  });
+
   it('reads the empty canvas as the renderer clear colour (black)', () => {
     expect(at(editor(), 10, 10)).toEqual(CANVAS_BACKDROP);
     expect(readableTextStyle(editor().getSnapshot().document, 'p1', { x: 0, y: 0 }, style)).toEqual(

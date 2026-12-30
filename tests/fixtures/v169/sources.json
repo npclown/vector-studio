@@ -1,0 +1,831 @@
+{
+  "schemaVersion": 8,
+  "formatRevision": 24,
+  "id": "built",
+  "variables": {
+    "modes": [
+      {
+        "id": "compact",
+        "name": "Compact"
+      },
+      {
+        "id": "comfy",
+        "name": "Comfortable"
+      }
+    ],
+    "mode": "compact",
+    "items": [
+      {
+        "id": "edge",
+        "name": "edge",
+        "type": "number",
+        "values": {
+          "comfy": 9,
+          "compact": 2
+        }
+      }
+    ]
+  },
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1",
+      "children": ["small", "large", "card", "tab", "token"]
+    }
+  ],
+  "nodes": {
+    "big": {
+      "id": "big",
+      "name": "big",
+      "parent": "inner",
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "width": 30,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "Aa",
+          "family": "Inter",
+          "size": 30,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "autoWidth",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "body": {
+      "id": "body",
+      "name": "body",
+      "parent": "tab",
+      "frame": {
+        "x": 20,
+        "y": 0,
+        "width": 30,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "card": {
+      "id": "card",
+      "name": "card",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 414,
+        "height": 67
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["line", "pane"],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 0,
+          "a": 1
+        },
+        "width": 3,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null,
+        "align": "inside"
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "autoLayout": {
+        "direction": "vertical",
+        "gap": 5,
+        "padding": [4, 4, 4, 4],
+        "primaryAlign": "start",
+        "counterAlign": "start",
+        "strokesInLayout": true,
+        "firstOnTop": true
+      },
+      "layoutSizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      }
+    },
+    "dot12": {
+      "id": "dot12",
+      "name": "dot12",
+      "parent": "small",
+      "frame": {
+        "x": 8,
+        "y": 11,
+        "width": 6,
+        "height": 6
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "dot20": {
+      "id": "dot20",
+      "name": "dot20",
+      "parent": "large",
+      "frame": {
+        "x": 8,
+        "y": 19,
+        "width": 6,
+        "height": 6
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "go": {
+      "id": "go",
+      "name": "go",
+      "parent": "line",
+      "frame": {
+        "x": 97,
+        "y": 4.200000000000003,
+        "width": 38,
+        "height": 17
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "small",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": [],
+      "layoutSizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      }
+    },
+    "inner": {
+      "id": "inner",
+      "name": "inner",
+      "parent": "token",
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "width": 39,
+        "height": 34
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "frame",
+      "children": ["big", "tiny"],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 0,
+          "a": 1
+        },
+        "width": 2,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null,
+        "align": "inside"
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "autoLayout": {
+        "direction": "horizontal",
+        "gap": 0,
+        "padding": [0, 0, 0, 0],
+        "primaryAlign": "start",
+        "counterAlign": "baseline",
+        "strokesInLayout": true
+      },
+      "layoutSizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      },
+      "bindings": {
+        "strokeWidth": {
+          "variable": "edge"
+        }
+      }
+    },
+    "label12": {
+      "id": "label12",
+      "name": "label12",
+      "parent": "small",
+      "frame": {
+        "x": 18,
+        "y": 5,
+        "width": 12,
+        "height": 12
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "Go",
+          "family": "Inter",
+          "size": 12,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "autoWidth",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "label20": {
+      "id": "label20",
+      "name": "label20",
+      "parent": "large",
+      "frame": {
+        "x": 18,
+        "y": 5,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "Go",
+          "family": "Inter",
+          "size": 20,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "autoWidth",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "large": {
+      "id": "large",
+      "name": "large",
+      "parent": "page-1",
+      "frame": {
+        "x": 200,
+        "y": 300,
+        "width": 46,
+        "height": 25
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["dot20", "label20"],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 0,
+          "a": 1
+        },
+        "width": 1,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null,
+        "align": "inside"
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "autoLayout": {
+        "direction": "horizontal",
+        "gap": 4,
+        "padding": [5, 8, 0, 8],
+        "primaryAlign": "start",
+        "counterAlign": "end"
+      },
+      "layoutSizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      }
+    },
+    "left": {
+      "id": "left",
+      "name": "left",
+      "parent": "pane",
+      "frame": {
+        "x": 6,
+        "y": 3,
+        "width": 20,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "line": {
+      "id": "line",
+      "name": "line",
+      "parent": "card",
+      "frame": {
+        "x": 7,
+        "y": 7,
+        "width": 138,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "frame",
+      "children": ["title", "note", "go"],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": [],
+      "autoLayout": {
+        "direction": "horizontal",
+        "gap": 6,
+        "padding": [2, 3, 4, 5],
+        "primaryAlign": "start",
+        "counterAlign": "baseline",
+        "firstOnTop": true
+      },
+      "layoutSizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      }
+    },
+    "mark": {
+      "id": "mark",
+      "name": "mark",
+      "parent": "tab",
+      "frame": {
+        "x": 8,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "note": {
+      "id": "note",
+      "name": "note",
+      "parent": "line",
+      "frame": {
+        "x": 71,
+        "y": 13.200000000000003,
+        "width": 20,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "note",
+          "family": "Inter",
+          "size": 10,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "autoWidth",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "pane": {
+      "id": "pane",
+      "name": "pane",
+      "parent": "card",
+      "frame": {
+        "x": 7,
+        "y": 42,
+        "width": 400,
+        "height": 18
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "frame",
+      "children": ["left", "rest"],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 0,
+          "a": 1
+        },
+        "width": 2,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null,
+        "align": "inside"
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "autoLayout": {
+        "direction": "horizontal",
+        "gap": 3,
+        "padding": [1, 2, 3, 4],
+        "primaryAlign": "start",
+        "counterAlign": "start",
+        "strokesInLayout": true
+      },
+      "layoutSizing": {
+        "horizontal": "fill",
+        "vertical": "hug"
+      }
+    },
+    "rest": {
+      "id": "rest",
+      "name": "rest",
+      "parent": "pane",
+      "frame": {
+        "x": 29,
+        "y": 3,
+        "width": 367,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": [],
+      "layoutSizing": {
+        "horizontal": "fill",
+        "vertical": "fixed"
+      }
+    },
+    "small": {
+      "id": "small",
+      "name": "small",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 300,
+        "width": 38,
+        "height": 17
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["dot12", "label12"],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 0,
+          "a": 1
+        },
+        "width": 1,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null,
+        "align": "inside"
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "autoLayout": {
+        "direction": "horizontal",
+        "gap": 4,
+        "padding": [5, 8, 0, 8],
+        "primaryAlign": "start",
+        "counterAlign": "end"
+      },
+      "layoutSizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      }
+    },
+    "tab": {
+      "id": "tab",
+      "name": "tab",
+      "parent": "page-1",
+      "frame": {
+        "x": 400,
+        "y": 0,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["mark", "body"],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 0,
+          "a": 1
+        },
+        "width": 8,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null,
+        "align": "inside",
+        "sides": {
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 8
+        }
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "autoLayout": {
+        "direction": "horizontal",
+        "gap": 2,
+        "padding": [0, 0, 0, 0],
+        "primaryAlign": "start",
+        "counterAlign": "start",
+        "strokesInLayout": true
+      }
+    },
+    "tiny": {
+      "id": "tiny",
+      "name": "tiny",
+      "parent": "inner",
+      "frame": {
+        "x": 32,
+        "y": 18,
+        "width": 5,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "b",
+          "family": "Inter",
+          "size": 10,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "autoWidth",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "title": {
+      "id": "title",
+      "name": "title",
+      "parent": "line",
+      "frame": {
+        "x": 5,
+        "y": 2,
+        "width": 60,
+        "height": 24
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "Title",
+          "family": "Inter",
+          "size": 24,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "autoWidth",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "token": {
+      "id": "token",
+      "name": "token",
+      "parent": "page-1",
+      "frame": {
+        "x": 600,
+        "y": 0,
+        "width": 43,
+        "height": 38
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["inner"],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 0,
+          "a": 1
+        },
+        "width": 2,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null,
+        "align": "inside"
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "autoLayout": {
+        "direction": "vertical",
+        "gap": 0,
+        "padding": [0, 0, 0, 0],
+        "primaryAlign": "start",
+        "counterAlign": "start",
+        "strokesInLayout": true
+      },
+      "layoutSizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      },
+      "bindings": {
+        "strokeWidth": {
+          "variable": "edge"
+        }
+      }
+    }
+  }
+}

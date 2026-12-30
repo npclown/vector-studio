@@ -152,7 +152,7 @@ describe('V134-A01 the field in a document (S1 to S3)', () => {
 
   it('gives no document committed before this revision the new one', () => {
     const earlier = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.json') && !file.startsWith('v134'))
+      .filter((file) => file.endsWith('.json') && !/^v1(?:34|69)/u.test(file))
       .flatMap((file) => {
         const read = parseDocument(readFileSync(path.join(FIXTURES, file), 'utf8'));
         return read.ok ? [read.document] : [];

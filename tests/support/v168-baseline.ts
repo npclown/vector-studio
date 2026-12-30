@@ -38,11 +38,11 @@ const digest = (value: unknown): string =>
     .slice(0, 16);
 
 const FIXTURES = path.resolve(import.meta.dirname, '../fixtures');
-/** Every committed document that this build reads. */
+/** Every committed document that this build reads, but for those of V-168 and later items. */
 function documents(): [string, DocumentV8][] {
   const files = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
     .map((name) => name.replaceAll('\\', '/'))
-    .filter((name) => name.endsWith('.json') && !name.startsWith('v168/'))
+    .filter((name) => name.endsWith('.json') && !/^v16[89]\//u.test(name))
     .sort();
   return files.flatMap((name) => {
     const read = parseDocument(readFileSync(path.join(FIXTURES, name), 'utf8'));
