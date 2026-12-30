@@ -50,7 +50,7 @@ Clicking a name focuses its field. Pressing a new name does not take focus away 
 
 The option values, and so the stored document, are unchanged.
 
-**V62-N3 bench page.** `AppearancePanel` with `layout="aside"`, its default, keeps its markup and option text, so `?bench=1` is unchanged ([M8-N5](mvp-m8-host-api-ui-contract.md)). This amends M8-R1, under which `layout` changed the outer box only: the `section` form now also has the names of N1 and N2. Since 2026-12-27 its paint type lists have the two options of [V133-P1](viz-v133-angular-diamond-gradients-contract.md) too, shown as `angular` and `diamond`.
+**V62-N3 bench page.** `AppearancePanel` with `layout="aside"`, its default, keeps its markup and option text, so `?bench=1` is unchanged ([M8-N5](mvp-m8-host-api-ui-contract.md)). This amends M8-R1, under which `layout` changed the outer box only: the `section` form now also has the names of N1 and N2. Since 2026-12-27 its paint type lists have the two options of [V133-P1](viz-v133-angular-diamond-gradients-contract.md) too, shown as `angular` and `diamond`. Since 2026-12-30 its strokes of boxes have the "Sides" menu and fields of [V167-P1](viz-v167-stroke-sides-contract.md#8-the-stroke-section-ui-u2).
 
 **V62-N4 other hosts.** `PropertyPanel`, `PropertySections`, `CanvasSection` and `EditorToolbar` are public, so every host gets the names and option words, and taller sections. next-host's M8 layout (`?test=1`, `?layout=legacy`) gets them too; its right column scrolls by itself, so the M8-N3 budget is unaffected.
 
