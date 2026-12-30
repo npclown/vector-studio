@@ -43,10 +43,11 @@ import {
   takesFill,
   takesLimits,
   wraps,
+  type ShownContent,
 } from './auto-layout.js';
 import { equalPath } from './boolean-path.js';
 import { BooleanResults } from './boolean-result.js';
-import { sourceAppearance } from './expansion.js';
+import { shownContent, sourceAppearance, type Expansion } from './expansion.js';
 import { svgNumber as number, svgPathData, type ExportSource } from './export.js';
 import { fillDraws } from './fills.js';
 import { apply, localTransform, rotatedBounds } from './geometry.js';
@@ -193,6 +194,8 @@ type Layer = Readonly<{
   room: AutoLayout['padding'];
   /** Its children, those of an instance expanded. */
   children: readonly NodeV8[];
+  /** What an instance among them shows, for its baseline (V169-X4). */
+  shown: ShownContent['shown'];
   clips: boolean;
   /** What a key of the box is bound to, where the value is not overridden. */
   bound: (key: BindingKey) => Readonly<{ ref: BindingRef; mode: string | undefined }> | null;
@@ -239,6 +242,7 @@ function layerOf({ document, source, tree }: Sheet, node: NodeV8): Layer {
     root: node,
     room: strokeRoom(node),
     children: childrenOf(tree, node.id).flatMap((id) => tree.node(id) ?? []),
+    shown: (child) => source.expansions.shown(document, child),
     clips: isFrameLike(node) && !isOpen(node),
     bound: (key) => {
       if (key === 'strokeWidth' && ownsEverySide(node)) return null;
@@ -253,9 +257,7 @@ function instanceLayer(
   document: DocumentV8,
   node: Extract<NodeV8, { type: 'instance' }>,
   root: SymbolNodeV8,
-  expansion:
-    | Readonly<{ children: readonly string[]; nodes: ReadonlyMap<string, NodeV8>; size?: Size }>
-    | undefined,
+  expansion: Expansion | undefined,
   mode: string | undefined,
 ): Layer {
   const appearance = sourceAppearance(node, root);
@@ -275,6 +277,7 @@ function instanceLayer(
     root: shown,
     room: strokeRoom(shown),
     children: expansion?.children.flatMap((id) => expansion.nodes.get(id) ?? []) ?? [],
+    shown: (expansion && shownContent(document, node, expansion)?.shown) ?? (() => null),
     clips: !isOpen(root),
     bound: (key) => {
       if (key === 'fill' && override?.fills !== undefined) return null;
@@ -794,6 +797,7 @@ const readEnv = (sheet: Sheet, layer: Layer) => {
     tree: { node: (id: string) => own.node(id) ?? sheet.tree.node(id) },
     measure: sheet.source.layout,
     onUnmeasured: () => {},
+    shown: layer.shown,
   };
 };
 
@@ -882,14 +886,16 @@ function writeBaseline(sheet: Sheet, parent: Layer, node: NodeV8, rule: Rule): v
   }
   const env = readEnv(sheet, parent);
   const sources = [...baselineSources(env, node)];
-  // Until V169-U3 the layout stands an instance on its bottom edge.
-  const shows = (source: NodeV8) =>
-    source.type === 'instance' && autoLayoutOf(sheet.tree.node(source.symbol)) !== null;
+  // The layout stands a flipped instance on its bottom edge (V169-X4).
+  const flipped = (source: NodeV8) =>
+    source.type === 'instance' &&
+    (source.flipX === true || source.flipY === true) &&
+    autoLayoutOf(sheet.tree.node(source.symbol)) !== null;
   if (sources.some(({ type }) => type === 'line')) rule.note('the baseline of a line');
   else if (sources.some(({ rotation }) => rotation !== 0)) {
     rule.note('the baseline of a turned layer (a page keeps the unturned one)');
-  } else if (sources.some(shows)) {
-    rule.note('the baseline of an instance (a page takes that of its content)');
+  } else if (sources.some(flipped)) {
+    rule.note('the baseline of a flipped instance (a page takes that of its content)');
   } else if (baselineOutside(env, node)) {
     rule.note('the baseline of content outside its box (a page keeps it at the edge)');
   }

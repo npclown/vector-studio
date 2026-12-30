@@ -1306,6 +1306,22 @@ export class Draft implements WritableTree {
     }
     this.seedBaselineRows(before, floating, seed);
     for (const [owner, ids] of candidates) this.dropOrder(owner, ids, fresh, before);
+    // V169-B5, X4: the baseline rows reached from each node asked about, which no layout changes.
+    const above = new Map<string, readonly string[]>();
+    const rowsAbove = (id: string): readonly string[] => {
+      let rows = above.get(id);
+      if (rows === undefined) {
+        const node = this.nodes.get(id);
+        const parent = node && this.nodes.get(node.parent);
+        rows = [];
+        if (node && parent && autoLayoutOf(parent) !== null && this.stands(node, floating)) {
+          rows = rowsAbove(parent.id);
+          if (isBaselineRow(parent)) rows = [parent.id, ...rows];
+        }
+        above.set(id, rows);
+      }
+      return rows;
+    };
     const laidOut = new Set<string>();
     const hugs = (node: InstanceNodeV8) => hugsInEffect(node, this.nodes.get(node.symbol));
     const { sizes } = this;
@@ -1318,7 +1334,12 @@ export class Draft implements WritableTree {
       hugs,
       onLayout: () => this.countLayout(),
       ...(onUnmeasured === undefined ? {} : { onUnmeasured }),
-      ...(sizes === undefined ? {} : { hugSize: (node: InstanceNodeV8) => sizes.inline(node) }),
+      ...(sizes === undefined
+        ? {}
+        : {
+            hugSize: (node: InstanceNodeV8) => sizes.inline(node),
+            shown: (node: InstanceNodeV8) => sizes.shown(node),
+          }),
     };
     const pass = () => {
       while (pending.size > 0) {
@@ -1345,7 +1366,7 @@ export class Draft implements WritableTree {
           if (!outOfFlow(this.nodes.get(deepest)!, this.nodes.get(parent))) consider(parent);
         }
         // V169-B5: its first line can have moved in a frame that did not change.
-        if (autoLayoutOf(node) !== null) this.considerBaselineRows(deepest, floating, consider);
+        if (autoLayoutOf(node) !== null) rowsAbove(deepest).forEach(consider);
       }
     };
     pass();
@@ -1356,6 +1377,7 @@ export class Draft implements WritableTree {
           this.setChecked(node, true);
           if (!outOfFlow(node, this.nodes.get(node.parent))) consider(node.parent);
         }
+        for (const id of ids) rowsAbove(id).forEach(consider);
         pass();
       };
       const marked = sizes.marked(before, groups, placementBase.variables);
@@ -1398,20 +1420,6 @@ export class Draft implements WritableTree {
           seed(node.parent);
         }
       }
-    }
-  }
-
-  /** V169-B5: considers the baseline rows reached from frame `id`, which was laid out. */
-  private considerBaselineRows(
-    id: string,
-    floating: ReadonlySet<string>,
-    consider: (owner: string | undefined) => void,
-  ): void {
-    for (let node = this.nodes.get(id)!; this.stands(node, floating);) {
-      const parent = this.nodes.get(node.parent);
-      if (parent === undefined || autoLayoutOf(parent) === null) return;
-      if (isBaselineRow(parent)) consider(parent.id);
-      node = parent;
     }
   }
 
