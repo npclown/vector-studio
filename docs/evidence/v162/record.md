@@ -286,3 +286,34 @@ The red line in the status bar and the text that is not drawn are this container
 ### Review
 
 Independent review of the diff at 8eab9283: READY WITH FOLLOW-UPS, five small notes, no blocking finding. The reviewer compared the English markup with the base by an own script (equal). Applied: clearer Korean for a missing font, "Replace with", "From a variable" and "Title Case", a check of the word of a missing font, the exception in the guide and more terms in the contract's record. The tests of the words, the Korean screen and v69 and v154 were run again after these edits; no review after them.
+
+## L4 (the property panel, Export and Import), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geometry WASM built. "The base" is L5 merged with main 1524bbac, which has the code of main 0e7cd517. The branch also holds L6 (#812). The suites and the look at the screen ran before L6 was merged in; the unit tests, `words.spec.ts`, `build` and the English comparison ran again after it.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| Without a provider, the markup of `PropertyPanel`, `ExportPanel`, `ImportPanel` and `StylesPanel` for the selections of V-62, and every selection of one layer or two neighbours in a document of components (each layer of an instance focused) and one of booleans, 392 renders: base against branch | A01 | equal but for the `white-space: nowrap` of the caption "Gap" and, with L6, React's own empty comments between two texts. A temporary test, removed |
+| `tests/unit/v162-words.test.ts` | A02 | 105 passed: every file of `packages/ui/src` that shows words is in the source list; the four panels for every selection above, and for modes, masks, unseen effects and several paints, have no bare word and keep their test IDs and values in Korean; every key of the unit is read but for nine that the test names. It found one miss, the four size limits, now repaired |
+| `pnpm test:unit` | A01 | 12,600 passed, 20 skipped, 0 failed. The test files changed are V-162's own two |
+| `tests/v162-theme/words.spec.ts` | V162-L2 | 8 passed: three refusals of the panel, the note of Simplify, a failed export and import, "Nothing to export" and the note of an SVG without blurs follow the language |
+| 26 next-host suites, one headless project | A01 | 19 passed whole: m8, v33, v34, v37, v38, v39, v42, v53, v62, v77, v78, v92, v99, v101, v115, v146, v152, v159, v164. Seven have failures that wait for the drawn canvas, compare pixels or need the WebGPU guide: v84 (1), v122 component properties (2), v122 nested instances (2), v151 (1), v162-theme (3), and v30 and v75, which were stopped after 4 minutes. The same tests fail on the base, but for one of v30 (V45-A05b, compared pixels) that the base did not reach in its time |
+| The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080, 70 selections | A03, informative | no chosen option is cut and nothing leaves the panel. The signs 상 우 하 좌 are 1 px wider than their 12 px, as W is in English. 간격 broke in two lines, repaired |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
+| Main PC, headed Chrome and Edge, at ade28ff6 (the later commits change documents only), a fresh clone, 2026-12-30 09:00 to 09:44 KST | A01, V162-L2 | 786 of 786 at the first attempt, 393 in each browser: `test:v162-theme` 77, v146 14, v62 5, m8 18, v30 125, v33 3, v34 1, v37 1, v39 14, v42 2, v53 5, v75 5, v78 3, v84 5, v87 8, v92 10, v99 3, v101 3, v109 28, v122 component properties 2, v122 nested instances 1, v125 3, v129 6, v131 5, v148 4, v151 10, v152 6, v159 4, v164 22. V122-A16, which writes to the system clipboard: NOT RUN, it goes with the owed clipboard runs |
+
+![The panel of a frame with auto layout and layout grids in Korean](l4-korean-layout.png)
+
+![The panel of a component instance in Korean; the names of layers and properties are the document's](l4-korean-instance.png)
+
+### Limits
+
+- The refusal in the appearance sections (`useAppearance`, L5's file) keeps its text in the state, so one on screen while the language changes stays in the old language until the next command. L7 takes it.
+- That a failed batch, or a ZIP file that grows too large, is said in the language is tested by the function that makes the text and by the source test, not in a browser.
+- The width of the Korean words was measured with this container's fonts, not with those of Windows.
+- The Korean wording was not read by a second Korean reader; the user reads it after L7.
+
+### Review
+
+Independent review of the diff at 92ad63ff: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English of about 580 renders with the base by an own script (equal but for the caption). Applied: a time limit for the longest unit test; the source test also looks at the lines that Export and Import keep, and the browser test at three more of them; the exception in the guide; an owner for the refusals of the appearance sections; clearer Korean for the layers of an instance, sizing, visibility and the line gap. Not applied: the visible signs of the paddings are 상 우 하 좌 while their spoken names are 위쪽 to 왼쪽, for want of room; the user judges it after L7. The tests of the words and the look at the screen were run again after these edits; no review after them.

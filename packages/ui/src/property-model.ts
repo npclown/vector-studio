@@ -105,14 +105,14 @@ export const clipCommand = ({ ids, clips }: ClipSection): Command => ({
 /** A transform field: the parent-local frame's four values, or the rotation in degrees. */
 export type TransformKey = 'x' | 'y' | 'width' | 'height' | 'rotation';
 
-/** The transform fields in panel order with their labels (X, Y, W, H, rotation). */
+/** The transform fields in panel order with their English labels (X, Y, W, H, rotation). */
 export const TRANSFORM_FIELDS: readonly Readonly<{ key: TransformKey; label: string }>[] =
   Object.freeze([
-    { key: 'x', label: 'X' },
-    { key: 'y', label: 'Y' },
-    { key: 'width', label: 'W' },
-    { key: 'height', label: 'H' },
-    { key: 'rotation', label: 'Rotation' },
+    { key: 'x', label: EN_MESSAGES['transform.x'] },
+    { key: 'y', label: EN_MESSAGES['transform.y'] },
+    { key: 'width', label: EN_MESSAGES['transform.width'] },
+    { key: 'height', label: EN_MESSAGES['transform.height'] },
+    { key: 'rotation', label: EN_MESSAGES['transform.rotation'] },
   ]);
 
 /** A node's value of a transform field: the stored frame value, or the rotation in degrees. */
@@ -316,31 +316,6 @@ export function targetCommand(
 
 /** The line end arrows, in the model's order. */
 export const ARROWS: readonly Arrow[] = Object.freeze(['none', 'line', 'triangle']);
-/** V62-N2: the arrow menus' words. */
-export const ARROW_NAMES: Readonly<Record<Arrow, string>> = Object.freeze({
-  none: 'None',
-  line: 'Line',
-  triangle: 'Triangle',
-});
-/** V62-N2: the constraint menus' words, per axis. */
-export const CONSTRAINT_NAMES: Readonly<
-  Record<'horizontal' | 'vertical', Readonly<Record<Constraint, string>>>
-> = Object.freeze({
-  horizontal: Object.freeze({
-    start: 'Left',
-    end: 'Right',
-    startEnd: 'Left and right',
-    center: 'Centre',
-    scale: 'Scale',
-  }),
-  vertical: Object.freeze({
-    start: 'Top',
-    end: 'Bottom',
-    startEnd: 'Top and bottom',
-    center: 'Centre',
-    scale: 'Scale',
-  }),
-});
 /** The constraint values, in the model's order. */
 export const CONSTRAINTS: readonly Constraint[] = Object.freeze([
   'start',
@@ -745,6 +720,7 @@ export type SymbolSection =
 export function symbolSection(
   document: DocumentV8,
   selection: readonly string[],
+  messages: Messages = EN_MESSAGES,
 ): SymbolSection | null {
   if (selection.length !== 1) return null;
   const node = selectedNodes(document, selection)[0];
@@ -753,7 +729,7 @@ export function symbolSection(
     return {
       kind: 'source',
       create: {
-        label: 'Create instance',
+        label: messages['action.create-instance'],
         command: { type: 'createInstance', symbol: node.id },
         selectResult: true,
       },
@@ -763,7 +739,7 @@ export function symbolSection(
   return {
     kind: 'instance',
     detach: {
-      label: 'Detach instance',
+      label: messages['action.detach'],
       command: { type: 'detachInstances', ids: [node.id] },
       selectResult: false,
     },
@@ -771,7 +747,7 @@ export function symbolSection(
     resets: Object.keys(node.textOverrides)
       .filter((source) => nestedLayer(document, node.id, source) !== null)
       .map((source) => ({
-        label: 'Reset text',
+        label: messages['instance.resetText'],
         command: { type: 'clearInstanceText', id: node.id, node: source },
         selectResult: false,
         node: source,
@@ -786,7 +762,7 @@ export function symbolSection(
  */
 export function runPropertyAction(
   execute: (command: Command) => CommandResult,
-  action: PropertyAction,
+  action: Omit<PropertyAction, 'label'>,
 ): CommandResult {
   const result = execute(action.command);
   if (result.ok && action.selectResult) execute({ type: 'setSelection', ids: result.ids });

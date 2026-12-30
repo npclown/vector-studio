@@ -55,10 +55,14 @@ export function svgOmissionNote(count: number, messages: Messages = EN_MESSAGES)
 }
 
 /** The button text: what is exported. */
-export function exportButtonLabel(selection: readonly string[], name: string): string {
-  if (selection.length === 0) return `Export page ${name}`;
-  if (selection.length === 1) return `Export ${name}`;
-  return `Export ${selection.length} layers`;
+export function exportButtonLabel(
+  selection: readonly string[],
+  name: string,
+  messages: Messages = EN_MESSAGES,
+): string {
+  if (selection.length === 0) return formatMessage(messages['export.page'], { name });
+  if (selection.length === 1) return formatMessage(messages['export.layer'], { name });
+  return formatMessage(messages['export.layers'], { count: selection.length });
 }
 
 /** V72-B2: one file name per name, in order; a name already taken gets ` 2`, ` 3`, … */
@@ -130,13 +134,21 @@ export function readingOrder<Item extends Placed>(items: readonly Item[]): Item[
 }
 
 /** The label of the choice to export each target by itself (V72-U1). */
-export function separateLabel(selection: readonly string[]): string {
-  return selection.length === 0 ? 'Each artboard separately' : 'Each layer separately';
+export function separateLabel(
+  selection: readonly string[],
+  messages: Messages = EN_MESSAGES,
+): string {
+  return messages[selection.length === 0 ? 'export.eachArtboard' : 'export.eachLayer'];
 }
 
 /** The button text of a batch of `count` targets (V72-U1). */
-export function batchButtonLabel(selection: readonly string[], count: number): string {
-  return `Export ${count} ${selection.length === 0 ? 'artboards' : 'layers'}`;
+export function batchButtonLabel(
+  selection: readonly string[],
+  count: number,
+  messages: Messages = EN_MESSAGES,
+): string {
+  const key = selection.length === 0 ? 'export.artboards' : 'export.layers';
+  return formatMessage(messages[key], { count });
 }
 
 /** V72-B3: the message of a failed export; `target` names the failed one of a batch. */
@@ -145,11 +157,13 @@ export function exportErrorText(
   format: ExportFormat,
   scale: number,
   target?: string,
+  messages: Messages = EN_MESSAGES,
 ): string {
-  let text = `Export failed: ${error instanceof Error ? error.message : String(error)}`;
+  const reason = error instanceof Error ? error.message : String(error);
+  let text = formatMessage(messages['export.failed'], { reason });
   if (error instanceof RangeError) {
-    if (format === 'pdf') text = 'Too large for a PDF';
-    else if (hasScale(format)) text = `Image too large at ${scale}x`;
+    if (format === 'pdf') text = messages['export.pdfTooLarge'];
+    else if (hasScale(format)) text = formatMessage(messages['export.imageTooLarge'], { scale });
   }
   return target === undefined ? text : `${text}: ${target}`;
 }

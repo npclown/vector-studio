@@ -10,7 +10,8 @@ const SOURCE = `
 import { raiseImageNotice } from '@vector-studio/react';
 import {
   AppearancePanel, CanvasContextMenu, CommandSearch, ComponentList, EditorProvider, EditorToolbar,
-  FindReplace, LayerTree, PageList, ShortcutList, StylesPanel, UiLocaleProvider, useMessages,
+  ExportPanel, FindReplace, ImportPanel, LayerTree, PageList, PropertyPanel, ShortcutList, StylesPanel,
+  UiLocaleProvider, useMessages,
 } from '@vector-studio/ui';
 import { createTextDom } from ${JSON.stringify(path.resolve('packages/text-dom/src/index.ts'))};
 import { createElement as h, memo, useState } from 'react';
@@ -25,7 +26,17 @@ editor.execute({ type: 'createColorStyle', name: '1', paint: { r: 1, g: 0, b: 0,
 const execute = editor.execute;
 window.selectShape = () => execute.call(editor, { type: 'setSelection', ids });
 // From here every command is refused with a sentence.
-editor.execute = () => ({ ok: false, code: 'editor.symbol-cycle' });
+editor.execute = () => window.answer ?? { ok: false, code: 'editor.symbol-cycle' };
+// An SVG export fails, until the test gives its text; it leaves out one blur.
+const query = editor.query;
+editor.query = (asked) => {
+  if (asked.type === 'exportSvg') {
+    if (window.svg === undefined) throw new Error('1');
+    return window.svg;
+  }
+  if (asked.type === 'exportSvgOmissions') return ['x'];
+  return query.call(editor, asked);
+};
 window.setText = () => {
   editor.execute = execute;
   const style = { family: 'Arial', size: 16, letterSpacing: 0, lineHeight: 1.2 };
@@ -51,14 +62,20 @@ function FindPanel() {
 }
 function Host() {
   const [{ locale, own }, setWords] = useState({ locale: 'en' });
+  // The property panel stands in place of the appearance panel, which has the same controls.
+  const [properties, setProperties] = useState(false);
   window.setWords = setWords;
+  window.showProperties = () => setProperties(true);
   // A new object in every render.
   const messages = own === undefined ? {} : { 'tool.select': own };
   return h(EditorProvider, { editor },
     h(UiLocaleProvider, { locale, messages }, probe, h(EditorToolbar), h(PageList),
       h(LayerTree, { search: true, rowMenu: true }), h(ComponentList), h(CanvasMenu),
       h(ShortcutList), h(CommandSearch, { onRun: () => undefined }),
-      h(AppearancePanel, { layout: 'section' }), h(StylesPanel), h(FindPanel)));
+      properties
+        ? [PropertyPanel, ExportPanel, ImportPanel].map((part, key) => h(part, { key }))
+        : h(AppearancePanel, { layout: 'section' }),
+      h(StylesPanel), h(FindPanel)));
 }
 createRoot(document.getElementById('root')).render(h(Host));
 `;
@@ -71,6 +88,9 @@ type Scope = {
   openFind: () => void;
   setText: () => void;
   selectShape: () => void;
+  showProperties: () => void;
+  answer?: object;
+  svg?: string | null;
   setWords: (words: Words) => void;
 };
 
@@ -246,6 +266,74 @@ test('V162-L2 the appearance sections, the colour picker and the styles follow t
   await expect(menu).toContainText('Create style');
   await expect(menu.getByTestId('fill-option-1')).toContainText('1');
   await expect(refusal).toHaveText('A component cannot contain itself.');
+});
+
+test('V162-L2 the property panel, Export and Import follow the language', async ({ page }) => {
+  await page.goto('about:blank');
+  await page.setContent('<div id="root"></div>');
+  await page.addScriptTag({ content: script });
+  await page.evaluate(() => {
+    const scope = window as unknown as Scope;
+    scope.selectShape();
+    scope.showProperties();
+  });
+  const panel = page.getByTestId('property-panel');
+  const sides = panel.getByRole('textbox', { name: 'Sides', exact: true });
+  const width = panel.getByRole('textbox', { name: 'W', exact: true });
+  const exporter = page.getByTestId('export-panel');
+  const REFUSED = 'A component cannot contain itself.';
+  const legends = panel.locator('legend');
+  await expect(legends.filter({ hasText: /^Transform$/u })).toHaveCount(1);
+  // A refusal in the panel, in Align and in the shape's section, and an import that fails.
+  await width.fill('55');
+  await width.press('Enter');
+  await panel.getByTestId('align-left').click();
+  await sides.fill('7');
+  await sides.press('Enter');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('import-button').click();
+  await (
+    await chooser
+  ).setFiles({ name: '1.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<') });
+  const refusals = panel.getByText(REFUSED);
+  await expect(refusals).toHaveCount(3);
+  await exporter.getByLabel('Export format').selectOption('svg');
+  await exporter.getByRole('button').click();
+  const said = exporter.getByRole('status');
+  await expect(said).toHaveText('Export failed: 1');
+  const imported = page.getByTestId('import-message').first();
+  await expect(imported).toHaveText('Import failed: editor.invalid-svg');
+
+  await setWords(page, { locale: 'ko' });
+  await expect(imported).toHaveText(/^[가-힣].*: editor\.invalid-svg$/u);
+  await expect(legends.filter({ hasText: /^변형$/u })).toHaveCount(1);
+  await expect(panel).toHaveAccessibleName('속성');
+  await expect(refusals).toHaveCount(0);
+  await expect(panel.getByText(/^컴포넌트.*\.$/u)).toHaveCount(3);
+  await expect(said).toHaveText('내보내기 실패: 1');
+  await setWords(page, { locale: 'en' });
+  await expect(refusals).toHaveCount(3);
+  await expect(said).toHaveText('Export failed: 1');
+
+  // Nothing to export, an export without its blur, and a path with nothing to simplify.
+  const note = panel.getByTestId('path-note');
+  await page.evaluate(() => {
+    const scope = window as unknown as Scope;
+    scope.answer = { ok: true, ids: [] };
+    scope.svg = null;
+  });
+  await panel.getByTestId('path-simplify').click();
+  await expect(note).toHaveText('No points to remove at this zoom');
+  await exporter.getByRole('button').click();
+  await expect(said).toHaveText('Nothing to export');
+  await setWords(page, { locale: 'ko' });
+  await expect(note).toHaveText('이 확대 비율에서는 제거할 점이 없습니다');
+  await expect(said).toHaveText('내보낼 내용이 없습니다');
+  await page.evaluate(() => ((window as unknown as Scope).svg = '<svg/>'));
+  await exporter.getByRole('button').click();
+  await expect(said).toHaveText(/^SVG에는 배경 흐림이 포함되지 않습니다/u);
+  await setWords(page, { locale: 'en' });
+  await expect(said).not.toHaveText(/[가-힣]/u);
 });
 
 test('V162-L2 the list of fonts and the find panel follow the language', async ({ page }) => {

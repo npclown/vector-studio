@@ -9,6 +9,7 @@ import type {
 import { parseNumber } from './appearance-model.js';
 import { shortcutFor, withShortcut } from './editor-toolbar-model.js';
 import { inAutoLayout, isAbsoluteChild, isGroupLike } from './layout-model.js';
+import { EN_MESSAGES, type Messages } from './messages.js';
 
 // V-42 contract, section 2: the property panel's align and distribute buttons as a pure model.
 // Each button runs one existing arrange command (M2 contract, section 4.3) on the selection. V-151's
@@ -23,19 +24,19 @@ export type AlignButton = Readonly<{
   command: Command | null;
 }>;
 
-const ALIGNS: readonly (readonly [AlignEdge, string])[] = [
-  ['left', 'Align left'],
-  ['hcenter', 'Align horizontal centres'],
-  ['right', 'Align right'],
-  ['top', 'Align top'],
-  ['vcenter', 'Align vertical centres'],
-  ['bottom', 'Align bottom'],
-];
+const ALIGNS = [
+  'left',
+  'hcenter',
+  'right',
+  'top',
+  'vcenter',
+  'bottom',
+] as const satisfies readonly AlignEdge[];
 
-const DISTRIBUTES: readonly (readonly [DistributeAxis, string])[] = [
-  ['horizontal', 'Distribute horizontal spacing'],
-  ['vertical', 'Distribute vertical spacing'],
-];
+const DISTRIBUTES = [
+  ['horizontal', 'align.distributeHorizontal'],
+  ['vertical', 'align.distributeVertical'],
+] as const satisfies readonly (readonly [DistributeAxis, string])[];
 
 /** The containers above `node`, nearest first. */
 function ancestorsOf(document: DocumentV8, node: NodeV8): NodeV8[] {
@@ -95,30 +96,32 @@ export function alignButtons(
   document: DocumentV8,
   selection: readonly string[],
   keymap: readonly KeyBinding[],
+  messages: Messages = EN_MESSAGES,
 ): Readonly<{
   align: readonly AlignButton[];
   distribute: readonly AlignButton[];
   tidy: AlignButton | null;
 }> {
   const enabled = alignEnabled(document, selection);
+  const names = (label: string, shortcut: string | null) => ({
+    label,
+    title: withShortcut(label, shortcut),
+  });
   return {
-    align: ALIGNS.map(([edge, label]) => ({
+    align: ALIGNS.map((edge) => ({
       testId: `align-${edge}`,
-      label,
-      title: withShortcut(label, shortcutFor(keymap, 'align', { edge })),
+      ...names(messages[`align.${edge}`], shortcutFor(keymap, 'align', { edge })),
       command: enabled.align ? { type: 'alignNodes', ids: selection, edge } : null,
     })),
-    distribute: DISTRIBUTES.map(([axis, label]) => ({
+    distribute: DISTRIBUTES.map(([axis, key]) => ({
       testId: `distribute-${axis}`,
-      label,
-      title: withShortcut(label, shortcutFor(keymap, 'distribute', { axis })),
+      ...names(messages[key], shortcutFor(keymap, 'distribute', { axis })),
       command: enabled.distribute ? { type: 'distributeNodes', ids: selection, axis } : null,
     })),
     tidy: enabled.tidy
       ? {
           testId: 'tidy-up',
-          label: 'Tidy up',
-          title: withShortcut('Tidy up', shortcutFor(keymap, 'tidy')),
+          ...names(messages['align.tidy'], shortcutFor(keymap, 'tidy')),
           command: { type: 'tidyNodes', ids: selection },
         }
       : null,

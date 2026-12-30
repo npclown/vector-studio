@@ -1,6 +1,8 @@
 import { importSvgFiles, useEditor } from '@vector-studio/react';
 import { useRef, useState } from 'react';
 import { importMessages } from './import-model.js';
+import { useMessages, useMessageTable } from './locale.js';
+import { formatMessage, type Messages } from './messages.js';
 
 // V-33 SVG import contract (docs/plans/viz-v33-svg-import-contract.md), V33-U1: the Import
 // section. Its button opens a file chooser; each chosen SVG file is pasted at the viewport
@@ -11,18 +13,25 @@ import { importMessages } from './import-model.js';
  * (several allowed), imported centred on the viewport, with a status line per V33-U1.
  */
 export function ImportPanel() {
+  const t = useMessages();
+  const messages = useMessageTable();
   const editor = useEditor();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<readonly string[]>([]);
+  // Made when they are drawn, so that they follow the language.
+  const [shown, setShown] = useState<{ lines: (messages: Messages) => readonly string[] } | null>(
+    null,
+  );
 
   const run = async (files: FileList | null) => {
     if (files === null || files.length === 0) return;
     setBusy(true);
     try {
-      setMessages(importMessages(await importSvgFiles(editor, files)));
+      const outcomes = await importSvgFiles(editor, files);
+      setShown({ lines: (words) => importMessages(outcomes, words) });
     } catch (error) {
-      setMessages([`Import failed: ${error instanceof Error ? error.message : String(error)}`]);
+      const reason = error instanceof Error ? error.message : String(error);
+      setShown({ lines: (words) => [formatMessage(words['import.failed'], { reason })] });
     } finally {
       setBusy(false);
       // The same file can be chosen again.
@@ -32,7 +41,7 @@ export function ImportPanel() {
 
   return (
     <fieldset className="vs-import" data-testid="import-panel">
-      <legend>Import</legend>
+      <legend>{t('panel.import')}</legend>
       <input
         ref={input}
         type="file"
@@ -48,9 +57,9 @@ export function ImportPanel() {
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        Import SVG…
+        {t('import.button')}
       </button>
-      {messages.map((line, index) => (
+      {(shown?.lines(messages) ?? []).map((line, index) => (
         <span key={index} role="status" data-testid="import-message">
           {line}
         </span>

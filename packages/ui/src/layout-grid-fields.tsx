@@ -4,10 +4,7 @@ import { ColorWell } from './color-controls.js';
 import { Choice, ColourPair, FIELDS_STYLE, NARROW_FIELD, Row, TextField } from './fields.js';
 import {
   GRID_ALIGNS,
-  GRID_ALIGN_NAMES,
-  GRID_NUMBER_LABELS,
   GRID_TYPES,
-  GRID_TYPE_NAMES,
   addGridCommand,
   gridAlignCommand,
   gridColorCommand,
@@ -22,6 +19,8 @@ import {
   toggleGridCommand,
   type GridList,
 } from './layout-grid-model.js';
+import { useMessages, useMessageTable } from './locale.js';
+import { optionNames } from './messages.js';
 import { NUMBERS } from './number-input.js';
 
 // The controls of a list of layout grids (V38-U1), shared by the property panel's Layout grid
@@ -43,6 +42,8 @@ export function GridAddButtons({
   owner?: GridOwner;
   run: Run;
 }) {
+  const t = useMessages();
+  const types = optionNames(useMessageTable(), 'layoutGrid.type', GRID_TYPES);
   return (
     <Row>
       {GRID_TYPES.map((type) => (
@@ -51,11 +52,16 @@ export function GridAddButtons({
           type="button"
           {...(owner === undefined
             ? {}
-            : { 'aria-label': `Add ${GRID_TYPE_NAMES[type].toLowerCase()} to ${owner.label}` })}
+            : {
+                'aria-label': t('field.addTo', {
+                  kind: types[type].toLowerCase(),
+                  name: owner.label,
+                }),
+              })}
           data-testid={`${owner?.testId ?? 'layout-grid'}-add-${type}`}
           onClick={() => void run(addGridCommand(node, type))}
         >
-          + {GRID_TYPE_NAMES[type]}
+          + {types[type]}
         </button>
       ))}
     </Row>
@@ -79,7 +85,13 @@ export function GridRowFields({
   owner?: GridOwner;
   run: Run;
 }) {
-  const name = `${owner === undefined ? 'Layout grid' : `${owner.label} grid`} ${index + 1}`;
+  const t = useMessages();
+  const messages = useMessageTable();
+  const n = index + 1;
+  const name =
+    owner === undefined
+      ? t('layoutGrid.nameOf', { n })
+      : t('layoutGrid.styleNameOf', { name: owner.label, n });
   const testId = owner === undefined ? `layout-grid-${index}` : `${owner.testId}-grid-${index}`;
   const identity = `${node.id} ${index} ${JSON.stringify(grid)}`;
   const colour = colorHex(grid.color);
@@ -94,15 +106,15 @@ export function GridRowFields({
     >
       <input
         type="checkbox"
-        aria-label={`${name} visible`}
+        aria-label={t('paint.visibleOf', { name })}
         data-testid={`${testId}-visible`}
         checked={grid.visible}
         onChange={() => void send(toggleGridCommand(node, index))}
       />
       <Choice
-        label={`${name} type`}
-        caption="Type"
-        names={GRID_TYPE_NAMES}
+        label={t('paint.typeOf', { name })}
+        caption={t('field.type')}
+        names={optionNames(messages, 'layoutGrid.type', GRID_TYPES)}
         width={NARROW_FIELD}
         value={grid.type}
         options={GRID_TYPES}
@@ -110,9 +122,9 @@ export function GridRowFields({
       />
       {grid.type !== 'grid' && (
         <Choice
-          label={`${name} alignment`}
-          caption="Alignment"
-          names={GRID_ALIGN_NAMES[grid.type]}
+          label={t('layoutGrid.alignmentOf', { name })}
+          caption={t('layoutGrid.alignment')}
+          names={optionNames(messages, `layoutGrid.align.${grid.type}`, GRID_ALIGNS)}
           width={NARROW_FIELD}
           value={grid.align}
           options={GRID_ALIGNS}
@@ -122,11 +134,11 @@ export function GridRowFields({
       {gridNumberKeys(grid).map((key) => (
         <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <span aria-hidden="true" style={{ opacity: 0.6 }}>
-            {GRID_NUMBER_LABELS[key]}
+            {t(`layoutGrid.number.${key}`)}
           </span>
           <TextField
             identity={identity}
-            label={`${name} ${GRID_NUMBER_LABELS[key].toLowerCase()}`}
+            label={`${name} ${t(`layoutGrid.number.${key}`).toLowerCase()}`}
             number={gridNumberRule(grid, key)}
             value={gridNumberText(grid, key)}
             commit={(text) => send(gridNumberCommand(node, index, key, text))}
@@ -136,15 +148,15 @@ export function GridRowFields({
       <ColourPair>
         <TextField
           identity={identity}
-          label={`${name} colour`}
-          caption="Colour"
+          label={t('paint.colourOf', { name })}
+          caption={t('field.colour')}
           width={72}
           value={colour}
           commit={(hex) => send(gridColorCommand(node, index, hex))}
         />
         <ColorWell
-          label={`${name} colour picker`}
-          name={`${name} colour`}
+          label={t('paint.pickerOf', { name })}
+          name={t('paint.colourOf', { name })}
           testId={`${testId}-colour-picker`}
           target={`${node.id} ${node.layoutGrids?.length}`}
           value={colour}
@@ -154,9 +166,9 @@ export function GridRowFields({
       </ColourPair>
       <TextField
         identity={identity}
-        label={`${name} opacity`}
+        label={t('paint.opacityOf', { name })}
         number={NUMBERS.opacity}
-        caption="Opacity"
+        caption={t('field.opacity')}
         suffix="%"
         width={NARROW_FIELD}
         value={gridOpacityText(grid)}
@@ -164,8 +176,8 @@ export function GridRowFields({
       />
       <button
         type="button"
-        aria-label={`Remove ${name}`}
-        title={`Remove ${name.toLowerCase()}`}
+        aria-label={t('paint.remove', { name })}
+        title={t('paint.remove', { name: name.toLowerCase() })}
         data-testid={`${testId}-remove`}
         disabled={!removable}
         onClick={() => void run(removeGridCommand(node, index))}

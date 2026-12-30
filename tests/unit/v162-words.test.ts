@@ -43,6 +43,8 @@ import {
   EN_MESSAGES,
   EditorProvider,
   EditorToolbar,
+  ExportPanel,
+  ImportPanel,
   FindReplace,
   KO_MESSAGES,
   LOCALES,
@@ -56,7 +58,9 @@ import {
   UiLocaleProvider,
   ZoomMenu,
   formatMessage,
+  getInstanceFocus,
   importMessages,
+  setInstanceFocus,
   useMessages,
   type LayerTreeProps,
   type MessageKey,
@@ -70,6 +74,17 @@ import {
   layerTypeName,
 } from '../../packages/ui/src/layer-model.js';
 import { refusalText } from '../../packages/ui/src/property-model.js';
+import { instanceLayers } from '../../packages/ui/src/variant-model.js';
+import {
+  batchButtonLabel,
+  exportButtonLabel,
+  exportErrorText,
+  separateLabel,
+} from '../../packages/ui/src/export-model.js';
+import { EffectAddButtons, EffectRowFields } from '../../packages/ui/src/effect-fields.js';
+import { effectRows } from '../../packages/ui/src/effects-model.js';
+import { GridAddButtons, GridRowFields } from '../../packages/ui/src/layout-grid-fields.js';
+import { propertyValueCommand } from '../../packages/ui/src/component-property-model.js';
 import { PickerHost } from '../../packages/ui/src/picker-host.js';
 import { SelectionColours } from '../../packages/ui/src/selection-colours.js';
 import { shortcutGroups } from '../../packages/ui/src/shortcut-model.js';
@@ -86,7 +101,16 @@ import { PANEL_CASES, shown } from '../support/v62-panel-cases.js';
 import { autoLayout, ok } from '../support/v78-layout-documents.js';
 import { editorOn } from '../support/v122-nested.js';
 import { base } from '../support/v122-properties.js';
-import { bool, box, documentWith, fill, pathSpec, stroke, two } from '../support/v129-documents.js';
+import {
+  bool,
+  box,
+  documentWith,
+  fill,
+  pathSpec,
+  shadow,
+  stroke,
+  two,
+} from '../support/v129-documents.js';
 import { MARK, MARKED, heard, latinWords, placesOf, withDigits } from '../support/v162-words.js';
 
 // V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), section 2 and V162-A02: the
@@ -97,56 +121,81 @@ import { MARK, MARKED, heard, latinWords, placesOf, withDigits } from '../suppor
  * one of them needs its key in messages-en.ts and messages-ko.ts. A unit adds the files it converts.
  */
 const CONVERTED = [
+  'align-model.ts',
+  'align-section.tsx',
   'appearance-model.ts',
   'appearance-panel.tsx',
+  'boolean-model.ts',
+  'canvas-model.ts',
+  'canvas-panel.tsx',
   'color-controls.tsx',
   'colour-lists.ts',
   'colour-picker.tsx',
-  'fill-model.ts',
-  'gradient-model.ts',
-  'image-adjust.tsx',
-  'image-choice.ts',
-  'picker-host.tsx',
-  'selection-colours.tsx',
-  'stroke-model.ts',
-  'style-controls.tsx',
-  'styles-model.ts',
-  'styles-panel.tsx',
   'command-search-model.ts',
   'command-search.tsx',
   'component-list.tsx',
   'component-model.ts',
+  'component-properties.tsx',
+  'component-property-model.ts',
   'context-menu-model.ts',
   'context-menu.tsx',
   'editor-toolbar-model.ts',
   'editor-toolbar.tsx',
+  'effect-fields.tsx',
+  'effects-model.ts',
+  'export-model.ts',
+  'export-panel.tsx',
   'fields.tsx',
+  'fill-model.ts',
   'find-model.ts',
   'find-replace.tsx',
+  'flip-model.ts',
   'font-access.ts',
   'font-field.tsx',
   'font-model.ts',
+  'gradient-model.ts',
   'icons.tsx',
+  'image-adjust.tsx',
+  'image-choice.ts',
   'import-model.ts',
+  'import-panel.tsx',
   'label-drag.tsx',
   'layer-command-model.ts',
   'layer-model.ts',
   'layers.tsx',
+  'layout-grid-fields.tsx',
+  'layout-grid-model.ts',
+  'layout-model.ts',
   'locale.tsx',
+  'mode-model.ts',
   'nested-layers.ts',
+  'panels.tsx',
+  'path-model.ts',
+  'picker-host.tsx',
+  'property-model.ts',
+  'property-panel.tsx',
   'select-same-model.ts',
+  'selection-colours.tsx',
+  'shape-model.ts',
+  'shape-section.tsx',
   'shortcut-list.tsx',
   'shortcut-model.ts',
   'spacing-field.tsx',
   'spacing-units.ts',
+  'stroke-model.ts',
+  'style-controls.tsx',
+  'styles-model.ts',
+  'styles-panel.tsx',
   'toolbar-model.ts',
   'toolbar.tsx',
+  'variant-model.ts',
+  'zip.ts',
 ];
 
 /** What holds a word (V162-A02): L3's attributes, and the fields' and tables' names. */
 const WORDED = new Set([
   ...['aria-label', 'aria-description', 'aria-valuetext', 'title', 'placeholder', 'alt'],
-  ...['caption', 'names', 'label', 'heading', 'empty', 'legend'],
+  ...['caption', 'names', 'label', 'heading', 'empty', 'legend', 'line', 'lines'],
 ]);
 
 /** The bare words of a source file: JSX text and what is given to `WORDED`. */
@@ -239,6 +288,7 @@ describe('V162-A02 (1) no bare word in a converted file', () => {
       ["f({ label: 'tool.select' })", []],
       ["<b names={{ a: 'Left' }} />", ['Left']],
       ["f({ label: 'Left' })", ['Left']],
+      ["f({ line: (words) => words['export.nothing'] ?? 'Nothing' })", ['Nothing']],
       ["<b names={optionNames(messages, 'stroke.cap', CAPS)} label={f('cap')} />", ['cap']],
       ["<b title={t(`tool.${id}`, { unit: 'percent' })} />", ['percent']],
       ["<b title={t('tool.select')} data-testid=\"abc\">{t('tool.select')} px</b>", []],
@@ -255,6 +305,8 @@ const drawn = (editor: Editor, element: ReactNode, messages?: Partial<Messages>)
 
 /** A colour in hex, which is the same in every language. */
 const HEX = /#[0-9a-f]{6}\b/gu;
+/** That, and a file name's end and default, which stay the same in every language. */
+const FILE = /#[0-9a-f]{6}\b|\b(?:export)?\.(?:png|zip)\b/gu;
 
 /** What no language may change in `html`: the elements with their test IDs, values and styles. */
 const structure = (html: string) =>
@@ -515,16 +567,190 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     expect(heard(twoFills)).toEqual(expect.arrayContaining(['채우기', '채우기 2', '혼합 모드']));
   });
 
-  /** The Text section of the panel, whose other sections are L4's. */
+  // V162-L3: font families and weights keep their names.
+  const KEPT =
+    /\bInter\b|\b(?:Thin|(?:Extra )?[Ll]ight|Regular|Medium|Semibold|(?:Extra )?[Bb]old|Black) [1-9]00\b/gu;
+
+  /** Layers of the panel's rarer rows: modes, a mask, unseen effects, several paints. */
+  const rare = () => {
+    const size = box(0, 0, 9, 9);
+    const blur = { kind: 'backgroundBlur', visible: true, radius: 3 };
+    const variant = (id: string) => ({
+      ...{ type: 'symbol', ...box(0, 0, 20, 20), variant: { 1: id } },
+      children: { [`in${id}`]: size },
+    });
+    const document = documentWith({
+      group: {
+        ...{ type: 'group', ...box(200, 0, 40, 40), opacity: 0.5 },
+        children: { inner: { ...size, effects: [shadow({ spread: 4 }), blur] } },
+      },
+      mask: {
+        ...{ type: 'maskGroup', ...box(300, 0, 40, 40) },
+        children: { shape: pathSpec({ ...size, effects: [shadow()] }), masked: size },
+      },
+      set: {
+        ...{ type: 'symbolSet', ...box(0, 100, 50, 50) },
+        children: { small: variant('2'), large: variant('3') },
+      },
+      card: {
+        ...{ type: 'symbol', ...box(100, 100, 50, 50) },
+        children: {
+          many: { ...size, fills: [fill(1), fill(0)], stroke: stroke(1), moreStrokes: [stroke(2)] },
+          nested: { type: 'instance', symbol: 'small', ...box(0, 20, 20, 20) },
+        },
+      },
+      frame1: { type: 'frame', ...box(0, 300, 9, 9), children: {} },
+      frame2: { type: 'frame', ...box(20, 300, 9, 9), children: {} },
+      polygon: pathSpec({ ...box(0, 200, 9, 9), shape: { kind: 'polygon', sides: 5 } }),
+      use: { type: 'instance', symbol: 'card', ...box(200, 100, 50, 50) },
+    });
+    const editor = editorOn(withDigits(document));
+    ok(editor, { type: 'createVariable', name: '6', kind: 'number', value: 8 });
+    const { mode } = editor.getSnapshot().document.variables!;
+    ok(editor, { type: 'renameVariableMode', id: mode, name: '7' });
+    ok(editor, { type: 'addVariableMode', name: '8' });
+    ok(editor, { type: 'setNodeVariableMode', ids: ['frame2'], mode });
+    return editor;
+  };
+
+  /** Editors on each selection the panel has a section for. */
+  function* panelEditors(): Generator<readonly [string, Editor]> {
+    for (const [name, make] of Object.entries(PANEL_CASES)) {
+      const made = make();
+      const { document, selection } = made.getSnapshot();
+      const focus = getInstanceFocus(made);
+      const editor = editorOn(withDigits(document));
+      ok(editor, { type: 'setSelection', ids: selection });
+      if (focus !== null) setInstanceFocus(editor, focus.instance, focus.layer);
+      yield [name, editor];
+    }
+    const components = editorOn(withDigits(base()));
+    // A value of a nested instance, which its own Reset clears.
+    ok(components, propertyValueCommand('big', 'btn', 'b', false));
+    for (const [name, editor] of [
+      ['components', components],
+      ['shapes', layered()],
+      ['rare', rare()],
+    ] as const) {
+      const { nodes } = editor.getSnapshot().document;
+      const ids = Object.keys(nodes);
+      const picks = [
+        ...[[], ...ids.map((id) => [id])],
+        ...ids.slice(1).map((id, at) => [ids[at]!, id]),
+      ];
+      for (const pick of picks) {
+        if (!editor.execute({ type: 'setSelection', ids: pick }).ok) continue;
+        yield [`${name}: ${pick.join()}`, editor];
+        if (pick.length !== 1 || nodes[pick[0]!]!.type !== 'instance') continue;
+        for (const { id } of instanceLayers(editor.getSnapshot().document, pick[0]!)) {
+          setInstanceFocus(editor, pick[0]!, id);
+          yield [`${name}: ${pick[0]} at ${id}`, editor];
+        }
+      }
+    }
+  }
+
+  it('in the property panel, Export, Import and the styles, for every selection', () => {
+    // Each word is its key, so what is drawn names the keys it reads.
+    const KEYS = Object.fromEntries(
+      Object.keys(EN_MESSAGES).map((key) => [
+        key,
+        `${key} ${placesOf(EN_MESSAGES[key as MessageKey]).join(' ')}`,
+      ]),
+    ) as unknown as Messages;
+    const read = new Set<string>();
+    const look = (name: string, editor: Editor, element: ReactNode) => {
+      const words = heard(drawn(editor, element, MARKED));
+      const bare = words.filter(
+        (word) => latinWords(word.replace(FILE, '').replace(KEPT, '')).length > 0,
+      );
+      expect(bare, name).toEqual([]);
+      expect(structure(drawn(editor, element, KO_MESSAGES)), name).toEqual(
+        structure(drawn(editor, element)),
+      );
+      for (const [key] of drawn(editor, element, KEYS).matchAll(/[a-zA-Z]+(?:\.[a-zA-Z]+)+/gu)) {
+        read.add(key);
+      }
+    };
+    for (const [name, editor] of panelEditors()) {
+      for (const part of [PropertyPanel, ExportPanel, ImportPanel, StylesPanel]) {
+        look(name, editor, createElement(part));
+      }
+    }
+    // The fields of an effect style and a grid style, which the Styles panel opens on a press.
+    const RED = { r: 1, g: 0, b: 0, a: 1 };
+    const grids = [{ type: 'grid', visible: true, color: RED, size: 8 }] as const;
+    const effects = [shadow({ spread: 0 })] as unknown as NodeV8['effects'];
+    const of = { owner: { label: '1', testId: 'x' }, run: () => true };
+    const holders = [{ id: '1', effects }];
+    const node = { id: '1', layoutGrids: grids };
+    for (const element of [
+      createElement(EffectAddButtons, { ...of, nodes: holders, offered: ['dropShadow'] }),
+      createElement(EffectRowFields, {
+        ...{ ...of, nodes: holders, row: effectRows(holders)[0]!, offered: ['dropShadow'] },
+      }),
+      createElement(GridAddButtons, { ...of, node }),
+      createElement(GridRowFields, { ...of, node, grid: grids[0], index: 0 }),
+    ]) {
+      look('a style', editorOn(base()), createElement(PickerHost, null, element));
+    }
+
+    // Every word of the panel is read, but for these.
+    const elsewhere = [
+      // Shown after a press; the next test and the browser test look at them, at the ZIP file's only the
+      // source test above.
+      ...['path.simplifyNote', 'export.artboards', 'export.nothing', 'export.failed'],
+      ...['export.pdfTooLarge', 'export.imageTooLarge', 'export.zipTooLarge'],
+      // A path of one point, and a flip of a layer whose type an extension draws.
+      ...['path.points.one', 'transform.flipNote'],
+    ];
+    const NOTICES = /^(?:import\.(?!button)|export\.svgWithoutBlur|boolean\.(?:failed|tooLarge))/u;
+    const PARTS =
+      /^(?:panel|field|gaps|transform|fontSize|layer|mode|arc|line|constraint|boolean|path|autoLayout|placement|sizing|property|variant|instance|effects|layoutGrid|canvas|import|export)\./u;
+    const unread = Object.keys(EN_MESSAGES).filter(
+      (key) => PARTS.test(key) && !NOTICES.test(key) && !read.has(key),
+    );
+    expect(unread.sort()).toEqual(elsewhere.sort());
+  }, 30_000);
+
+  it('in what Export says', () => {
+    const say = (messages: Messages) => [
+      exportButtonLabel([], '1', messages),
+      exportButtonLabel(['a'], '1', messages),
+      exportButtonLabel(['a', 'b'], '1', messages),
+      separateLabel([], messages),
+      separateLabel(['a'], messages),
+      batchButtonLabel([], 2, messages),
+      batchButtonLabel(['a'], 2, messages),
+      exportErrorText(new Error('1'), 'png', 2, undefined, messages),
+      exportErrorText(new RangeError('no word of it is shown'), 'pdf', 2, '3', messages),
+      exportErrorText(new RangeError('no word of it is shown'), 'jpg', 2, '3', messages),
+    ];
+    for (const line of say(MARKED)) {
+      expect(line).toContain(MARK);
+      expect(latinWords(line)).toEqual([]);
+    }
+    expect(say(KO_MESSAGES)).toEqual([
+      '페이지 내보내기: 1',
+      '내보내기: 1',
+      '레이어 2개 내보내기',
+      '아트보드마다 따로 내보내기',
+      '레이어마다 따로 내보내기',
+      '아트보드 2개 내보내기',
+      '레이어 2개 내보내기',
+      '내보내기 실패: 1',
+      'PDF로 만들기에는 너무 큽니다: 3',
+      '2x 배율에서는 이미지가 너무 큽니다: 3',
+    ]);
+  });
+
+  /** The Text section of the panel. */
   const textSection = (editor: Editor, messages: Messages = EN_MESSAGES) => {
     const html = drawn(editor, createElement(PropertyPanel), messages);
     const start = html.indexOf(`<legend>${messages['textPanel.title']}</legend>`);
     expect(start).toBeGreaterThan(0);
     return html.slice(start, html.indexOf('</fieldset>', start));
   };
-  // V162-L3: font families and weights keep their names. The variable button of the size is L4's.
-  const KEPT =
-    /\bInter\b|\b(?:Thin|(?:Extra )?[Ll]ight|Regular|Medium|Semibold|(?:Extra )?[Bb]old|Black) [1-9]00\b|^Font size variable$/gu;
 
   it('in the Text section, for one text, several and one not yet made', () => {
     const RED = { r: 1, g: 0, b: 0, a: 1 };

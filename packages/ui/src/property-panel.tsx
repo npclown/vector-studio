@@ -36,40 +36,29 @@ import {
   leadGradient,
   paintForKind,
   paintKind,
+  paintKindNames,
   parseNumber,
   GRADIENT_KINDS,
-  PAINT_KIND_NAMES,
-  paintKindNames,
   type Common,
   type PaintKind,
 } from './appearance-model.js';
 import {
-  BOOLEAN_OPS,
   booleanActions,
   booleanCommand,
+  booleanOps,
   booleanSign,
   booleanTarget,
   flattenAction,
 } from './boolean-model.js';
 import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
-import {
-  BACKGROUND_BLUR_NESTED_NOTE,
-  backgroundBlurNested,
-  spreadIgnored,
-  SPREAD_IGNORED_NOTE,
-  effectRows,
-  isMaskSource,
-} from './effects-model.js';
+import { backgroundBlurNested, spreadIgnored, effectRows, isMaskSource } from './effects-model.js';
 import { shortcutFor, withShortcut } from './editor-toolbar-model.js';
 import { GridAddButtons, GridRowFields } from './layout-grid-fields.js';
 import { layoutGridTarget, type GridHolder } from './layout-grid-model.js';
 import {
-  ALIGN_LABELS,
   COUNTER_ALIGNS,
   PADDING_SIDES,
-  PLACEMENT_LABELS,
   PRIMARY_ALIGNS,
-  SIZING_LABELS,
   autoLayoutSection,
   gapCommand,
   inAutoLayout,
@@ -101,11 +90,11 @@ import {
 } from './appearance-panel.js';
 import { AlignSection } from './align-section.js';
 import { lockedInTree } from './layer-command-model.js';
-import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
+import { flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
 import { useMessages, useMessageTable } from './locale.js';
-import { optionNames } from './messages.js';
-import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
+import { optionNames, type MessageKey, type Messages } from './messages.js';
+import { pathActions } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, textEditButton } from './color-controls.js';
 import {
@@ -129,8 +118,6 @@ import { DefinitionsSection, ReferencesSection, ValuesSection } from './componen
 import { FontField } from './font-field.js';
 import {
   ARROWS,
-  ARROW_NAMES,
-  CONSTRAINT_NAMES,
   CONSTRAINTS,
   MAX_LINES_RANGE,
   maxLinesText,
@@ -262,7 +249,7 @@ import {
 /** Runs one command; false when the editor refused it (the panel shows its code). */
 type Run = (command: Command) => boolean;
 
-/** The short visible label before each transform field (the accessible name stays the label). */
+/** The short sign before each transform field, the same in every language; its name says more. */
 const TRANSFORM_PREFIX: Readonly<Record<TransformKey, string>> = {
   x: 'X',
   y: 'Y',
@@ -282,7 +269,13 @@ const FLIP_BUTTON = {
 } as const;
 
 /** What a field needs for its variable button (V147-U1); the button's test ID names the chip too. */
-type BoundField = Readonly<{ bindingKey: BindingKey; label: string; testId: string; name: string }>;
+type BoundField = Readonly<{
+  bindingKey: BindingKey;
+  /** The messages that name the button, and the field before its chip. */
+  label: MessageKey;
+  testId: string;
+  name: MessageKey;
+}>;
 
 /** V147-U1: the button at the end of a field that binds it to a variable. */
 const VariableButton = ({
@@ -297,7 +290,7 @@ const VariableButton = ({
   <RowBinding
     {...rest}
     bindingKey={bindingKey}
-    label={label}
+    label={useMessages()(label)}
     testId={testId}
     buttonTestId={testId}
     chip={false}
@@ -313,46 +306,61 @@ const VariableChips = ({
   fields: readonly BoundField[];
   binder: Binder;
   nodes: readonly NodeV8[];
-}) => (
-  <BindingLine
-    fields={fields.map(({ bindingKey, testId, name }) => ({
-      name,
-      testId,
-      state: bindingState(binder.tables, nodes, bindingKey),
-    }))}
-  />
-);
+}) => {
+  const t = useMessages();
+  const messages = useMessageTable();
+  return (
+    <BindingLine
+      fields={fields.map(({ bindingKey, testId, name }) => ({
+        name: t(name),
+        testId,
+        state: bindingState(binder.tables, nodes, bindingKey, messages),
+      }))}
+    />
+  );
+};
 
 const SIZE_VARIABLES: Readonly<Partial<Record<TransformKey, BoundField>>> = {
-  width: { bindingKey: 'width', label: 'Width variable', testId: 'bind-width', name: 'W' },
-  height: { bindingKey: 'height', label: 'Height variable', testId: 'bind-height', name: 'H' },
+  width: {
+    bindingKey: 'width',
+    label: 'transform.widthVariable',
+    testId: 'bind-width',
+    name: 'transform.width',
+  },
+  height: {
+    bindingKey: 'height',
+    label: 'transform.heightVariable',
+    testId: 'bind-height',
+    name: 'transform.height',
+  },
 };
 const GAP_VARIABLE: BoundField = {
   bindingKey: 'gap',
-  label: 'Gap variable',
+  label: 'autoLayout.gapVariable',
   testId: 'bind-gap',
-  name: 'Gap',
+  name: 'autoLayout.gap',
 };
 const PADDING_VARIABLES = PADDING_SIDES.map((side): BoundField => {
   const name = `${side[0]!.toUpperCase()}${side.slice(1)}` as Capitalize<typeof side>;
+  const label = `autoLayout.paddingVariable.${side}` as const;
   return {
     bindingKey: `padding${name}`,
-    label: `Padding ${side} variable`,
+    label,
     testId: `bind-padding-${side}`,
-    name: name[0]!,
+    name: `autoLayout.side.${side}`,
   };
 });
 const FONT_SIZE_VARIABLE: BoundField = {
   bindingKey: 'fontSize',
-  label: 'Font size variable',
+  label: 'fontSize.variable',
   testId: 'bind-font-size',
-  name: 'Size',
+  name: 'styles.size',
 };
 const VISIBLE_VARIABLE: BoundField = {
   bindingKey: 'visible',
-  label: 'Visible variable',
+  label: 'layer.visibleVariable',
   testId: 'bind-visible',
-  name: 'visible',
+  name: 'field.visible',
 };
 
 function TransformSection({
@@ -378,19 +386,22 @@ function TransformSection({
   // V-25 slice 9: X and Y, W and H, then the rotation, in a two-column grid (Figma), each with a
   // short visible label; values are the selection box's, editable for several nodes too.
   // V53-U2: the note lasts until the selection changes, cleared during render as in AlignSection.
+  const t = useMessages();
+  const messages = useMessageTable();
   const key = JSON.stringify(selection);
   const [note, setNote] = useState({ selection: key, shown: false });
   if (note.selection !== key) setNote({ selection: key, shown: false });
   const clip = clipSection(nodes);
   const sized = nodes.every(takesSizeVariable);
   return (
-    <Section legend="Transform">
+    <Section legend={t('panel.transform')}>
       <div data-testid="transform-grid" style={GRID_STYLE}>
-        {TRANSFORM_FIELDS.map(({ key, label }) => {
+        {TRANSFORM_FIELDS.map(({ key }) => {
+          const label = t(`transform.${key}`);
           const field = (
             <label
               style={{ ...GRID_CELL, flex: 1 }}
-              title={label === 'Rotation' ? 'Rotation (degrees)' : label}
+              title={key === 'rotation' ? t('transform.rotationTitle') : label}
             >
               <span aria-hidden="true" style={{ width: 12, opacity: 0.6, textAlign: 'center' }}>
                 {TRANSFORM_PREFIX[key]}
@@ -435,7 +446,7 @@ function TransformSection({
           );
         })}
         <div data-testid="flip-buttons" style={{ display: 'flex', gap: 2 }}>
-          {flipActions(selection, keymap).map(({ id, label, shortcut, command }) => (
+          {flipActions(selection, keymap, messages).map(({ id, label, shortcut, command }) => (
             <button
               key={id}
               type="button"
@@ -457,7 +468,7 @@ function TransformSection({
         <label style={{ display: 'block', marginTop: 6 }}>
           <input
             type="checkbox"
-            aria-label="Clip content"
+            aria-label={t('transform.clip')}
             data-testid="clip-content"
             data-mixed={clip.clips.state === 'one' ? undefined : 'true'}
             ref={(input) => {
@@ -466,12 +477,12 @@ function TransformSection({
             checked={clip.clips.state === 'one' && clip.clips.value}
             onChange={() => void run(clipCommand(clip))}
           />{' '}
-          Clip content
+          {t('transform.clip')}
         </label>
       )}
       {note.shown && (
         <p data-testid="flip-note" role="status" style={{ margin: '6px 0 0', opacity: 0.7 }}>
-          {FLIP_NOTE}
+          {t('transform.flipNote')}
         </p>
       )}
     </Section>
@@ -480,6 +491,7 @@ function TransformSection({
 
 /** The first line of the section "Layer" (V146-O2). */
 function NameRow({ nodes, run, binder }: { nodes: readonly NodeV8[]; run: Run; binder: Binder }) {
+  const t = useMessages();
   const only = nodes.length === 1 ? nodes[0]! : null;
   const name = commonOf(nodes, (node) => node.name);
   const visible = commonOf(nodes, (node) => node.visible);
@@ -492,8 +504,8 @@ function NameRow({ nodes, run, binder }: { nodes: readonly NodeV8[]; run: Run; b
       <Row beside>
         <TextField
           identity={fieldIdentity(nodes)}
-          label="Name"
-          caption="Name"
+          label={t('field.name')}
+          caption={t('field.name')}
           beside
           value={name.state === 'one' ? name.value : null}
           disabled={only === null}
@@ -503,7 +515,7 @@ function NameRow({ nodes, run, binder }: { nodes: readonly NodeV8[]; run: Run; b
           <input
             ref={box}
             type="checkbox"
-            aria-label="Visible"
+            aria-label={t('field.visibleTitle')}
             checked={visible.state === 'one' && visible.value}
             disabled={only === null}
             onChange={() => {
@@ -512,7 +524,7 @@ function NameRow({ nodes, run, binder }: { nodes: readonly NodeV8[]; run: Run; b
               }
             }}
           />{' '}
-          visible
+          {t('field.visible')}
         </label>
         <VariableButton field={VISIBLE_VARIABLE} binder={binder} nodes={nodes} />
       </Row>
@@ -526,14 +538,15 @@ function NameRow({ nodes, run, binder }: { nodes: readonly NodeV8[]; run: Run; b
  * a `:`, so none is taken for "Auto" or "Mixed".
  */
 function VariableModeSection({ row, run }: { row: VariableModeRow; run: Run }) {
+  const t = useMessages();
   const mixed = row.value.state === 'mixed';
   return (
-    <Section legend="Mode">
+    <Section legend={t('panel.mode')}>
       <Row end>
-        <Captioned caption="Variable mode">
+        <Captioned caption={t('mode.variable')}>
           <select
             style={MENU_STYLE}
-            aria-label="Variable mode"
+            aria-label={t('mode.variable')}
             data-testid="variable-mode"
             data-mixed={mixed ? 'true' : undefined}
             value={
@@ -550,7 +563,7 @@ function VariableModeSection({ row, run }: { row: VariableModeRow; run: Run }) {
           >
             {mixed && (
               <option value="mixed" disabled>
-                Mixed
+                {t('field.mixedTitle')}
               </option>
             )}
             <option value="auto">{row.auto}</option>
@@ -567,17 +580,19 @@ function VariableModeSection({ row, run }: { row: VariableModeRow; run: Run }) {
 }
 
 function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const lines = lineNodes(nodes);
   const only = nodes.length === 1 ? lines[0] : undefined;
   return (
-    <Section legend="Line">
+    <Section legend={t('panel.line')}>
       <Row end>
         {(['startArrow', 'endArrow'] as const).map((key) => (
           <Choice
             key={key}
-            label={key === 'startArrow' ? 'Start arrow' : 'End arrow'}
-            caption={key === 'startArrow' ? 'Start arrow' : 'End arrow'}
-            names={ARROW_NAMES}
+            label={t(`line.${key}`)}
+            caption={t(`line.${key}`)}
+            names={optionNames(messages, 'line.arrow', ARROWS)}
             value={choiceOf(commonOf(lines, (line) => line[key]))}
             options={ARROWS}
             disabled={only === undefined}
@@ -604,17 +619,19 @@ function ConstraintSection({
   editable: boolean;
   run: Run;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const only = editable ? nodes[0] : undefined;
   return (
-    <Section legend="Constraints">
+    <Section legend={t('panel.constraints')}>
       <Row end>
         {(['horizontal', 'vertical'] as const satisfies readonly (keyof Constraints)[]).map(
           (axis) => (
             <Choice
               key={axis}
-              label={axis === 'horizontal' ? 'Horizontal constraint' : 'Vertical constraint'}
-              caption={axis === 'horizontal' ? 'Horizontal' : 'Vertical'}
-              names={CONSTRAINT_NAMES[axis]}
+              label={t(`constraint.${axis}Of`)}
+              caption={t(`constraint.${axis}`)}
+              names={optionNames(messages, `constraint.${axis}`, CONSTRAINTS)}
               value={choiceOf(commonOf(nodes, (node) => node.constraints[axis]))}
               options={CONSTRAINTS}
               disabled={only === undefined}
@@ -1263,7 +1280,7 @@ function SymbolSection({
 }: {
   document: DocumentV8;
   selection: readonly string[];
-  runAction: (action: PropertyAction) => void;
+  runAction: (action: Omit<PropertyAction, 'label'>) => void;
 }) {
   const activePage = useActivePage();
   const components = useMemo(() => componentRows(document, activePage), [document, activePage]);
@@ -1271,12 +1288,14 @@ function SymbolSection({
     () => Object.fromEntries(components.map((row) => [row.id, row.label])),
     [components],
   );
-  const section = symbolSection(document, selection);
+  const t = useMessages();
+  const messages = useMessageTable();
+  const section = symbolSection(document, selection, messages);
   if (section === null) return null;
-  const resetAll = resetAllAction(selection[0]!);
+  const resetAll = resetAllAction(selection[0]!, messages);
   if (section.kind === 'source') {
     return (
-      <Section legend="Main component">
+      <Section legend={t('panel.mainComponent')}>
         <Row>
           <ActionButton action={section.create} onRun={() => runAction(section.create)} />
         </Row>
@@ -1285,19 +1304,18 @@ function SymbolSection({
   }
   const instance = selection[0]!;
   return (
-    <Section legend="Instance">
+    <Section legend={t('panel.instance')}>
       {/* V101-S1: the instance's component; another one swaps it. */}
       <Row>
         <Choice
-          label="Instance component"
-          caption="Component"
+          label={t('instance.component')}
+          caption={t('panel.component')}
           value={componentOfInstance(document, instance)}
           options={components.map((row) => row.id)}
           names={labels}
           format={(id) => labels[id] ?? id}
           onChange={(symbol) =>
             runAction({
-              label: 'Swap component',
               command: swapInstanceCommand(instance, symbol),
               selectResult: false,
             })
@@ -1331,7 +1349,7 @@ function EffectsSection({
   through,
   run,
   binder = null,
-  legend = 'Effects',
+  legend,
 }: {
   document: DocumentV8;
   nodes: readonly NodeV8[];
@@ -1343,25 +1361,27 @@ function EffectsSection({
   /** V-37: "Layer effects" for the focused layer of an instance. */
   legend?: string;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const masked = nodes.some((node) => isMaskSource(document, node));
   const rows = effectRows(nodes);
   // The kinds the host projects (V-36 contract, section 6).
   const offered = useEditorQuery({ type: 'effectKinds' });
   return (
-    <Section legend={legend}>
+    <Section legend={legend ?? t('panel.effects')}>
       {binder !== null && (
         <Row>
           <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7 }}>
-            Effect style
+            {t('effects.style')}
           </span>
           <RowBinding
             binder={binder}
             nodes={nodes}
             bindingKey="effectStyle"
-            label="Effect style"
+            label={t('effects.style')}
             testId="effect-style"
             disabled={masked}
-            {...effectStyleActions(binder.tables, nodes)}
+            {...effectStyleActions(binder.tables, nodes, messages)}
           />
         </Row>
       )}
@@ -1376,7 +1396,7 @@ function EffectsSection({
       />
       {masked && (
         <p data-testid="effects-mask-note" style={{ margin: '4px 0', opacity: 0.7 }}>
-          A mask uses its shape only, so its effects do not show
+          {t('effects.maskNote')}
         </p>
       )}
       {rows.map((row) => (
@@ -1395,7 +1415,7 @@ function EffectsSection({
               data-testid={`effect-${row.index}-spread-note`}
               style={{ margin: '0 0 4px', opacity: 0.7 }}
             >
-              {SPREAD_IGNORED_NOTE}
+              {t('effects.spreadNote')}
             </p>
           )}
           {/* V-36 section 5.3: a nested background blur does not show. */}
@@ -1404,7 +1424,7 @@ function EffectsSection({
               data-testid={`effect-${row.index}-nested-note`}
               style={{ margin: '0 0 4px', opacity: 0.7 }}
             >
-              {BACKGROUND_BLUR_NESTED_NOTE}
+              {t('effects.nestedNote')}
             </p>
           )}
         </Fragment>
@@ -1460,27 +1480,33 @@ function AutoLayoutSection({
   binder: Binder;
   execute: (command: Command) => CommandResult;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const identity = fieldIdentity(state.holders);
   const frames = state.frames.map((node) => node.id);
   if (state.holders.length === 0) {
+    const shortcut = shortcutFor(keymap, 'addAutoLayout');
     return (
-      <Section legend="Auto layout">
+      <Section legend={t('panel.autoLayout')}>
         <button
           type="button"
           data-testid="auto-layout-add"
-          title={withShortcut('Add auto layout', shortcutFor(keymap, 'addAutoLayout'))}
+          title={withShortcut(t('menu.addAutoLayout'), shortcut)}
           onClick={() => void runAddAutoLayout(execute, frames)}
         >
-          + Auto layout
+          {t('autoLayout.add')}
         </button>
       </Section>
     );
   }
+  const removeShortcut = shortcutFor(keymap, 'removeAutoLayout');
+  const aligns = optionNames(messages, 'autoLayout.align', PRIMARY_ALIGNS);
   const select = <T extends string>(
     label: string,
     testId: string,
     value: Common<T>,
     options: readonly T[],
+    names: Readonly<Record<T, string>>,
     patch: (value: T) => Partial<AutoLayout>,
   ) => (
     <Captioned caption={label}>
@@ -1496,22 +1522,22 @@ function AutoLayoutSection({
       >
         {value.state !== 'one' && (
           <option value="" disabled>
-            mixed
+            {t('field.mixed')}
           </option>
         )}
         {options.map((option) => (
           <option key={option} value={option}>
-            {ALIGN_LABELS[option] ?? option}
+            {names[option]}
           </option>
         ))}
       </select>
     </Captioned>
   );
   return (
-    <Section legend="Auto layout">
+    <Section legend={t('panel.autoLayout')}>
       <Row>
         <Toggle
-          label="Direction"
+          label={t('autoLayout.direction')}
           value={state.direction}
           options={[
             { value: 'horizontal', text: '→', testId: 'auto-layout-horizontal' },
@@ -1520,12 +1546,13 @@ function AutoLayoutSection({
           run={(direction) => void run(layoutPatchCommand(state, { direction }))}
         />
         <label style={{ ...GRID_CELL, flex: 1 }}>
-          <span aria-hidden="true" style={{ opacity: 0.6 }}>
-            Gap
+          {/* One line, as a caption: a Korean word can break between any two syllables. */}
+          <span aria-hidden="true" style={{ opacity: 0.6, whiteSpace: 'nowrap' }}>
+            {t('autoLayout.gap')}
           </span>
           <TextField
             identity={identity}
-            label="Gap"
+            label={t('autoLayout.gap')}
             number={NUMBERS.gap}
             value={commonText(state.gap)}
             inputStyle={GRID_INPUT}
@@ -1539,8 +1566,8 @@ function AutoLayoutSection({
         <button
           type="button"
           data-testid="auto-layout-remove"
-          aria-label="Remove auto layout"
-          title={withShortcut('Remove auto layout', shortcutFor(keymap, 'removeAutoLayout'))}
+          aria-label={t('menu.removeAutoLayout')}
+          title={withShortcut(t('menu.removeAutoLayout'), removeShortcut)}
           onClick={() =>
             void run({ type: 'removeAutoLayout', ids: state.holders.map((node) => node.id) })
           }
@@ -1554,7 +1581,7 @@ function AutoLayoutSection({
           <label>
             <input
               type="checkbox"
-              aria-label="Wrap"
+              aria-label={t('autoLayout.wrap')}
               data-testid="auto-layout-wrap"
               data-mixed={state.wrap.state === 'one' ? undefined : 'true'}
               ref={(input) => {
@@ -1565,16 +1592,16 @@ function AutoLayoutSection({
                 void run(layoutPatchCommand(state, { wrap: event.currentTarget.checked }))
               }
             />{' '}
-            Wrap
+            {t('autoLayout.wrap')}
           </label>
           {state.lineGap !== null && (
             <label style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <span aria-hidden="true" style={{ opacity: 0.6 }}>
-                Line gap
+                {t('autoLayout.lineGap')}
               </span>
               <TextField
                 identity={identity}
-                label="Line gap"
+                label={t('autoLayout.lineGap')}
                 number={NUMBERS.gap}
                 value={commonText(state.lineGap)}
                 commit={(text) => {
@@ -1592,11 +1619,11 @@ function AutoLayoutSection({
             <div style={GRID_CELL}>
               <label style={{ ...GRID_CELL, flex: 1 }}>
                 <span aria-hidden="true" style={{ width: 12, opacity: 0.6, textAlign: 'center' }}>
-                  {side[0]!.toUpperCase()}
+                  {t(`autoLayout.side.${side}`)}
                 </span>
                 <TextField
                   identity={identity}
-                  label={`Padding ${side}`}
+                  label={t(`autoLayout.padding.${side}`)}
                   number={NUMBERS.padding}
                   inputStyle={GRID_INPUT}
                   value={commonText(state.padding[index]!)}
@@ -1624,17 +1651,19 @@ function AutoLayoutSection({
       </div>
       <Row>
         {select(
-          'Main alignment',
+          t('autoLayout.mainAlign'),
           'auto-layout-primary',
           state.primaryAlign,
           PRIMARY_ALIGNS,
+          aligns,
           (primaryAlign) => ({ primaryAlign }),
         )}
         {select(
-          'Cross alignment',
+          t('autoLayout.crossAlign'),
           'auto-layout-counter',
           state.counterAlign,
           COUNTER_ALIGNS,
+          aligns,
           (counterAlign) => ({ counterAlign }),
         )}
       </Row>
@@ -1652,12 +1681,13 @@ function PlacementSection({
   value: Common<Placement>;
   run: Run;
 }) {
+  const t = useMessages();
   return (
-    <Section legend="Position in layout">
-      <Captioned caption="Placement">
+    <Section legend={t('panel.placement')}>
+      <Captioned caption={t('placement.title')}>
         <select
           style={MENU_STYLE}
-          aria-label="Placement"
+          aria-label={t('placement.title')}
           data-testid="layout-placement"
           data-mixed={value.state === 'one' ? undefined : 'true'}
           value={value.state === 'one' ? value.value : ''}
@@ -1667,12 +1697,12 @@ function PlacementSection({
         >
           {value.state !== 'one' && (
             <option value="" disabled>
-              mixed
+              {t('field.mixed')}
             </option>
           )}
           {(['auto', 'absolute'] as const).map((choice) => (
             <option key={choice} value={choice}>
-              {PLACEMENT_LABELS[choice]}
+              {t(`placement.${choice}`)}
             </option>
           ))}
         </select>
@@ -1719,15 +1749,17 @@ function LimitFields({
  * nodes that count as fixed under it (groups, rotated nodes, zero-size paths).
  */
 function SizingSelects({ state, run }: { state: ResizingState; run: Run }) {
+  const t = useMessages();
   return (
     <Row>
       {(['horizontal', 'vertical'] as const).map((axis) => {
         const { value, choices } = state[axis];
+        const size = axis === 'horizontal' ? 'width' : 'height';
         return (
-          <Captioned key={axis} caption={axis === 'horizontal' ? 'Width' : 'Height'}>
+          <Captioned key={axis} caption={t(`sizing.${size}`)}>
             <select
               style={MENU_STYLE}
-              aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
+              aria-label={t(`sizing.${size}Of`)}
               data-testid={`resizing-${axis}`}
               data-mixed={value.state === 'one' ? undefined : 'true'}
               value={value.state === 'one' ? value.value : ''}
@@ -1743,12 +1775,12 @@ function SizingSelects({ state, run }: { state: ResizingState; run: Run }) {
             >
               {value.state !== 'one' && (
                 <option value="" disabled>
-                  mixed
+                  {t('field.mixed')}
                 </option>
               )}
               {choices.map((choice) => (
                 <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
-                  {SIZING_LABELS[choice.value]}
+                  {t(`sizing.${choice.value}`)}
                 </option>
               ))}
             </select>
@@ -1769,25 +1801,27 @@ function SetSection({
   document: DocumentV8;
   set: NonNullable<ReturnType<typeof selectedSet>>;
   run: Run;
-  runAction: (action: PropertyAction) => void;
+  runAction: (action: Omit<PropertyAction, 'label'>) => void;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const properties = setProperties(document, set);
-  const addVariant = addVariantAction(document, set);
+  const addVariant = addVariantAction(document, set, null, messages);
   // A rename or a removal rewrites the variants, so the field drafts reset with their values.
   const identity = `${set.id} ${JSON.stringify(properties)}`;
   return (
-    <Section legend="Properties">
+    <Section legend={t('panel.properties')}>
       {properties.map((property, index) => (
         <div
           key={property.name}
           role="group"
-          aria-label={`Property ${property.name}`}
+          aria-label={t('property.value', { name: property.name })}
           style={FIELDS_STYLE}
         >
           <TextField
             identity={identity}
-            label={`Property ${index + 1} name`}
-            caption="Name"
+            label={t('variant.propertyName', { n: index + 1 })}
+            caption={t('field.name')}
             value={property.name}
             commit={(text) => {
               const command = renamePropertyCommand(document, set, property.name, text);
@@ -1799,7 +1833,7 @@ function SetSection({
           </span>
           <button
             type="button"
-            aria-label={`Remove property ${property.name}`}
+            aria-label={t('variant.removeProperty', { name: property.name })}
             disabled={properties.length < 2}
             onClick={() => {
               const command = removePropertyCommand(document, set, property.name);
@@ -1812,7 +1846,7 @@ function SetSection({
       ))}
       <Row>
         <button type="button" onClick={() => void run(addPropertyCommand(document, set))}>
-          Add property
+          {t('property.add')}
         </button>
         {addVariant !== null && (
           <ActionButton action={addVariant} onRun={() => runAction(addVariant)} />
@@ -1832,16 +1866,17 @@ function VariantFieldsSection({
   selection: readonly string[];
   run: Run;
 }) {
+  const t = useMessages();
   const section = variantFields(document, selection);
   if (section === null) return null;
   return (
-    <Section legend="Variant properties">
+    <Section legend={t('panel.variantProperties')}>
       {section.fields.map((field) => (
         <label key={field.name} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <span style={{ minWidth: 60 }}>{field.name}</span>
           <TextField
             identity={section.id}
-            label={`Variant ${field.name}`}
+            label={t('variant.of', { name: field.name })}
             value={field.value}
             commit={(text) => {
               const command = variantValueCommand(document, section.id, field.name, text);
@@ -1864,14 +1899,15 @@ function InstanceVariantSection({
   id: string;
   run: Run;
 }) {
+  const t = useMessages();
   const dropdowns = variantDropdowns(document, id);
   if (dropdowns === null) return null;
   return (
-    <Section legend="Variant">
+    <Section legend={t('panel.variant')}>
       {dropdowns.map((dropdown) => (
         <VariantMenu
           key={dropdown.name}
-          label={`Variant ${dropdown.name}`}
+          label={t('variant.of', { name: dropdown.name })}
           dropdown={dropdown}
           choose={(value) => void run(instanceVariantCommand(id, dropdown.name, value))}
         />
@@ -1925,6 +1961,7 @@ function InstanceLayersSection({
   focus: InstanceFocus | null;
 }) {
   const editor = useEditor();
+  const t = useMessages();
   const [opened, setOpened] = useState<Readonly<Record<string, boolean>>>({});
   const focusedLayer = focus?.instance === id ? focus.layer : null;
   // A focus inside a nested instance opens the rows above it, which can be closed again.
@@ -1940,7 +1977,7 @@ function InstanceLayersSection({
   const rows = instanceLayers(document, id, open);
   if (rows.length === 0) return null;
   return (
-    <Section legend="Layers">
+    <Section legend={t('panel.layers')}>
       <div data-testid="instance-layers" style={{ display: 'flex', flexDirection: 'column' }}>
         {rows.map((row) => {
           const focused = focusedLayer === row.id;
@@ -1952,7 +1989,7 @@ function InstanceLayersSection({
               data-testid={`instance-layer-${name}`}
               data-overridden={row.overridden ? 'true' : undefined}
               aria-pressed={focused}
-              aria-label={row.overridden ? `${row.name} (overridden)` : row.name}
+              aria-label={row.overridden ? t('instance.overridden', { name: row.name }) : row.name}
               style={{
                 textAlign: 'left',
                 ...(row.open === undefined
@@ -1983,7 +2020,7 @@ function InstanceLayersSection({
                 style={{ width: TOGGLE_WIDTH, minWidth: 0, padding: 0 }}
                 data-testid={`instance-layer-toggle-${name}`}
                 aria-expanded={row.open}
-                aria-label={`Layers of ${row.name}`}
+                aria-label={t('instance.layersOf', { name: row.name })}
                 onClick={() => setOpened({ ...opened, [row.id]: row.open !== true })}
               >
                 {row.open ? '▾' : '▸'}
@@ -2018,27 +2055,27 @@ function NestedInstanceSection({
   id: string;
   layer: string;
   run: Run;
-  runAction: (action: PropertyAction) => void;
+  runAction: (action: Omit<PropertyAction, 'label'>) => void;
 }) {
   const activePage = useActivePage();
   const components = useMemo(() => componentRows(document, activePage), [document, activePage]);
+  const t = useMessages();
   const shown = shownComponent(document, id, layer);
   if (shown === null) return null;
   const labels = Object.fromEntries(components.map((row) => [row.id, row.label]));
   const dropdowns = variantDropdowns(document, id, layer) ?? [];
   return (
-    <Section legend="Nested instance">
+    <Section legend={t('panel.nestedInstance')}>
       <Row>
         <Choice
-          label="Layer component"
-          caption="Component"
+          label={t('instance.layerComponent')}
+          caption={t('panel.component')}
           value={componentOfSource(document, shown)}
           options={components.map((row) => row.id)}
           names={labels}
           format={(component) => labels[component] ?? component}
           onChange={(symbol) =>
             runAction({
-              label: 'Swap component',
               command: overrideCommand(id, layer, { symbol }),
               selectResult: false,
             })
@@ -2048,7 +2085,7 @@ function NestedInstanceSection({
       {dropdowns.map((dropdown) => (
         <VariantMenu
           key={dropdown.name}
-          label={`Layer variant ${dropdown.name}`}
+          label={t('variant.layerOf', { name: dropdown.name })}
           dropdown={dropdown}
           choose={(value) => {
             const command = layerVariantCommand(document, id, layer, dropdown.name, value);
@@ -2061,8 +2098,8 @@ function NestedInstanceSection({
 }
 
 /** V77-N1: a layer colour field's placeholder, the paint's kind when it is no solid colour. */
-const placeholderOf = (kind: PaintKind) =>
-  kind === 'solid' ? {} : { none: PAINT_KIND_NAMES[kind] };
+const placeholderOf = (kind: PaintKind, messages: Messages) =>
+  kind === 'solid' ? {} : { none: paintKindNames(messages)[kind] };
 
 /**
  * V-37 section 6.2: the focused layer's controls: fill and stroke colour, opacity, visibility,
@@ -2081,9 +2118,11 @@ function LayerControlsSection({
   id: string;
   layer: string;
   run: Run;
-  runAction: (action: PropertyAction) => void;
+  runAction: (action: Omit<PropertyAction, 'label'>) => void;
 }) {
   const editor = useEditor();
+  const t = useMessages();
+  const messages = useMessageTable();
   const controls = layerControls(document, id, layer);
   if (controls === null) return null;
   const { node, paint } = controls;
@@ -2106,7 +2145,7 @@ function LayerControlsSection({
   const strokeKind = paintKind(strokeShown === null ? null : strokeShown.color);
   const identity = `${id}/${layer}`;
   const singleFill = controls.fill && !('fills' in painted && painted.fills.length > 1);
-  const reset = resetLayerAction(id, layer);
+  const reset = resetLayerAction(id, layer, messages);
   // The fields list the component's stored colours; an edit keeps the alpha and the stroke width
   // that the canvas shows, which are another mode's in a frame with a mode (V-138).
   const inPlace = shownPaint(document, id, paint.layer);
@@ -2114,17 +2153,24 @@ function LayerControlsSection({
   const strokeCommand = (hex: string) =>
     strokeOverrideCommand(id, paint.layer, inPlace.stroke, hex);
   const send = (command: Command | null) => command !== null && run(command);
+  const fillName = { name: t('paint.name.layerFill') };
+  const strokeName = { name: t('paint.name.layerStroke') };
+  const layerName = { name: t('panel.layer') };
   return (
     <FieldOwner value={identity}>
-      <Section legend="Layer overrides">
-        <div role="group" aria-label={`Layer ${node.name}`} data-testid="layer-controls">
+      <Section legend={t('panel.layerOverrides')}>
+        <div
+          role="group"
+          aria-label={t('instance.layer', { name: node.name })}
+          data-testid="layer-controls"
+        >
           <p style={{ margin: '0 0 4px' }}>{node.name}</p>
           {text !== null && (
             <label style={{ display: 'flex', flexDirection: 'column', marginBottom: 4 }}>
-              <span style={{ fontSize: 11, opacity: 0.7 }}>Text</span>
+              <span style={{ fontSize: 11, opacity: 0.7 }}>{t('instance.text')}</span>
               <textarea
                 key={`${identity} ${text}`}
-                aria-label="Layer text"
+                aria-label={t('instance.layerText')}
                 rows={2}
                 defaultValue={text}
                 onBlur={(event) => {
@@ -2137,21 +2183,21 @@ function LayerControlsSection({
           )}
           {controls.fill && 'fills' in painted && painted.fills.length > 1 && (
             // A single-colour edit would replace every fill (V35-S5), as in the appearance panel.
-            <p data-testid="layer-fill-multiple">Multiple fills</p>
+            <p data-testid="layer-fill-multiple">{t('instance.multipleFills')}</p>
           )}
           {singleFill && (
             <Row end>
               <TextField
                 identity={`${identity} ${fill ?? paintKind(fillShown)}`}
-                label="Layer fill colour"
-                caption="Fill colour"
+                label={t('paint.colourOf', fillName)}
+                caption={t('paint.colourOf', { name: t('paint.name.fill') })}
                 value={fill}
-                {...placeholderOf(paintKind(fillShown))}
+                {...placeholderOf(paintKind(fillShown), messages)}
                 commit={(text) => send(fillCommand(text))}
               />
               <ColorWell
-                label="Layer fill colour picker"
-                name="Layer fill colour"
+                label={t('paint.pickerOf', fillName)}
+                name={t('paint.colourOf', fillName)}
                 testId="layer-fill-picker"
                 value={fill === null || fill === '' ? null : fill}
                 command={fillCommand}
@@ -2169,7 +2215,7 @@ function LayerControlsSection({
                     data-testid="layer-fill-remove"
                     onClick={() => void run(overrideCommand(id, paint.layer, { fills: [] }))}
                   >
-                    Remove fill
+                    {t('paint.remove', { name: t('paint.inline.fill') })}
                   </button>
                 </Row>
               </>
@@ -2180,27 +2226,27 @@ function LayerControlsSection({
                   data-testid="layer-fill-image-choose"
                   onClick={() => image.choose()}
                 >
-                  Choose image…
+                  {t('image.choose')}
                 </button>
               </Row>
             ))}
           {controls.stroke && strokesOf(painted).length > 1 && (
             // V86-U2: one colour field cannot stand for several strokes, as for fills above.
-            <p data-testid="layer-stroke-multiple">Multiple strokes</p>
+            <p data-testid="layer-stroke-multiple">{t('instance.multipleStrokes')}</p>
           )}
           {controls.stroke && strokesOf(painted).length <= 1 && (
             <Row end>
               <TextField
                 identity={`${identity} ${strokeText ?? ''} ${strokeKind}`}
-                label="Layer stroke colour"
-                caption="Stroke colour"
+                label={t('paint.colourOf', strokeName)}
+                caption={t('paint.colourOf', { name: t('paint.name.stroke') })}
                 value={strokeText}
-                {...placeholderOf(strokeKind)}
+                {...placeholderOf(strokeKind, messages)}
                 commit={(text) => send(strokeCommand(text))}
               />
               <ColorWell
-                label="Layer stroke colour picker"
-                name="Layer stroke colour"
+                label={t('paint.pickerOf', strokeName)}
+                name={t('paint.colourOf', strokeName)}
                 testId="layer-stroke-picker"
                 value={strokeText === '' ? null : strokeText}
                 command={strokeCommand}
@@ -2212,9 +2258,9 @@ function LayerControlsSection({
             <Row end>
               <TextField
                 identity={`${identity} ${node.opacity}`}
-                label="Layer opacity"
+                label={t('paint.opacityOf', layerName)}
                 number={NUMBERS.opacity}
-                caption="Opacity"
+                caption={t('field.opacity')}
                 suffix="%"
                 value={opacityPercent(node.opacity)}
                 commit={(text) => {
@@ -2225,11 +2271,11 @@ function LayerControlsSection({
               <label>
                 <input
                   type="checkbox"
-                  aria-label="Layer visible"
+                  aria-label={t('paint.visibleOf', layerName)}
                   checked={node.visible}
                   onChange={() => void run(visibleOverrideCommand(id, layer, node.visible))}
                 />{' '}
-                visible
+                {t('field.visible')}
               </label>
             </Row>
           )}
@@ -2245,7 +2291,7 @@ function LayerControlsSection({
           // The rows build node-level effect commands; they become overrides of the layer.
           through={(command) => effectOverrideCommand(id, layer, node.effects, command)}
           run={run}
-          legend="Layer effects"
+          legend={t('panel.layerEffects')}
         />
       )}
     </FieldOwner>
@@ -2269,16 +2315,18 @@ function VariantSections({
   selection: readonly string[];
   focus: InstanceFocus | null;
   run: Run;
-  runAction: (action: PropertyAction) => void;
+  runAction: (action: Omit<PropertyAction, 'label'>) => void;
 }) {
-  const combine = combineAction(document, selection);
+  const t = useMessages();
+  const messages = useMessageTable();
+  const combine = combineAction(document, selection, messages);
   const set = selectedSet(document, selection);
   const target = targetInstance(document, selection, focus);
   const layer = target !== null && focus?.instance === target ? focus.layer : null;
   return (
     <>
       {combine !== null && (
-        <Section legend="Component">
+        <Section legend={t('panel.component')}>
           <Row>
             <ActionButton action={combine} onRun={() => runAction(combine)} />
           </Row>
@@ -2328,17 +2376,18 @@ function VariantSections({
  * edit is one `setNodeProps` of the whole list. V138-C-U1: the `Grid style` row comes first.
  */
 function LayoutGridSection({ node, run, binder }: { node: GridHolder; run: Run; binder: Binder }) {
+  const t = useMessages();
   return (
-    <Section legend="Layout grid">
+    <Section legend={t('panel.layoutGrid')}>
       <Row>
         <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7 }}>
-          Grid style
+          {t('layoutGrid.style')}
         </span>
         <RowBinding
           binder={binder}
           nodes={[node]}
           bindingKey="gridStyle"
-          label="Grid style"
+          label={t('layoutGrid.style')}
           testId="grid-style"
           create={createGridStyleCommand(binder.tables, node)}
         />
@@ -2368,15 +2417,18 @@ function BooleanSection({
   run: Run;
 }) {
   const editor = useEditor();
+  const t = useMessages();
+  const messages = useMessageTable();
   const target = booleanTarget(document, selection);
   const flatten = flattenAction(document, selection, keymap);
   if (target === null && flatten === null) return null;
-  const sign = target?.type === 'change' ? booleanSign(editor.booleanState(target.id)) : null;
+  const sign =
+    target?.type === 'change' ? booleanSign(editor.booleanState(target.id), messages) : null;
   return (
-    <Section legend="Boolean">
+    <Section legend={t('panel.boolean')}>
       <Row>
         {target?.type === 'create' &&
-          booleanActions(document, selection, keymap).map((action) => (
+          booleanActions(document, selection, keymap, messages).map((action) => (
             <button
               key={action.op}
               type="button"
@@ -2388,17 +2440,17 @@ function BooleanSection({
             </button>
           ))}
         {target?.type === 'change' && (
-          <Captioned caption="Operation">
+          <Captioned caption={t('boolean.operation')}>
             <select
               style={MENU_STYLE}
-              aria-label="Operation"
+              aria-label={t('boolean.operation')}
               data-testid="property-boolean-operation"
               value={target.op}
               onChange={(event) =>
                 void run(booleanCommand(target, selection, event.currentTarget.value as BooleanOp))
               }
             >
-              {BOOLEAN_OPS.map(([op, label]) => (
+              {booleanOps(messages).map(([op, label]) => (
                 <option key={op} value={op}>
                   {label}
                 </option>
@@ -2411,10 +2463,10 @@ function BooleanSection({
             type="button"
             data-testid="property-flatten"
             style={{ alignSelf: 'flex-end' }}
-            title={withShortcut('Flatten', flatten.shortcut)}
+            title={withShortcut(t('menu.flatten'), flatten.shortcut)}
             onClick={() => run(flatten.command)}
           >
-            Flatten
+            {t('menu.flatten')}
           </button>
         )}
       </Row>
@@ -2442,6 +2494,7 @@ function PathSection({
   keymap: readonly KeyBinding[];
   bindRun: BindRun;
 }) {
+  const t = useMessages();
   const zoom = useEditorSelector((snapshot) => snapshot.viewport.zoom);
   // The note shows until the selection or the document changes.
   const [note, setNote] = useState<{ selection: string; document: DocumentV8 } | null>(null);
@@ -2449,40 +2502,40 @@ function PathSection({
   if (outline === null && simplify === null) return null;
   const key = JSON.stringify(selection);
   return (
-    <Section legend="Path">
+    <Section legend={t('panel.path')}>
       <Row>
         {outline !== null && (
           <button
             type="button"
             data-testid="path-outline"
-            title={withShortcut('Outline stroke', outline.shortcut)}
+            title={withShortcut(t('menu.outlineStroke'), outline.shortcut)}
             onClick={() => bindRun(outline.command)}
           >
-            Outline stroke
+            {t('menu.outlineStroke')}
           </button>
         )}
         {simplify !== null && (
           <button
             type="button"
             data-testid="path-simplify"
-            title={withShortcut('Simplify path', simplify.shortcut)}
+            title={withShortcut(t('menu.simplify'), simplify.shortcut)}
             onClick={() => {
               const result = bindRun(simplify.command);
               setNote(result.ok && result.ids.length === 0 ? { selection: key, document } : null);
             }}
           >
-            Simplify
+            {t('path.simplify')}
           </button>
         )}
         {points !== null && (
           <span data-testid="path-points" style={{ opacity: 0.7 }}>
-            {points === 1 ? '1 point' : `${points} points`}
+            {t(points === 1 ? 'path.points.one' : 'path.points.other', { count: points })}
           </span>
         )}
       </Row>
       {note !== null && note.selection === key && note.document === document && (
         <p data-testid="path-note" role="status" style={{ margin: '6px 0 0', opacity: 0.7 }}>
-          {SIMPLIFY_NOTE}
+          {t('path.simplifyNote')}
         </p>
       )}
     </Section>
@@ -2502,9 +2555,12 @@ function Sections({ appearance }: { appearance?: Appearance }) {
   const handles = useEditorQuery({ type: 'handles' });
   const page = useActivePage();
   const focus = useInstanceFocus();
-  // A refusal shows only while the selection it was made on stays selected.
+  const t = useMessages();
   const messages = useMessageTable();
-  const [refusal, setRefusal] = useState({ selection: '', text: '' });
+  // A refusal shows only while the selection it was made on stays selected.
+  const [last, setLast] = useState<Readonly<{ selection: string; result: CommandResult }> | null>(
+    null,
+  );
   const nodes = selectedNodes(document, selection);
   const key = useMemo(() => JSON.stringify(selection), [selection]);
   // M8-R4: a run field keeps the text edit selection while focused; leaving it for anything but
@@ -2519,7 +2575,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
       <>
         {appearance !== undefined && (
           <AppearanceLandmark>
-            <p>no selection</p>
+            <p>{t('panel.noSelection')}</p>
           </AppearanceLandmark>
         )}
         {/* V49-U1: a pending text node is not selected yet, but its style can already change. */}
@@ -2539,16 +2595,15 @@ function Sections({ appearance }: { appearance?: Appearance }) {
       </>
     );
   }
-  const setStatus = (text: string) => setRefusal({ selection: key, text });
-  const status = refusal.selection === key ? refusal.text : '';
+  const status = last?.selection === key ? refusalText(last.result, messages) : '';
   const run: Run = (command) => {
     const result = execute(command);
-    setStatus(refusalText(result, messages));
+    setLast({ selection: key, result });
     return result.ok;
   };
   const bindRun: BindRun = (command) => {
     const result = execute(command);
-    setStatus(refusalText(result, messages));
+    setLast({ selection: key, result });
     return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
   };
   // V-34 section 6: the children auto layout places take no constraints.
@@ -2559,14 +2614,14 @@ function Sections({ appearance }: { appearance?: Appearance }) {
   const autoLayout = autoLayoutSection(nodes);
   const placement = placementOf(document, nodes);
   const resizing = resizingSection(document, nodes);
-  const limits = limitFields(document, nodes);
+  const limits = limitFields(document, nodes, messages);
   const texts = textNodes(nodes);
   const gridHolder = layoutGridTarget(nodes);
-  const modeRow = variableModeRow(document, nodes);
+  const modeRow = variableModeRow(document, nodes, messages);
   const tables = tablesOfDocument(document, nodes[0]);
   const binder: Binder = { tables, run: bindRun };
-  const runAction = (action: PropertyAction) =>
-    setStatus(refusalText(runPropertyAction(execute, action), messages));
+  const runAction = (action: Omit<PropertyAction, 'label'>) =>
+    setLast({ selection: key, result: runPropertyAction(execute, action) });
   const parts = appearance?.parts;
   // V146-O3: after its part, and only for the selection it was made on.
   const errorOf = (part: AppearancePart) =>
@@ -2605,12 +2660,12 @@ function Sections({ appearance }: { appearance?: Appearance }) {
         )}
         {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
         {(resizing !== null || limits !== null) && (
-          <Section legend="Resizing">
+          <Section legend={t('panel.resizing')}>
             {resizing !== null && <SizingSelects state={resizing} run={run} />}
             {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
           </Section>
         )}
-        <Section legend="Layer">
+        <Section legend={t('panel.layer')}>
           <NameRow nodes={nodes} run={run} binder={binder} />
           {parts?.layer}
         </Section>
@@ -2690,8 +2745,9 @@ function PanelSections() {
  */
 export function PropertyPanel() {
   countRender('properties');
+  const t = useMessages();
   return (
-    <section aria-label="Properties" data-testid="property-panel">
+    <section aria-label={t('panel.properties')} data-testid="property-panel">
       <PickerHost>
         <AlignSection />
         <PanelSections />

@@ -315,13 +315,11 @@ export function spreadIgnored(
   });
 }
 
-/** The note shown under a shadow row that `spreadIgnored` marks. */
-export const SPREAD_IGNORED_NOTE =
-  'Spread shows only on rectangles, ellipses and frames that clip their content, with a fill and without a background blur';
+/** The note shown under a shadow row that `spreadIgnored` marks; in English, for the tests. */
+export const SPREAD_IGNORED_NOTE = EN_MESSAGES['effects.spreadNote'];
 
-/** The note shown under a background-blur row that `backgroundBlurNested` marks. */
-export const BACKGROUND_BLUR_NESTED_NOTE =
-  'Background blur shows only outside groups with opacity or effects';
+/** The note shown under a background-blur row that `backgroundBlurNested` marks; in English, for the tests. */
+export const BACKGROUND_BLUR_NESTED_NOTE = EN_MESSAGES['effects.nestedNote'];
 
 /** The effects `addEffect` adds, for the lists edited here. */
 const SHADOW = {

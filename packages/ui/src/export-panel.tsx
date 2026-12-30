@@ -29,6 +29,8 @@ import {
   type ExportFormat,
 } from './export-model.js';
 import { Row } from './fields.js';
+import { useMessages, useMessageTable } from './locale.js';
+import type { Messages } from './messages.js';
 import { writeZip } from './zip.js';
 
 // V-30 export contract (docs/plans/viz-v30-export-contract.md), V30-U1: the Export section. It
@@ -86,8 +88,18 @@ async function exportOne(
   return blob === null ? null : { blob, omitted: 0 };
 }
 
-/** A failure whose message is ready for the panel. */
-class ExportFailure extends Error {}
+/** A line of the panel, made when it is drawn so that it follows the language. */
+type Line = (messages: Messages) => string | null;
+
+/** A failure with the line that the panel shows for it. */
+class ExportFailure extends Error {
+  constructor(
+    readonly line: Line,
+    options: ErrorOptions,
+  ) {
+    super('export failed', options);
+  }
+}
 
 /** V72-B1 to B3: `ids` each by itself, in one ZIP, or in one PDF with a page each. */
 async function exportEach(
@@ -115,9 +127,10 @@ async function exportEach(
   );
   if (targets.length === 0) return null;
   const failure = (error: unknown, index: number) =>
-    new ExportFailure(exportErrorText(error, format, scale, targets[index]?.name), {
-      cause: error,
-    });
+    new ExportFailure(
+      (messages) => exportErrorText(error, format, scale, targets[index]?.name, messages),
+      { cause: error },
+    );
   if (format === 'pdf') {
     try {
       const blob = await exportPdf(editor, { pages: targets.map(({ id }) => [id]) });
@@ -147,7 +160,7 @@ async function exportEach(
     return files.length === 0 ? null : { blob: await writeZip(files, new Date()), omitted };
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
-    throw new ExportFailure('Too much for one ZIP file', { cause: error });
+    throw new ExportFailure((messages) => messages['export.zipTooLarge'], { cause: error });
   }
 }
 
@@ -161,6 +174,8 @@ async function exportEach(
  * (V45-U1).
  */
 export function ExportPanel() {
+  const t = useMessages();
+  const messages = useMessageTable();
   const editor = useEditor();
   const selection = useSelection();
   const activePage = useActivePage();
@@ -185,26 +200,27 @@ export function ExportPanel() {
   const [scale, setScale] = useState<number>(1);
   const [separate, setSeparate] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [shown, setShown] = useState<Readonly<{ line: Line }> | null>(null);
 
   // A message belongs to the export that showed it: a new selection clears it.
   const [shownFor, setShownFor] = useState(selection);
   if (shownFor !== selection) {
     setShownFor(selection);
-    setMessage(null);
+    setShown(null);
   }
 
   const pageName = pages.find((page) => page.id === activePage)?.name;
   const name = exportTargetName(selection, single?.name, pageName);
   const batch = separate && targetCount >= 2;
   const label = batch
-    ? batchButtonLabel(selection, targetCount)
-    : exportButtonLabel(selection, name);
+    ? batchButtonLabel(selection, targetCount, messages)
+    : exportButtonLabel(selection, name, messages);
   const file = batch ? batchName(selection, pageName, format) : exportFileName(name, format, scale);
+  const message = shown?.line(messages) ?? null;
   const disabled = busy || (selection.length === 0 && pageEmpty);
 
   const run = async () => {
-    setMessage(null);
+    setShown(null);
     setBusy(true);
     try {
       const ids = selection.length === 0 ? undefined : selection;
@@ -217,15 +233,18 @@ export function ExportPanel() {
           )
         : await exportOne(editor, format, scale, ids);
       if (result === null) {
-        setMessage('Nothing to export');
+        setShown({ line: (words) => words['export.nothing'] });
         return;
       }
       download(result.blob, file);
-      setMessage(svgOmissionNote(result.omitted));
+      setShown({ line: (words) => svgOmissionNote(result.omitted, words) });
     } catch (error) {
-      setMessage(
-        error instanceof ExportFailure ? error.message : exportErrorText(error, format, scale),
-      );
+      setShown({
+        line:
+          error instanceof ExportFailure
+            ? error.line
+            : (words) => exportErrorText(error, format, scale, undefined, words),
+      });
     } finally {
       setBusy(false);
     }
@@ -233,14 +252,14 @@ export function ExportPanel() {
 
   return (
     <fieldset className="vs-export" data-testid="export-panel">
-      <legend>Export</legend>
+      <legend>{t('panel.export')}</legend>
       <Row>
         <select
-          aria-label="Export format"
+          aria-label={t('export.format')}
           value={format}
           onChange={(event) => {
             setFormat(event.currentTarget.value as ExportFormat);
-            setMessage(null);
+            setShown(null);
           }}
         >
           {Object.entries(FORMAT_LABELS).map(([value, text]) => (
@@ -250,12 +269,12 @@ export function ExportPanel() {
           ))}
         </select>
         <select
-          aria-label="Export scale"
+          aria-label={t('export.scale')}
           value={String(scale)}
           disabled={!hasScale(format)}
           onChange={(event) => {
             setScale(Number(event.currentTarget.value));
-            setMessage(null);
+            setShown(null);
           }}
         >
           {EXPORT_SCALES.map((value) => (
@@ -273,10 +292,10 @@ export function ExportPanel() {
             checked={separate}
             onChange={(event) => {
               setSeparate(event.currentTarget.checked);
-              setMessage(null);
+              setShown(null);
             }}
           />{' '}
-          {separateLabel(selection)}
+          {separateLabel(selection, messages)}
         </label>
       )}
       <button
