@@ -208,6 +208,7 @@ export type {
   NodeBindings,
   NodeVariableMode,
   NodeClip,
+  CornerSmoothing,
   FrameCorners,
   NodeEffects,
   NodeFills,

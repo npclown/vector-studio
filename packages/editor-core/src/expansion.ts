@@ -460,8 +460,15 @@ function sameSources(
   return true;
 }
 
-/** What an instance draws of its source's own box (V87-S2: the radii are absent when square). */
-export type SourceAppearance = RootAppearance & Readonly<Pick<SymbolNodeV8, 'cornerRadii'>>;
+/**
+ * What an instance draws of its source's own box: the radii are absent when square (V87-S2), the
+ * smoothing when there is none (V170-K2).
+ */
+export type SourceAppearance = RootAppearance &
+  Readonly<Pick<SymbolNodeV8, 'cornerRadii' | 'cornerSmoothing'>>;
+
+const smoothingOf = ({ cornerSmoothing }: Pick<SourceAppearance, 'cornerSmoothing'>) =>
+  cornerSmoothing === undefined ? {} : { cornerSmoothing };
 
 /**
  * The fills, strokes and corner radii an instance takes from its source, which is given as the
@@ -479,6 +486,7 @@ export function sourceAppearance(instance: InstanceNodeV8, source: SymbolNodeV8)
     fills: own?.fills !== undefined ? own.fills : source.fills,
     ...overriddenStrokes(source, own),
     ...(source.cornerRadii === undefined ? {} : { cornerRadii: source.cornerRadii }),
+    ...smoothingOf(source),
   });
 }
 
@@ -500,6 +508,8 @@ export function mirroredAppearance(
     ...(appearance.cornerRadii === undefined
       ? {}
       : { cornerRadii: mirrorRadii(appearance.cornerRadii, mirror.x, mirror.y) }),
+    // One number for the four corners, so a mirror leaves it.
+    ...smoothingOf(appearance),
   };
 }
 

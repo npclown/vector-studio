@@ -173,7 +173,7 @@ export class BooleanResults {
       case 'boolean':
         return `["b",${place},${this.memo(node, lookup).key}]`;
       case 'rectangle':
-        return `["r",${place},${node.cornerRadii.join()}]`;
+        return `["r",${place},${node.cornerRadii.join()},${node.cornerSmoothing ?? 0}]`;
       case 'ellipse':
         return `["e",${place}]`;
       case 'path':

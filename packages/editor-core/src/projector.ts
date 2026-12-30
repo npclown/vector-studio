@@ -55,6 +55,7 @@ import {
 import { contoursPath } from './boolean-command.js';
 import { equalPath } from './boolean-path.js';
 import type { BSegment } from './boolean/index.js';
+import { boxOutline, smoothsBox } from './box-outline.js';
 import { BooleanResults, type BooleanOutcome, type SourceLookup } from './boolean-result.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { localTransform, multiply, QUARTER_ARC_HANDLE, type Matrix } from './geometry.js';
@@ -981,10 +982,11 @@ export function fillOutline(
     case 'rectangle':
     case 'frame':
     case 'symbol':
-      return rectangleOutline(
+      return boxOutline(
         width,
         height,
         clampedRadii(node.cornerRadii ?? ZERO_RADII, width, height),
+        node.cornerSmoothing ?? 0,
       );
     case 'ellipse':
       return ellipseOutline(width, height);
@@ -1019,11 +1021,17 @@ function filledContent(
   switch (node.type) {
     case 'rectangle': {
       const radii = clampedRadii(node.cornerRadii, width, height);
-      // M4-P3: a stroke with a miter or bevel join or a dash draws as the M4-P4 outline.
-      if (outlined || !rectanglePrimitive(stroke, width, height)) {
+      const { cornerSmoothing: smoothing = 0 } = node;
+      // M4-P3: a stroke with a miter or bevel join or a dash draws as the M4-P4 outline, and a
+      // smoothed box always as its own (V170-K1).
+      if (
+        outlined ||
+        !rectanglePrimitive(stroke, width, height) ||
+        smoothsBox(width, height, radii, smoothing)
+      ) {
         return {
           kind: 'path',
-          geometry: rectangleOutline(width, height, radii),
+          geometry: boxOutline(width, height, radii, smoothing),
           style: { fill, stroke: boxStroke(stroke, width, height) },
         };
       }
@@ -1720,6 +1728,8 @@ type FrameUnit = Readonly<{
   clipContent?: false;
   /** V87-S2: the stored radii; an instance's are its source's, mirrored. Absent when square. */
   cornerRadii?: CornerRadii;
+  /** V170-K2: the stored smoothing; an instance's is its source's. */
+  cornerSmoothing?: number;
 }>;
 
 /**
@@ -1761,7 +1771,9 @@ function roundedClip(
  * and a border per stroke, a sided one as its band (V167-K1). The paints are composed in the
  * unit's own box (M4-P1): an instance's in the instance's frame, not the source's.
  * With a border inside or outside the edge the background is the border's outline too, below the
- * content container instead of in it, whose clip has other edges (V71-R2).
+ * content container instead of in it, whose clip has other edges (V71-R2). So it is, with every
+ * border, in a unit with smoothed corners, whose clip stays the plain round one at the edge
+ * (V170-K2, K3).
  * Round corners (V87-R1, R2) are cut from a clipping frame's content, the square background with
  * it, so one edge is antialiased once; an open frame's background is itself round.
  */
@@ -1782,8 +1794,10 @@ function frameSnapshots(
   const box = (cornerRadii: CornerRadii) =>
     ({ kind: 'rectangle', width, height, cornerRadii }) as const;
   const strokes = drawnStrokes(nodeStrokes(node), 'frame');
-  const outlined = boxOutlined(strokes, width, height);
-  const outline = () => rectangleOutline(width, height, radii);
+  const { cornerSmoothing: smoothing = 0 } = node;
+  const smoothed = smoothsBox(width, height, radii, smoothing);
+  const outlined = smoothed || boxOutlined(strokes, width, height);
+  const outline = () => boxOutline(width, height, radii, smoothing);
   // V109-R5: a clipping unit that shows spread holds its shadow nodes and a body with the rest.
   const shadows =
     open || (node as { type?: string }).type === 'symbolSet'
@@ -1826,7 +1840,7 @@ function frameSnapshots(
     return [
       {
         ...common,
-        ...(rectanglePrimitive(stroke, width, height)
+        ...(!smoothed && rectanglePrimitive(stroke, width, height)
           ? {
               kind: 'primitive',
               geometry: box(radii),
@@ -1869,7 +1883,7 @@ function frameSnapshots(
       clip: open
         ? null
         : round
-          ? roundedClip(width, height, radii, strokes)
+          ? roundedClip(width, height, radii, smoothed ? [] : strokes)
           : { kind: 'rect', x: 0, y: 0, width, height },
     },
   ];

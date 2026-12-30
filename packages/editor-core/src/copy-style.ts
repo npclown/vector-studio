@@ -35,6 +35,7 @@ import {
   type TextRun,
   type TextRunStyle,
   cornerRadiiOf,
+  cornerSmoothingOf,
   takesCorners,
   withCornerRadii,
   type Typography,
@@ -79,6 +80,8 @@ export type CopiedStyle = Readonly<{
   /** Bottom first; empty when the source has the field and no stroke (V86-E4). */
   strokes?: readonly Stroke[];
   cornerRadii?: CornerRadii;
+  /** Beside the radii; absent for none, which removes the target's (V170-S3). */
+  cornerSmoothing?: number;
   arrows?: Pick<LineNodeV8, 'startArrow' | 'endArrow'>;
   text?: Readonly<{ run: TextRunStyle }> &
     Pick<
@@ -138,6 +141,10 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     source === undefined
       ? cornerRadiiOf(node)
       : ((drawn as SourceAppearance).cornerRadii ?? ([0, 0, 0, 0] as const));
+  const smoothing =
+    source === undefined
+      ? cornerSmoothingOf(node)
+      : ((drawn as SourceAppearance).cornerSmoothing ?? 0);
   const images: Record<string, ImageAsset> = {};
   for (const { paint } of fills ?? []) {
     if (!isImagePaint(paint)) continue;
@@ -163,6 +170,7 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     ...(fills === undefined ? {} : { fills }),
     ...('stroke' in drawn ? { strokes: nodeStrokes(drawn) } : {}),
     ...(radii === null ? {} : { cornerRadii: radii }),
+    ...(smoothing === 0 ? {} : { cornerSmoothing: smoothing }),
     // V168-E2: a line's, and a path's when it has one.
     ...(node.type === 'line' ||
     (node.type === 'path' && (node.startArrow !== undefined || node.endArrow !== undefined))
@@ -401,6 +409,8 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
     const { cornerRadii } = withCornerRadii(node, style.cornerRadii);
     if (cornerRadii === undefined) delete next.cornerRadii;
     else next.cornerRadii = cornerRadii;
+    if (style.cornerSmoothing === undefined) delete next.cornerSmoothing;
+    else next.cornerSmoothing = style.cornerSmoothing;
     written.set('cornerRadius', style.bindings.cornerRadius);
   }
   if ((node.type === 'line' || node.type === 'path') && style.arrows !== undefined) {

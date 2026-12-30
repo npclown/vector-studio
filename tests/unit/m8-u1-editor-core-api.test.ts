@@ -132,6 +132,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'MAX_GRID_LINES',
       'ZOOM_MAX',
       'ZOOM_MIN',
+      // V-170 (corner smoothing, G1).
+      'boxOutline',
       'createCounterIdSource',
       'createEditor',
       'eventChord',

@@ -29,6 +29,8 @@ export { resolvedVariableValue } from '@vector-studio/model';
 // V-167 contract, V167-S3 and G4: a stroke with a width for each side of a box, and its region.
 export { plainStroke, sidedStroke, strokeSideWidths } from '@vector-studio/model';
 export { strokeBand } from './stroke-band.js';
+// V-170 contract, V170-G1: the outline of a box with smoothed corners.
+export { boxOutline } from './box-outline.js';
 // V-168 contract, V168-S1 and G4: the kinds of line end, and how many ends a path has.
 export { ARROWS } from '@vector-studio/model';
 export { pathEnds } from './path-ends.js';
@@ -122,6 +124,7 @@ export type {
   NodeBindings,
   NodeVariableMode,
   NodeClip,
+  CornerSmoothing,
   FrameCorners,
   NodeEffects,
   NodeFills,

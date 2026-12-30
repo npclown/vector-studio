@@ -2,6 +2,8 @@
 
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): a border whose sides differ in width does not grow the content clip (V87-R6; V167-K5).
 
+Amended 2026-12-31 by [V-170](viz-v170-corner-smoothing-rounded-polygons-contract.md), unit U1: a frame or component may hold `cornerSmoothing` beside its radii (V87-S1, S2, E4; V170-S1, S3). Its background and borders are then the smooth outline and are hit by it (V87-R1, R2, E1; V170-K2, R1), and its content clip stays the round one at the edge, without the growth of V87-R6 (V170-K3).
+
 Status: done 2026-12-24 (#655). Full tier: it changes the document format, the shared scene contract (`SceneClip`), two public commands and what the user sees. Picked under the user's request of 2026-12-24 to go on with recommended work; the questions of section 8 take their recommended option (추천안 자동 채택 2026-12-24).
 
 ## 1. Goal and scope

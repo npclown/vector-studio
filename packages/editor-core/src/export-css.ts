@@ -1,4 +1,5 @@
 import {
+  cornerSmoothingOf,
   crossAlignOf,
   isImagePaint,
   ownsEverySide,
@@ -46,6 +47,7 @@ import {
 } from './auto-layout.js';
 import { equalPath } from './boolean-path.js';
 import { BooleanResults } from './boolean-result.js';
+import { smoothsBox } from './box-outline.js';
 import { sourceAppearance } from './expansion.js';
 import { svgNumber as number, svgPathData, type ExportSource } from './export.js';
 import { fillDraws } from './fills.js';
@@ -53,7 +55,7 @@ import { apply, localTransform, rotatedBounds } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
 import { paintOrder } from './paint-order.js';
 import { showsHeads } from './path-ends.js';
-import { composePaint, fillOutline } from './projector.js';
+import { clampedRadii, composePaint, fillOutline } from './projector.js';
 import { fillCoverage, layerOutline, showsSpread, spreadOf } from './shadow-spread.js';
 import { documentModes, rootMode, shownRoot } from './shown-modes.js';
 import { sideReach } from './stroke-band.js';
@@ -185,6 +187,8 @@ type Layer = Readonly<{
   fills: readonly Fill[];
   strokes: readonly Stroke[];
   radii: CornerRadii;
+  /** The stored smoothing of its corners, 0 for none. */
+  smoothing: number;
   effects: readonly Effect[];
   opacity: number;
   /** The node whose auto layout and own limits hold: the component of an instance. */
@@ -234,6 +238,7 @@ function layerOf({ document, source, tree }: Sheet, node: NodeV8): Layer {
     fills: 'fills' in node ? node.fills : [],
     strokes: layerStrokes(node),
     radii: 'cornerRadii' in node && node.cornerRadii !== undefined ? node.cornerRadii : SQUARE,
+    smoothing: cornerSmoothingOf(node),
     effects: node.effects,
     opacity: node.opacity,
     root: node,
@@ -270,6 +275,7 @@ function instanceLayer(
     fills: appearance.fills,
     strokes: drawnStrokes(nodeStrokes(appearance), 'symbol'),
     radii: appearance.cornerRadii ?? SQUARE,
+    smoothing: appearance.cornerSmoothing ?? 0,
     effects: own ? node.effects : root.effects,
     opacity: node.opacity * root.opacity,
     root: shown,
@@ -1241,6 +1247,11 @@ function writeCorners(sheet: Sheet, layer: Layer, rule: Rule): void {
     ? bound(sheet, layer, 'cornerRadius', first, px(first))
     : shorthand(layer.radii.map(px));
   if (text !== '0') rule.set('border-radius', text);
+  const { width, height } = layer.size;
+  if (smoothsBox(width, height, clampedRadii(layer.radii, width, height), layer.smoothing)) {
+    // V170-X2.
+    rule.note('corner smoothing is not written (CSS has no property for it)');
+  }
 }
 
 function writeLayer(sheet: Sheet, layer: Layer): Rule {

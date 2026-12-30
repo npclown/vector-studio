@@ -1,5 +1,6 @@
 import {
   isBooleanSource,
+  isCornerSmoothing,
   MAX_STROKES,
   MAX_TREE_DEPTH,
   normalizeRotation,
@@ -277,7 +278,22 @@ const FRAME_PROPS = [
   'layoutGrids',
   'clipContent',
   'cornerRadii',
+  'cornerSmoothing',
 ] as const;
+
+/** V170-S3: whether a command's `cornerSmoothing` is given and neither 0 nor one a node can hold. */
+const badSmoothing = (from: Readonly<Record<string, unknown>>): boolean =>
+  Object.hasOwn(from, 'cornerSmoothing') &&
+  from.cornerSmoothing !== 0 &&
+  !isCornerSmoothing(from.cornerSmoothing);
+
+/** `candidate` as the model holds it: a `cornerSmoothing` of 0 is no key (V170-S3). */
+function withoutZeroSmoothing(candidate: Record<string, unknown>): Record<string, unknown> {
+  if (candidate.cornerSmoothing !== 0) return candidate;
+  const { cornerSmoothing: _none, ...rest } = candidate;
+  void _none;
+  return rest;
+}
 
 /** The `fills` of a created node from the command's `fill` or `fills` (V35-S5). */
 function createdFills(
@@ -288,8 +304,21 @@ function createdFills(
   const paint = command.fill === undefined ? fallback : command.fill;
   return paint === null ? [] : [paintFill(paint)];
 }
+
+/** The smoothing of a created rectangle or frame; 0 is no key (V170-S3). */
+const createdSmoothing = ({ cornerSmoothing = 0 }: Readonly<{ cornerSmoothing?: number }>) =>
+  cornerSmoothing === 0 ? {} : { cornerSmoothing };
+
 const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
-  rectangle: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'cornerRadii'],
+  rectangle: [
+    ...COMMON_PROPS,
+    'fill',
+    'fills',
+    'stroke',
+    'moreStrokes',
+    'cornerRadii',
+    'cornerSmoothing',
+  ],
   ellipse: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
   line: [...COMMON_PROPS, 'stroke', 'moreStrokes', 'startArrow', 'endArrow'],
   // V168-E1: and a path's line ends.
@@ -504,6 +533,7 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       for (const key of Object.keys(props)) {
         if (!PROPS[node.type].includes(key)) return fail('editor.invalid-command', `/props/${key}`);
       }
+      if (badSmoothing(props)) return fail('editor.invalid-command', '/props/cornerSmoothing');
       // V129-E2: the operation it has already changes nothing.
       if (node.type === 'boolean' && props.op === node.op && Object.keys(props).length === 1) {
         return { ok: true, document, touched: [], created: [] };
@@ -512,7 +542,9 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       if ('ok' in merged) return merged as Failure;
       // V86-E2: a null stroke removes every stroke.
       const cleared = props.stroke === null && !Object.hasOwn(props, 'moreStrokes');
-      const result = validateNode({ ...node, ...merged, ...(cleared && { moreStrokes: [] }) });
+      const result = validateNode(
+        withoutZeroSmoothing({ ...node, ...merged, ...(cleared && { moreStrokes: [] }) }),
+      );
       if (!result.ok) {
         return fail(result.code, nodePath(node.id, fillPath(result.path, 'fill' in props)));
       }
@@ -1166,6 +1198,13 @@ function create(
   ) {
     return fail('editor.invalid-command', '/fills');
   }
+  if (
+    (command.type === 'createRectangle' || command.type === 'createFrame') &&
+    command.cornerSmoothing !== undefined &&
+    badSmoothing(command)
+  ) {
+    return fail('editor.invalid-command', '/cornerSmoothing');
+  }
   // The node in page space, validated before an ID is drawn; failure paths are relative to it.
   const base = {
     id: PENDING_ID,
@@ -1193,6 +1232,7 @@ function create(
         frame: command.frame,
         type: 'rectangle',
         cornerRadii: command.cornerRadii ?? [0, 0, 0, 0],
+        ...createdSmoothing(command),
         fills: createdFills(command, DEFAULT_RECTANGLE_FILL),
         stroke: command.stroke ?? null,
       };
@@ -1228,6 +1268,7 @@ function create(
         children: [],
         fills: createdFills(command, DEFAULT_FRAME_FILL),
         stroke: command.stroke ?? null,
+        ...createdSmoothing(command),
       };
       break;
     case 'createLine':
@@ -1447,6 +1488,7 @@ const STYLE_KEYS = [
   'strokes',
   'opacity',
   'cornerRadii',
+  'cornerSmoothing',
   'blendMode',
   'clipContent',
 ];
@@ -1526,6 +1568,7 @@ function setStyle(
   if (keys.includes('stroke') && keys.includes('strokes')) {
     return fail('editor.invalid-command', '/style/strokes');
   }
+  if (badSmoothing(style)) return fail('editor.invalid-command', '/style/cornerSmoothing');
   // V35-C1: `passThrough` applies to containers only, and is skipped on leaves.
   const passThrough = style.blendMode === 'passThrough';
   if (passThrough && !nodes.some((node) => defaultBlendMode(node.type) === 'passThrough')) {
@@ -1574,7 +1617,7 @@ function setStyle(
     if (Object.keys(props).length === 0) continue;
     const merged = withFills(props, '/style');
     if ('ok' in merged) return merged as Failure;
-    const result = validateNode({ ...node, ...merged });
+    const result = validateNode(withoutZeroSmoothing({ ...node, ...merged }));
     if (!result.ok) {
       return fail(
         result.code,

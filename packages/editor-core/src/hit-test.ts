@@ -12,6 +12,7 @@ import type {
 } from '@vector-studio/model';
 import {
   cornerRadiiOf,
+  cornerSmoothingOf,
   MAX_OVERRIDE_PATH,
   overridePath,
   splitOverridePath,
@@ -27,6 +28,7 @@ import {
 } from './geometry.js';
 import { equalPath } from './boolean-path.js';
 import { BooleanResults } from './boolean-result.js';
+import { boxOutline, smoothsBox } from './box-outline.js';
 import { contentBounds, contentCorners, hasInnerContentBox } from './content-box.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { paintOrder } from './paint-order.js';
@@ -258,6 +260,23 @@ function roundedOutline(frame: Frame, radii: readonly number[], tolerance: numbe
   return { points, closed: true };
 }
 
+/**
+ * V170-R1: the outline of a box with smoothed corners, flattened once, when it is asked for, or null
+ * for a box that has none. It is finer than a path's, since a plain round corner is tested exactly.
+ */
+function smoothLines(
+  frame: Frame,
+  radii: CornerRadii,
+  smoothing: number | undefined,
+  tolerance: number,
+): (() => Polyline[]) | null {
+  const { width, height } = frame;
+  if (smoothing === undefined || !smoothsBox(width, height, radii, smoothing)) return null;
+  return memo(() =>
+    flatten(boxOutline(width, height, radii, smoothing), frame, false, tolerance / 8),
+  );
+}
+
 /** Whether `p` is inside the rectangle with clamped corner radii. */
 function insideRounded(p: PagePoint, frame: Frame, radii: readonly number[]): boolean {
   const { x, y, width: w, height: h } = frame;
@@ -464,10 +483,16 @@ function hitLeaf(
   if (node.type === 'rectangle') {
     radii = clampedRadii(node.cornerRadii, node.frame.width, node.frame.height);
     const square = radii.every((r) => r === 0);
+    const smooth = smoothLines(node.frame, radii, node.cornerSmoothing, tolerance);
     fillTest = () =>
-      square ? insideBox(point, node.frame) : insideRounded(point, node.frame, radii);
+      square
+        ? insideBox(point, node.frame)
+        : insideRounded(point, node.frame, radii) &&
+          (smooth === null || insideFill(point, smooth(), false));
     outline = () =>
-      square ? [rectangleOutline(node.frame)] : [roundedOutline(node.frame, radii, tolerance)];
+      square
+        ? [rectangleOutline(node.frame)]
+        : (smooth?.() ?? [roundedOutline(node.frame, radii, tolerance)]);
   } else if (node.type === 'ellipse') {
     fillTest = () => insideEllipse(point, node.frame);
     outline = () => [ellipseOutline(node.frame, tolerance)];
@@ -539,8 +564,8 @@ function insideMask(source: NodeV8 | undefined, point: PagePoint, zoom: number):
 /** A lazily evaluated clip: whether the point is inside every clipping ancestor. */
 type Clip = () => boolean;
 
-function memo(test: () => boolean): Clip {
-  let value: boolean | undefined;
+function memo<T>(test: () => T): () => T {
+  let value: T | undefined;
   return () => (value ??= test());
 }
 
@@ -729,9 +754,13 @@ function visitHits(
     // V87-E1: a rounded frame is hit inside its outline only.
     const stored = node.type === 'instance' ? own?.cornerRadii : cornerRadiiOf(node);
     const radii = stored ? clampedRadii(stored, box.width, box.height) : null;
-    const inside = radii === null ? insideBox(local, box) : insideRounded(local, box, radii);
-    // V84-E1: whether the content is hit here; an open frame's also outside its box.
-    let shown = inside;
+    const plain = radii === null ? insideBox(local, box) : insideRounded(local, box, radii);
+    const smoothing = node.type === 'instance' ? own?.cornerSmoothing : cornerSmoothingOf(node);
+    const smooth = radii === null ? null : smoothLines(box, radii, smoothing, 0.25 / zoom);
+    const inside = plain && (smooth === null || insideFill(local, smooth(), false));
+    // V84-E1: whether the content is hit here; an open frame's also outside its box. V170-R1: a
+    // smoothed frame cuts it at the plain round corners.
+    let shown = plain;
     if (node.type === 'instance') {
       shown ||= isOpen(source);
       fill = own !== null && hasVisibleFill(own.fills);
@@ -766,7 +795,9 @@ function visitHits(
         (radius > 0 &&
           nearOutline(
             local,
-            [radii === null ? rectangleOutline(box) : roundedOutline(box, radii, 0.25 / zoom)],
+            smooth?.() ?? [
+              radii === null ? rectangleOutline(box) : roundedOutline(box, radii, 0.25 / zoom),
+            ],
             radius,
           ))
       ) {

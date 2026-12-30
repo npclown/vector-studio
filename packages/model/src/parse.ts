@@ -1,6 +1,7 @@
 import { FORMAT_REVISION } from './format-revision.js';
 import { isOverridePath, isOverridePathForm } from './override-path.js';
 import { cyclicReference, storedReferences } from './symbol-cycle.js';
+import { isCornerSmoothing } from './corners.js';
 import { MAX_DEPTH, scanJson } from './json-scan.js';
 import { IMAGE_ADJUST_KEYS } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
@@ -1992,6 +1993,7 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   let layoutLimits: unknown;
   let open = false;
   let corners: CornerRadii | null = null;
+  let smoothing: number | null = null;
   const layoutKeys = schema.autoLayout === 'read' && isPlainObject(raw);
   if (layoutKeys) {
     const {
@@ -2018,6 +2020,16 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
       const { cornerRadii, ...others } = raw as Record<string, unknown>;
       const radii = readTuple4(cornerRadii, [...path, 'cornerRadii'], 0, Infinity);
       if (radii.some((radius) => radius !== 0)) corners = radii;
+      raw = others;
+    }
+    // V170-S1: on a rectangle too; an unknown key elsewhere.
+    if (
+      (frameLike || rest.type === 'rectangle') &&
+      Object.hasOwn(raw as object, 'cornerSmoothing')
+    ) {
+      const { cornerSmoothing, ...others } = raw as Record<string, unknown>;
+      if (!isCornerSmoothing(cornerSmoothing)) invalid([...path, 'cornerSmoothing']);
+      smoothing = cornerSmoothing;
       raw = others;
     }
   }
@@ -2093,11 +2105,12 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     { autoLayout, layoutSizing, layoutPosition, layoutLimits },
     path,
   );
-  if (!open && corners === null) return laidOut;
+  if (!open && corners === null && smoothing === null) return laidOut;
   return {
     ...laidOut,
     ...(open ? { clipContent: false } : {}),
     ...(corners === null ? {} : { cornerRadii: corners }),
+    ...(smoothing === null ? {} : { cornerSmoothing: smoothing }),
   };
 }
 

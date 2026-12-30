@@ -1,4 +1,10 @@
-export { cornerRadiiOf, takesCorners, withCornerRadii } from './corners.js';
+export {
+  cornerRadiiOf,
+  cornerSmoothingOf,
+  isCornerSmoothing,
+  takesCorners,
+  withCornerRadii,
+} from './corners.js';
 export { IMAGE_ADJUST_KEYS } from './image-adjust.js';
 export { LIMIT_KEYS } from './layout-limits.js';
 export {

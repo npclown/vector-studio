@@ -1,4 +1,5 @@
 import { BINDING_KEYS, isModeHolder, isVariableAlias } from './bindings.js';
+import { cornerSmoothingOf } from './corners.js';
 import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-revision.js';
 import { storedAdjust } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
@@ -200,11 +201,18 @@ function fill(value: Fill): Ordered {
   };
 }
 
+/** V170-S1: `cornerSmoothing` when above 0. */
+function smoothing(node: NodeV8): Ordered {
+  const cornerSmoothing = cornerSmoothingOf(node);
+  return cornerSmoothing === 0 ? {} : { cornerSmoothing };
+}
+
 /**
  * A v8 node: the v6 fields with `fills` in `fill`'s place (V35-S2), then `layoutGrids` (V38-S2),
  * `blendMode` (V35-S2), `effects` (E41-S1), `autoLayout`, `layoutSizing`, `layoutPosition` and
  * `layoutLimits` when present (V34-S4, V78-S2, V78-S3), `clipContent` only when false (V84-S1),
- * a frame's or symbol's `cornerRadii` when present (V87-S1),
+ * a frame's or symbol's `cornerRadii` when present (V87-S1), `cornerSmoothing` when present, after
+ * the radii of a rectangle too (V170-S1),
  * `locked` only when true (V31-S1), `aspectLock` only when true (V166-S2), a
  * text's or instance's flips (V67-S3), `exportSettings` when not empty (V165-S2), `variableMode` when present (V138-B-S1), then `bindings` when
  * present (V39-S7), the V-37 keys, and `propertyRefs` and `properties` when not empty (V-122).
@@ -216,6 +224,7 @@ function nodeV8(value: NodeV8): Ordered {
   for (const [key, field] of Object.entries(v6)) {
     if (key === 'fill') ordered.fills = (fills ?? []).map(fill);
     else ordered[key] = field;
+    if (key === 'cornerRadii') Object.assign(ordered, smoothing(value));
     // V131-S1: `shape` after `path`.
     if (key === 'path' && value.type === 'path' && value.shape !== undefined) {
       ordered.shape = shapeRecipe(value.shape);
@@ -276,6 +285,7 @@ function nodeV8(value: NodeV8): Ordered {
   if (value.type === 'frame' || value.type === 'symbol') {
     if (value.clipContent === false) node.clipContent = false;
     if (value.cornerRadii !== undefined) node.cornerRadii = [...value.cornerRadii];
+    Object.assign(node, smoothing(value));
   }
   if (value.locked === true) node.locked = true;
   if (value.aspectLock === true) node.aspectLock = true;
