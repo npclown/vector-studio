@@ -65,8 +65,8 @@ function levels(changes: Record<string, object> = {}): DocumentV8 {
   };
   const three = [
     run('One ', { letterSpacing: 0.3, underline: true }),
-    run('two ', { size: 30, weight: 700 }),
-    run('three', { italic: true }),
+    run('two ', { size: 30, weight: 700, strikethrough: true, link: 'https://example.com/' }),
+    run('three', { italic: true, case: 'upper' }),
   ];
   const added = [
     text('word', 'icon', box(0, 0, 20, 10), 'Icon'),
@@ -167,13 +167,19 @@ describe('V172-A03 what an instance shows', () => {
     const { runs, letterSpacing, lineHeight } = shownText(of, 'equal', ...at);
     expect(runs).toEqual([
       run('One ', { size: 24, underline: true }),
-      run('two ', { size: 24, weight: 700 }),
-      run('three', { size: 24, italic: true }),
+      run('two ', { size: 24, weight: 700, strikethrough: true, link: 'https://example.com/' }),
+      run('three', { size: 24, italic: true, case: 'upper' }),
     ]);
     expect([letterSpacing, lineHeight]).toEqual([0, 1.3]);
     // Runs that become equal are one, and a stored 400 and false are values.
+    const three = [
+      run('One ', { letterSpacing: 0.3, underline: true }),
+      run('two ', { size: 30, weight: 700 }),
+      run('three', { italic: true }),
+    ];
     const plain = levels({
       equal: records({ [key(...at)]: { size: 24, weight: 400, italic: false } }),
+      label: { runs: three },
     });
     expect(shownText(plain, 'equal', ...at).runs).toEqual([
       run('One ', { size: 24, underline: true, letterSpacing: 0.3 }),

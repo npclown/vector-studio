@@ -18,6 +18,7 @@ import {
   nodesShown,
   oracle,
   records,
+  run,
   TALL,
 } from '../support/v172-typography.js';
 import { expansionOf } from '../support/v124-layout.js';
@@ -76,6 +77,33 @@ describe('V172-A15 K2 a text style and its records', () => {
     expect(nodesShown(expansionOf(doc(editor), undefined, 'one'))).toEqual(
       nodesShown(expansionOf(oracle(doc(editor), 'one'), undefined, 'one')),
     );
+  });
+
+  it('also when texts are bound to the style, which are rewritten first', () => {
+    const of = loaded(nodes(), [HEAD, TALL]);
+    const { family, size, weight, letterSpacing, lineHeight } = HEAD;
+    const runs = [run('Page', { family, size, weight: weight!, italic: true })];
+    const look = { runs, letterSpacing, lineHeight, bindings: { textStyle: { style: 'head' } } };
+    const page = text('page', 'p1', box(0, 300, 50, 20), '', look);
+    const pages = [{ ...of.pages[0]!, children: [...of.pages[0]!.children, 'page'] }];
+    const value = {
+      ...of,
+      pages,
+      nodes: { ...of.nodes, page, title: { ...of.nodes.title!, ...look } },
+    };
+    for (const change of [
+      { type: 'updateTextStyle', id: 'head', style: { size: 44 } },
+      { type: 'removeTextStyle', id: 'head' },
+    ]) {
+      const editor = editorOn(value);
+      step(editor, change);
+      saves(editor);
+      const wanted =
+        change.style === undefined ? freed(boundTo(HEAD)) : boundTo({ ...HEAD, ...change.style });
+      for (const [id, key] of PLACES) {
+        expect(typographyOf(doc(editor), id, key), `${change.type} ${id}`).toEqual(wanted);
+      }
+    }
   });
 
   it('a style without a px line height takes it from the records', () => {

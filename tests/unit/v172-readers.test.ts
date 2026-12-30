@@ -2,7 +2,6 @@ import {
   overridePath,
   serializeDocument,
   type DocumentV8,
-  type InstanceNodeV8,
   type NodeV8,
   type OverrideTypography,
   type TextNodeV8,
@@ -298,16 +297,10 @@ describe('V172-A06 the style of an expanded and of a detached text', () => {
     const before = doc(editor);
     step(editor, { type: 'paste' });
     reads(editor);
-    const texts = textsOf(editor, before);
-    const instances = Object.values(doc(editor).nodes).filter(
-      (node): node is InstanceNodeV8 => node.type === 'instance',
-    );
-    const shown =
-      texts.length > 0
-        ? texts[0]!
-        : (expansionOf(doc(editor), undefined, instances[0]!.id).nodes.values().next()
-            .value as TextNodeV8);
-    expect(shown.runs[0]).toMatchObject({ family: 'Lora', size: 30, weight: 700, italic: true });
-    expect(shown.lineHeight).toBe(1.5);
+    const [shown, ...others] = textsOf(editor, before);
+    expect(others).toEqual([]);
+    expect(shown!.runs[0]).toMatchObject({ family: 'Lora', size: 30, weight: 700, italic: true });
+    expect(shown!.lineHeight).toBe(1.5);
+    expect(shown!.bindings).toEqual({ textStyle: { style: 'head' } });
   });
 });

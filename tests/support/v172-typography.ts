@@ -16,7 +16,8 @@ import { box, text, type Loose } from './v78-layout-documents.js';
 
 // V-172 (docs/plans/viz-v172-instance-text-style-overrides-contract.md): documents whose instances
 // hold a `typography`, and the oracle of X4, which gives every place of a component a component of
-// its own and writes there what X1 says. It shares no code with the fold it checks.
+// its own and writes there what X1 says. The words beneath the records are read by the
+// product from the document without any; the fold of the records is written out here.
 
 type Loosely = Record<string, unknown>;
 
