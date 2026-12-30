@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react';
 import { componentRows } from './component-model.js';
 import {
   addDefinitionCommand,
+  exposeCommand,
   layerReferences,
   moveDefinitionCommand,
   newReferenceCommand,
@@ -197,7 +198,7 @@ export function ReferencesSection({ document, selection, run }: Props) {
   const t = useMessages();
   const found = layerReferences(document, selection);
   if (found === null) return null;
-  const { layer, component, fields } = found;
+  const { layer, component, fields, exposed } = found;
   return (
     <Section legend={t('panel.componentProperties')}>
       <Row>
@@ -227,6 +228,19 @@ export function ReferencesSection({ document, selection, run }: Props) {
           );
         })}
       </Row>
+      {exposed !== null && (
+        <label style={{ display: 'block', marginTop: 6 }}>
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label={t('property.expose')}
+            data-testid="expose-properties"
+            checked={exposed}
+            onChange={() => void run(exposeCommand(layer, !exposed))}
+          />{' '}
+          {t('property.expose')}
+        </label>
+      )}
     </Section>
   );
 }
@@ -253,34 +267,58 @@ export function ValuesSection({
   const nested = layer !== undefined;
   return (
     <Section legend={t(nested ? 'panel.layerProperties' : 'panel.properties')}>
-      {controls.map((control) => {
-        const set = (value: Parameters<typeof propertyValueCommand>[3]) =>
-          run(propertyValueCommand(id, layer, control.id, value));
-        return (
-          <Row key={control.id} end>
-            <ValueControl
-              document={document}
-              control={control}
-              label={t(nested ? 'property.layerValue' : 'property.value', { name: control.name })}
-              identity={`${id} ${layer ?? ''} ${control.id} ${control.set}`}
-              set={set}
-            />
-            {control.set && (
-              <button
-                type="button"
-                aria-label={t(nested ? 'property.layerReset' : 'property.reset', {
-                  name: control.name,
-                })}
-                onClick={() => void set(null)}
-              >
-                {t('field.reset')}
-              </button>
-            )}
-          </Row>
-        );
-      })}
+      <ValueRows
+        document={document}
+        id={id}
+        layer={layer}
+        controls={controls}
+        valueName={(name) => t(nested ? 'property.layerValue' : 'property.value', { name })}
+        resetName={(name) => t(nested ? 'property.layerReset' : 'property.reset', { name })}
+        run={run}
+      />
     </Section>
   );
+}
+
+/** The rows of `controls`, with their accessible names. */
+export function ValueRows({
+  document,
+  id,
+  layer,
+  controls,
+  valueName,
+  resetName,
+  run,
+}: {
+  document: DocumentV8;
+  id: string;
+  layer: string | undefined;
+  controls: readonly PropertyControl[];
+  valueName: (name: string) => string;
+  resetName: (name: string) => string;
+  run: Run;
+}) {
+  const t = useMessages();
+  return controls.map((control) => {
+    const set = (value: Parameters<typeof propertyValueCommand>[3]) =>
+      run(propertyValueCommand(id, layer, control.id, value));
+    return (
+      <Row key={control.id} end>
+        <ValueControl
+          document={document}
+          control={control}
+          label={valueName(control.name)}
+          identity={`${id} ${layer ?? ''} ${control.id} ${control.set}`}
+          set={set}
+        />
+        {control.set && (
+          <button type="button" aria-label={resetName(control.name)} onClick={() => void set(null)}>
+            {t('field.reset')}
+          </button>
+        )}
+      </Row>
+    );
+  });
 }
 
 function ValueControl({

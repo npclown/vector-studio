@@ -122,7 +122,13 @@ export type ReferenceField = Readonly<{
 export function layerReferences(
   document: DocumentV8,
   selection: readonly string[],
-): Readonly<{ layer: string; component: Component; fields: readonly ReferenceField[] }> | null {
+): Readonly<{
+  layer: string;
+  component: Component;
+  fields: readonly ReferenceField[];
+  /** V171-P1: whether a nested instance is exposed; null for another layer. */
+  exposed: boolean | null;
+}> | null {
   const node = selection.length === 1 ? nodeAt(document, selection[0]!) : undefined;
   if (node === undefined || node.type === 'symbol' || node.type === 'symbolSet') return null;
   let above = nodeAt(document, node.parent);
@@ -143,6 +149,7 @@ export function layerReferences(
       property: definitions.find((property) => refersTo(node, field, property))?.id ?? null,
       options: definitions.filter((property) => property.type === REF_KINDS[field]),
     })),
+    exposed: node.type === 'instance' ? node.exposed === true : null,
   };
 }
 
@@ -160,6 +167,13 @@ export const newReferenceCommand = (
   node: string,
   field: keyof PropertyRefs,
 ): Command => addDefinitionCommand(document, component, REF_KINDS[field], { node, field });
+
+/** V171-P1: the switch "Expose properties" of nested instance `node`. */
+export const exposeCommand = (node: string, exposed: boolean): Command => ({
+  type: 'setInstanceExposed',
+  ids: [node],
+  exposed,
+});
 
 // ---------------------------------------------------------------------------------------------
 // U5: the values of an instance

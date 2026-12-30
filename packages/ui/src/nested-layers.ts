@@ -198,6 +198,83 @@ export function nestedLayer(document: DocumentV8, id: string, key: string): Nest
 }
 
 /**
+ * Whether the layer `key` of instance `id` is visible itself, in the order the expansion reads it
+ * (V171-P4): an override, a property value, its variable in the mode of its place, the stored value.
+ */
+function shownVisible(document: DocumentV8, id: string, key: string): boolean {
+  const layer = nestedLayer(document, id, key);
+  if (layer === null) return false;
+  const { node, mode, override } = layer;
+  if (override.visible !== undefined) return override.visible;
+  const ref = node.bindings?.visible;
+  const bound =
+    ref === undefined || !('variable' in ref) || mode === undefined
+      ? undefined
+      : resolvedVariableValue(document, ref.variable, mode);
+  return typeof bound === 'boolean' ? bound : node.visible;
+}
+
+/** An exposed instance that has a section in the panel (V171-P2). */
+export type ExposedLayer = Readonly<{
+  /** Its override key. */
+  key: string;
+  /** Its layer name, after those of the exposed instances above it; unlike that of any other. */
+  name: string;
+}>;
+
+/**
+ * V171-P2 and P4: the exposed instances of the component that instance `id` shows, or that its
+ * nested instance `layer` shows (P5), in the order of the Layers list, each followed by those of
+ * the component it shows itself. A hidden one is left out with all below it. No name is one of
+ * `taken`, those of the sections above.
+ */
+export function exposedLayers(
+  document: DocumentV8,
+  id: string,
+  layer?: string,
+  taken: readonly string[] = [],
+): readonly ExposedLayer[] {
+  const names = new Set(taken);
+  const found: ExposedLayer[] = [];
+  const free = (name: string): string => {
+    let next = name;
+    for (let n = 2; names.has(next); n += 1) next = `${name} (${n})`;
+    names.add(next);
+    return next;
+  };
+  const inComponent = (source: string | null, ids: readonly string[], above: string) => {
+    // The component's own visibility is not read: an instance has its own.
+    const component = source === null ? undefined : nodeAt(document, source);
+    if (component?.type !== 'symbol' || ids.length >= MAX_KEY_IDS) return;
+    const visit = (children: readonly string[], containers: readonly string[]) => {
+      for (const child of children) {
+        const node = nodeAt(document, child);
+        if (node === undefined) continue;
+        const path = [...containers, child];
+        if ('children' in node) visit(node.children, path);
+        if (node.type !== 'instance' || node.exposed !== true) continue;
+        if (!path.every((each) => shownVisible(document, id, overridePath([...ids, each])))) {
+          continue;
+        }
+        const key = overridePath([...ids, child]);
+        const name = `${above}${node.name}`;
+        found.push({ key, name: free(name) });
+        inComponent(nestedLayer(document, id, key)?.shows ?? null, [...ids, child], `${name} / `);
+      }
+    };
+    visit(component.children, []);
+  };
+  if (layer === undefined) {
+    const instance = nodeAt(document, id);
+    if (instance?.type === 'instance') inComponent(instance.symbol, [], '');
+  } else {
+    const shows = nestedLayer(document, id, layer)?.shows ?? null;
+    inComponent(shows, splitOverridePath(layer), '');
+  }
+  return found;
+}
+
+/**
  * The top fill and the stroke of the layer `key` as the canvas shows them: a value that no override
  * supplies and that is bound to a variable is that of the layer's place mode (V138-B-X1). An edit
  * of the colour alone keeps the rest of them, though the panel lists the component's stored colours.

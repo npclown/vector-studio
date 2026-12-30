@@ -83,15 +83,17 @@ The studio criteria have a new spec, `tests/v171-exposed-preferred/`, with its o
 | Key | English | Korean |
 | --- | --- | --- |
 | `property.expose` | Expose properties | 속성 노출 |
-| `exposed.legend` | Properties of {layer} | {layer}의 속성 |
-| `exposed.component` | Component of {layer} | {layer}의 컴포넌트 |
-| `exposed.variant` | Variant {name} of {layer} | {layer}의 배리언트 {name} |
-| `exposed.value` | Property {name} of {layer} | {layer}의 속성 {name} |
-| `exposed.reset` | Reset property {name} of {layer} | {layer}의 속성 {name} 초기화 |
+| `exposed.legend` | Properties of {layer} | 속성: {layer} |
+| `exposed.component` | Component of {layer} | 컴포넌트: {layer} |
+| `exposed.variant` | Variant {name} of {layer} | 배리언트 {name}: {layer} |
+| `exposed.value` | Property {name} of {layer} | 속성 {name}: {layer} |
+| `exposed.reset` | Reset property {name} of {layer} | 속성 {name} 초기화: {layer} |
 | `property.preferred` | Preferred values | 선호 값 |
 | `property.prefer` | Prefer {component} for {name} | {name}에 {component} 선호 |
 | `property.group.preferred` | Preferred | 선호 |
 | `property.group.other` | Other components | 다른 컴포넌트 |
+
+Amended in U2 (2026-12-31): the five Korean `exposed.*` strings put the layer's name after a colon. As first written ("{layer}의 속성") they broke V162-L7, which allows no particle after a name and which the unit test of the catalogues checks.
 
 | ID | Criterion | Evidence | Unit |
 | --- | --- | --- | --- |
@@ -164,3 +166,4 @@ Hard to undo once documents are saved: the name `exposed`, its only value `true`
 - 2026-12-31 (KST): independent contract review r2 at 42356f4 (fresh context, the whole file against the code; nothing run), NOT READY, two blocking findings in section 5, both answered by text. (1) K4 tested an old entry against the document after the paste, where a copy's freshly drawn counter ID can equal it, so a list could repeat an entry and the saved document fail to load: the test reads the document before the command (K4, A07). (2) K3 named "that symbol" where one command moves several variants out of a set: the first remaining variant in the set's child order, as its component ID (K3, A07). Five should-fix and nine nits applied: the component's own visibility does not hide a section; the first free number for a name; `arrange.ts` in U1; the menu's reset by component; precedence cases in A10; which of K3 and K4 runs first; the `sourceNodes` case dropped from A01; names below a focused layer; one group when all are preferred; words that cannot equal today's "Layer property"; the paste of a lone nested instance disclosed; the word table renamed W1. The reviewer found round 1's first finding closed, K1, K2, P2, P3 and V1 sound against the code, and every other command that removes a component covered by K3.
 - 2026-12-31 (KST): independent contract review r3 at 6002f58 (fresh context, the whole file against the code; nothing run), READY WITH FOLLOW-UPS, no blocking finding; round 2's two findings closed (the ID draw skips every ID of the document before the command; K3 can be computed at the end of `Draft.finish`'s structural steps, which every command that removes a component reaches). Two should-fix and four nits applied: a list that K4 empties loses its key; "listed already" means the ID itself; the Korean legend; a cut and paste disclosed; the menu after an undo; A12's evidence. No review after these last edits. Never checked by any review: V-146's committed control list and base heights against the new controls, the 239 px width, the Korean words, V-170 U2's unmerged code, and how Figma behaves. Nothing was run in any round, since no code exists.
 - 2026-12-31 (KST): U1 implemented ([evidence](../evidence/v171/record.md)), with format revision 27 on top of V-170 U2.
+- 2026-12-31 (KST): U2 implemented ([evidence](../evidence/v171/record.md)). The Korean `exposed.*` words of W1 changed to keep V162-L7; nothing else of the contract did.
