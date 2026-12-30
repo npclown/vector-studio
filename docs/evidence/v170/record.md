@@ -129,5 +129,7 @@ Independent code review (fresh context) of ad31ce74, NOT READY with one blocking
 
 Left open, both older than this unit or out of the panel's reach:
 
-- The star panel's inputs do not use the property panel's field keys (V-164), so Ctrl+Z in them after Enter undoes the field's text and not the document. The new field behaves as "Points" and "Inner ratio" do.
+- The star panel's inputs do not use the property panel's field keys (V-164), so Ctrl+Z in them after Enter undoes the field's text and not the document, and leaving the field then commits that text as a new step. The new field behaves as "Points" and "Inner ratio" do.
 - A radius below what a field shows (1e-7, from a host's command) reads as 0, and typing 0 then sends nothing.
+
+Second review (fresh context) at e7b5ebd4, after the merge of main 83184112 (#836): READY WITH FOLLOW-UPS, none blocking; its notes on this record and on the hand check are applied. It ran `test:v170-corners` (12) and `test:v150-label-drag` (26) on a build of that head, all passed. The other browser counts above come from a build made before that merge.
