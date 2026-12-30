@@ -750,7 +750,8 @@ export type RectangleNodeV8 = Omit<RectangleNodeV6, 'fill'> &
   NodeExportSettings &
   NodePropertyRefs &
   NodeBindings &
-  NodeSizing;
+  NodeSizing &
+  CornerSmoothing;
 export type EllipseNodeV8 = Omit<EllipseNodeV6, 'fill'> &
   NodeFills &
   NodeStrokes &
@@ -1203,7 +1204,13 @@ export type NodeClip = Readonly<{ clipContent?: false }>;
  * V87-S1: the corner radii of a frame or symbol, never four zeros: absent means square. An instance
  * draws its source's; a component set is square.
  */
-export type FrameCorners = Readonly<{ cornerRadii?: CornerRadii }>;
+export type FrameCorners = Readonly<{ cornerRadii?: CornerRadii }> & CornerSmoothing;
+
+/**
+ * V170-S1: how gently the round corners of a rectangle, frame or symbol bend into their sides, above
+ * 0 and at most 1; absent means not at all. An instance draws its source's.
+ */
+export type CornerSmoothing = Readonly<{ cornerSmoothing?: number }>;
 
 /** The auto layout fields: `autoLayout` on frames and symbols only, the others on every node. */
 export type LayoutFields = Readonly<{ autoLayout?: AutoLayout }> & NodeSizing;

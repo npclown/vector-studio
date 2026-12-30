@@ -12,7 +12,8 @@ import { fail, type Failure } from './draft.js';
 import { nodeOf, uniqueIds, type CustomRules } from './edit-support.js';
 import { nodeFills } from './fills.js';
 import { apply, localTransform, multiply, type Matrix } from './geometry.js';
-import { clampedRadii, ellipseOutline, rectangleOutline } from './projector.js';
+import { boxOutline } from './box-outline.js';
+import { clampedRadii, ellipseOutline } from './projector.js';
 import { nodeStrokes, strokeFields } from './strokes.js';
 import type { DocumentCommand } from './types.js';
 
@@ -36,7 +37,12 @@ export function inputOutline(
   const { width, height } = node.frame;
   switch (node.type) {
     case 'rectangle':
-      return rectangleOutline(width, height, clampedRadii(node.cornerRadii, width, height));
+      return boxOutline(
+        width,
+        height,
+        clampedRadii(node.cornerRadii, width, height),
+        node.cornerSmoothing ?? 0,
+      );
     case 'ellipse':
       return ellipseOutline(width, height);
     case 'path':

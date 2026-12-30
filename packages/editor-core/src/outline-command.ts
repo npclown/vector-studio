@@ -26,7 +26,8 @@ import { withRefs } from './component-properties.js';
 import { fillDraws, paintFill } from './fills.js';
 import type { Matrix } from './geometry.js';
 import { localOf, localPoint, renormalize } from './paths.js';
-import { clampedRadii, ellipseOutline, lineContent, rectangleOutline } from './projector.js';
+import { boxOutline } from './box-outline.js';
+import { clampedRadii, ellipseOutline, lineContent } from './projector.js';
 import { endKinds, pathSource, showsHeads } from './path-ends.js';
 import {
   fillOutline,
@@ -116,7 +117,12 @@ function strokeRegion(node: Stroked, stroke: Stroke, custom: CustomRules): Outli
       return strokeOutline(
         node.type === 'ellipse'
           ? ellipseOutline(width, height)
-          : rectangleOutline(width, height, clampedRadii(node.cornerRadii, width, height)),
+          : boxOutline(
+              width,
+              height,
+              clampedRadii(node.cornerRadii, width, height),
+              node.cornerSmoothing ?? 0,
+            ),
         stroke,
         effectiveStrokeAlign(stroke, null),
       );

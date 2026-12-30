@@ -142,6 +142,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-168 (arrowheads on open paths) adds the kinds and which ends of a path take one.
     'ARROWS',
     'pathEnds',
+    // V-170 (corner smoothing) adds the outline of a smoothed box.
+    'boxOutline',
     // V-78 adds the auto layout patch of `setLayout`.
     'AutoLayoutPatch',
     // V-131 (polygons and arcs) adds the values that an arc shows.

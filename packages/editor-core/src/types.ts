@@ -525,6 +525,8 @@ export type NodeProps = Readonly<{
   data?: JsonValue;
   /** Rectangles, frames and symbols; four zeros remove them from the latter two (V87-C1). */
   cornerRadii?: CornerRadii;
+  /** Rectangles, frames and symbols (V170-S3): above 0 and at most 1; 0 removes it. */
+  cornerSmoothing?: number;
   /** Lines and paths only; `none` removes the key from a path (V168-E1). */
   startArrow?: Arrow;
   endArrow?: Arrow;
@@ -570,6 +572,8 @@ export type StyleProps = Readonly<{
   strokes?: readonly Stroke[];
   opacity?: number;
   cornerRadii?: CornerRadii;
+  /** Rectangles, frames and symbols (V170-S3): above 0 and at most 1; 0 removes it. */
+  cornerSmoothing?: number;
   /** V84-C1: whether a frame or symbol cuts its content at its box; other nodes keep theirs. */
   clipContent?: boolean;
 }>;
@@ -627,6 +631,8 @@ export type DocumentCommand =
       fills?: readonly Fill[];
       stroke?: Stroke | null;
       cornerRadii?: CornerRadii;
+      /** V170-S3: 0 (none) to 1. */
+      cornerSmoothing?: number;
     }> &
       Placement)
   | (Readonly<{
@@ -670,6 +676,8 @@ export type DocumentCommand =
       fill?: FillPaint | null;
       fills?: readonly Fill[];
       stroke?: Stroke | null;
+      /** V170-S3: 0 (none) to 1; it shows once the frame has round corners. */
+      cornerSmoothing?: number;
     }> &
       Placement)
   | (Readonly<{

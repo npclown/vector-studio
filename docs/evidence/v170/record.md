@@ -1,0 +1,59 @@
+# V-170 record: corner smoothing, rounded polygons and stars
+
+Contract: [V-170](../../plans/viz-v170-corner-smoothing-rounded-polygons-contract.md).
+
+## U1 (format, outline, drawing, hits, exports, copied CSS), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, on main 2dc998e3; synced with main 5e2ffa93 (V-169 U2) after the review.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v170-corner-smoothing.test.ts` | A01, A06 | 13 passed |
+| `tests/unit/v170-box-outline.test.ts`: sections G2, G3 and G5 written a second time from the contract's text and compared over 4,000 seeded boxes; 20,000 boxes for short, reversed and noise pieces; the four committed outlines of `tests/fixtures/v170/box-outlines.json` | A02 | 13 passed; widest gap between 0.032 and 0.033 of the radius, between 0.012 and 0.0126 at 0.6 |
+| `tests/unit/v170-corner-scene.test.ts` | A03, A07 | 20 passed |
+| `tests/unit/v168-baseline.test.ts` (digests of the scenes and export scenes of every earlier committed document), `tests/unit/v135-paint-sets.test.ts` (`MOST_CHARACTERS`, pipeline totals), both unchanged | A03 | passed |
+| `git diff --stat 2dc998e3 -- packages/contracts packages/renderer-core packages/renderer-webgpu packages/geometry-wasm` | A03 | empty |
+| `tests/geometry/v170-corners-kernel.test.ts` on the kernel built here with Rust 1.94.1: fill, and strokes of 2 units centred, inside and outside with each join, at four sizes and three tolerances | A04 | 4 passed, no refusal |
+| `tests/unit/v170-corner-readers.test.ts` | A05 | 21 passed |
+| `test:v170-corners`, headless on SwiftShader | A08 | 4 passed ([plain](u1-plain.png), [smoothed](u1-smooth.png), [frame with a child](u1-frame-child.png)) |
+| `test:v71-stroke-position`, `test:v87-frame-corners`, `test:v109-shadow-spread`, `test:v131-shapes`, `test:v160-copy-as-css`, `test:v167-stroke-sides`, `test:m8-next-host`, headless, before the sync | A09 | 1, 8, 28, 5, 7, 6 and 18 passed |
+| `test:v30-export`, headless, before the sync | A09 | 125 passed, 6 failed: V45-A03/A05 (five scenes) and V45-A05b, the six that the [V-168 record](../v168/record.md) names as failing in this kind of container and passing on the main PC |
+| `test:v107-corner-handles`, headless, before the sync | A09 | the rectangle's case passed; the frame's failed, see below |
+| `vitest run`, the whole unit suite, after the sync | A09 | 13,531 passed, 20 skipped; "V157-A04" ran over its 5 s limit while two halves of the suite ran at once, and passed alone |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build`, after the sync | A09 | passed |
+| [observations.json](observations.json) | A09b | FUNCTIONAL, no threshold: first frame 235 to 270 ms with 1,000 plain rounded rectangles and 476 to 523 ms with 1,000 smoothed ones; median step of a pan 115 to 124 ms and 231 to 240 ms, three runs each on SwiftShader |
+
+The frame's case of `test:v107-corner-handles` waits 5 s for a red pixel after its first picture, and here that picture takes longer. Eight runs each, beside another suite: 8 failed at the parent commit 2dc998e3 and 6 with U1, all at that line. With 60 s in a temporary copy of the test, 4 of 4 passed with U1. The test is unchanged.
+
+The first run of the new tests found that `FORMAT_REVISION` had stayed at 24 beside the new entry 25, so that a saved smoothed layer was refused on loading; corrected before the first commit.
+
+### Second sync, with V-169 U3 (#832, 3ad7b32a)
+
+Three conflicts, none in behavior: neighbouring import lines in `export-css.ts`, the track's rows and the amendment lines of V-160's contract. `expansion.ts` merged by itself: V-169 U3 reads boxes, strokes and baselines there, never the corners. After it `vitest run` in two shards: 13,554 passed, 20 skipped; `build`, `typecheck`, `lint`, `format:check` and `check:boundaries` passed; `test:v170-corners` headless: 4 passed.
+
+### Review
+
+The independent code review at 77123d3 was READY WITH FOLLOW-UPS, with no blocking finding. Its own model of section 4 agreed with `boxOutline` over 120,000 boxes within 5.5e-16 of the larger side, and the kernel refused none of 9,762 seeded outlines. Applied: a test of G2's upper threshold, which no test noticed when it was taken out; the exceptions of K4 in `docs/requirements.md`; a pointer in the V-167 contract; the copied style's sentence.
+
+### Main PC
+
+Headed Chrome and Edge at b50ce698 (before the second sync), in a fresh clone, 2026-12-31 03:46 to 04:23 KST: 418 of 418 passed, no test repeated.
+
+| Suite | Chrome + Edge |
+| --- | --- |
+| `test:v170-corners` | 4 + 4 |
+| `test:v30-export` | 131 + 131, with the six V-45 tests that fail in the cloud |
+| `test:v71-stroke-position` | 1 + 1 |
+| `test:v87-frame-corners` | 8 + 8 |
+| `test:v107-corner-handles` | 2 + 2, with the frame's case |
+| `test:v109-shadow-spread` | 28 + 28 |
+| `test:v131-shapes` | 5 + 5 |
+| `test:v160-copy-as-css` without V160-A6 | 6 + 6 |
+| `test:v167-stroke-sides` | 6 + 6 |
+| `test:m8-next-host` with the baseline | 18 + 18 |
+
+It ran on ports 4196, 4217 and 4231, with `--trace off` and the geometry WASM of the main checkout. The suites where V-169 U3 and this unit meet (`v170-corners`, `v169-layout-options`, `v124-instance-layout`, `v160-copy-as-css` without V160-A6) run again at the synced head 29957e31 before the merge; their counts are in the description of [#833](https://github.com/npclown/vector-studio/pull/833).
+
+NOT RUN: V160-A6, which writes to the system clipboard and waits for the user's yes (it passed headless in the cloud); the observation of A09b, which the contract asks for in the cloud only.
+
+Nothing on screen changes in this unit, so there is no hand check: the controls are U3.

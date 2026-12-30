@@ -8,6 +8,7 @@ import {
 } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
 import { nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
+import { boxOutline } from './box-outline.js';
 import { clampedRadii, ellipseOutline, rectangleOutline } from './projector.js';
 import { inStep, sameShape, shapePath, WHOLE_ELLIPSE } from './shape-recipe.js';
 import { documentTree, nodePath, pageOf } from './tree.js';
@@ -50,7 +51,7 @@ function outlineOf(node: Extract<NodeV8, { type: 'rectangle' | 'ellipse' }>): Pa
   const { width, height } = node.frame;
   if (width === 0 || height === 0) return unitPath(rectangleOutline(1, 1, [0, 0, 0, 0]), 1, 1);
   const radii = clampedRadii(node.cornerRadii, width, height);
-  return unitPath(rectangleOutline(width, height, radii), width, height);
+  return unitPath(boxOutline(width, height, radii, node.cornerSmoothing ?? 0), width, height);
 }
 
 /**
@@ -102,9 +103,10 @@ export function convertToPath(
   if (node.type === 'ellipse') {
     next = { ...node, type: 'path', path };
   } else {
-    const { cornerRadii: _radii, bindings, ...rest } = node;
+    const { cornerRadii: _radii, cornerSmoothing: _smoothing, bindings, ...rest } = node;
     const { cornerRadius: _bound, ...kept } = bindings ?? {};
     void _radii;
+    void _smoothing;
     void _bound;
     next = {
       ...rest,

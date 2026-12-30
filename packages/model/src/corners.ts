@@ -16,6 +16,16 @@ export function cornerRadiiOf(node: NodeV8): CornerRadii | null {
   return takesCorners(node) ? (node.cornerRadii ?? SQUARE) : null;
 }
 
+/** The stored smoothing of the corners of `node`; 0 for none and for a type that takes none (V170-S1). */
+export function cornerSmoothingOf(node: NodeV8): number {
+  return takesCorners(node) ? (node.cornerSmoothing ?? 0) : 0;
+}
+
+/** V170-S1: whether `value` is a smoothing a node can hold; 0 is written as no key. */
+export function isCornerSmoothing(value: unknown): value is number {
+  return typeof value === 'number' && value > 0 && value <= 1;
+}
+
 /** `node` with `radii`; a frame or symbol drops four zeros. */
 export function withCornerRadii<N extends Cornered>(node: N, radii: CornerRadii): N {
   if (node.type === 'rectangle' || radii.some((radius) => radius !== 0)) {

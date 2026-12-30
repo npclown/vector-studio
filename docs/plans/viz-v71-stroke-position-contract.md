@@ -2,6 +2,8 @@
 
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): a stroke may hold `sides`, a width for each side of a box, after `align` (V71-S1, S3). One whose sides differ is drawn, hit and measured by that contract: its position moves its band and is not trimmed in the stencil (G1, G2, R2, E1, E2).
 
+Amended 2026-12-31 by [V-170](viz-v170-corner-smoothing-rounded-polygons-contract.md), unit U1: a rectangle, frame or component with smoothed corners is drawn as its outline whatever its strokes, with the outline `boxOutline`, and its background lies below the content container (V71-R2; V170-K1, K2).
+
 Status: ADOPTED 2026-12-24 (r3; reviews in section 12), Full tier (an optional document field, an optional scene field, a renderer draw, a diagnostic code, a panel control and exports). Visualization-track item [V-71](d9-visualization-track.md#status-index). Its unit U2 changes the renderer packages, as V-49 and V-59 did from this track, so the review covers both tracks. Requested by the user on 2026-12-24 (missing feature 5 of the gap list, "선을 도형 안쪽이나 바깥쪽에 두기"). The questions in section 9 take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
 Today every stroke is centred on the shape's edge. This item adds a position to a stroke: centre, inside or outside.

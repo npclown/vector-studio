@@ -2,6 +2,7 @@ import type { SceneAffine, ScenePathGeometry, TextLayoutResult } from '@vector-s
 import type { DocumentV8, InstanceNodeV8, NodeV8 } from '@vector-studio/model';
 import { equalPath } from './boolean-path.js';
 import type { BooleanOutcome, BooleanResults } from './boolean-result.js';
+import { boxOutline } from './box-outline.js';
 import { sourceAppearance, type Expansion, type ExpansionCache } from './expansion.js';
 import { deepFreeze } from './freeze.js';
 import { localTransform, multiply } from './geometry.js';
@@ -12,7 +13,6 @@ import {
   fillOutline,
   flipTransform,
   lineContent,
-  rectangleOutline,
   textContent,
   type CustomProjection,
 } from './projector.js';
@@ -160,10 +160,10 @@ export class OutlineSceneReader {
           if (content === null || stored?.type !== 'symbol') break;
           // The component as this instance shows its root, as the canvas takes it (V138-B-X2).
           const root = content.root ?? stored;
-          const { cornerRadii } = sourceAppearance(node, root);
+          const { cornerRadii, cornerSmoothing = 0 } = sourceAppearance(node, root);
           const { width, height } = node.frame;
           const radii = clampedRadii(cornerRadii ?? [0, 0, 0, 0], width, height);
-          add(pathShape(rectangleOutline(width, height, radii)));
+          add(pathShape(boxOutline(width, height, radii, cornerSmoothing)));
           const inside: Space = {
             own: false,
             node: (inner) => content.nodes.get(inner),

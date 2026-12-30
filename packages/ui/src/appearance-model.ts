@@ -109,8 +109,9 @@ export function styleKeys(type: NodeV8['type']): readonly (keyof StyleProps)[] {
   if (FILL_TYPES.has(type)) keys.push('fill', 'fills');
   if (STROKE_TYPES.has(type)) keys.push('stroke', 'strokes');
   keys.push('opacity', 'blendMode');
-  if (type === 'rectangle') keys.push('cornerRadii');
-  if (type === 'frame' || type === 'symbol') keys.push('clipContent', 'cornerRadii');
+  if (type === 'rectangle') keys.push('cornerRadii', 'cornerSmoothing');
+  if (type === 'frame' || type === 'symbol')
+    keys.push('clipContent', 'cornerRadii', 'cornerSmoothing');
   return keys;
 }
 
