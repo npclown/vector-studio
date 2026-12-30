@@ -280,7 +280,7 @@ for (const [language, name, options, fields] of [
     const line = async (control: ReturnType<typeof caps.first>) => (await control.boundingBox())!.y;
     const step = (await line(caps)) - (await line(menu(page)));
     expect((await height()) - ellipse).toBeCloseTo(step, 0);
-    // The line is as tall as that of "Cap" and "Join".
+    // The line is within 3 px of the height of that of "Cap" and "Join".
     const miter = page.getByRole('textbox', { name: /^(Miter limit|마이터 제한)$/u });
     expect(Math.abs(step - ((await line(miter)) - (await line(caps))))).toBeLessThan(3);
     console.log(`V167 ${language}: ellipse ${ellipse} px, rectangle ${await height()} px`);

@@ -151,7 +151,7 @@ test('V146-A10 the heights of the four panels, beside those at the base', async 
     const extra = sections['Selection colours'] ?? 0;
     expect(extra > 0, name).toBe(name === 'frame with auto layout');
     const ratio = (panel - extra) / base[name]!.panel;
-    // V167-P1: with the line "Sides" a stroked rectangle is over V149-A08's ratio, by 3 px, so that
+    // V167-P1: with the line "Sides" a stroked rectangle is over V149-A08's ratio, by 3 to 5 px, so that
     // check alone leaves the line out.
     expect(sides[name]! > 0, name).toBe(name === 'rectangle with a stroke');
     const merged = (panel - extra - sides[name]!) / base[name]!.panel;
