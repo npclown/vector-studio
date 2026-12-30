@@ -620,7 +620,11 @@
     },
     {
       "legend": "Line",
-      "controls": ["combobox \"Start arrow\" = \"none\"", "combobox \"End arrow\" = \"none\""]
+      "controls": [
+        "combobox \"Start arrow\" = \"none\"",
+        "combobox \"End arrow\" = \"none\"",
+        "button \"Swap start and end\" #line-swap-ends disabled"
+      ]
     },
     {
       "legend": "Effects",
@@ -716,6 +720,14 @@
         "textbox \"Name\" = \"Path\"",
         "checkbox \"Visible\" = true",
         "button \"Visible variable\" #bind-visible"
+      ]
+    },
+    {
+      "legend": "Line ends",
+      "controls": [
+        "combobox \"Start arrow\" = \"none\"",
+        "combobox \"End arrow\" = \"none\"",
+        "button \"Swap start and end\" #line-swap-ends disabled"
       ]
     },
     {

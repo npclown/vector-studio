@@ -12,6 +12,7 @@ import {
   type TextNodeV8,
 } from '@vector-studio/model';
 import {
+  ARROWS,
   AppearancePanel,
   EditorProvider,
   PropertyPanel,
@@ -21,18 +22,17 @@ import { createElement, type ComponentType } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
-  ARROWS,
   CONSTRAINTS,
   TRANSFORM_FIELDS,
   commonOf,
   commonText,
   constrainedNodes,
   arrowCommand,
+  endLayers,
   constraintsCommand,
   fieldIdentity,
   nameCommand,
   visibleCommand,
-  lineNodes,
   parseFontSize,
   parseTransform,
   refusalText,
@@ -337,8 +337,11 @@ describe('M8-R3: layer, line and constraint fields', () => {
 
   it('lines and arrows: the selected lines, their common arrows, one setNodeProps', () => {
     const document = parsed();
-    expect(ARROWS).toEqual(['none', 'line', 'triangle']);
-    expect(lineNodes(selectedNodes(document, ['r', 'l'])).map((n) => n.id)).toEqual(['l']);
+    expect(ARROWS).toEqual([
+      ...['none', 'line', 'triangle'],
+      ...['reversedTriangle', 'circle', 'diamond'],
+    ]);
+    expect(endLayers(selectedNodes(document, ['r', 'l'])).map((n) => n.id)).toEqual(['l']);
     const target = editor();
     const document2 = target.query({ type: 'document' });
     const [l, r, q] = ['l', 'r', 'q'].map((id) => document2.nodes[id]!);

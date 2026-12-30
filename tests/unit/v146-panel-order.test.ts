@@ -11,7 +11,9 @@ import { markupOf, ORDER_CASES, sectionsOf, type PanelSection } from '../support
 const BASE: Readonly<Record<string, readonly PanelSection[]>> = CONTROLS;
 
 /** V146-O1: the groups of section 3; the component sections keep the base's order. */
-const POSITION = ['Align', 'Transform', 'Corner radii', 'Polygon', 'Arc', 'Line', 'Constraints'];
+const POSITION = [
+  ...['Align', 'Transform', 'Corner radii', 'Polygon', 'Arc', 'Line', 'Line ends', 'Constraints'],
+];
 const LAYOUT = ['Auto layout', 'Position in layout', 'Resizing'];
 const LAYER = ['Layer', 'Mode'];
 const COMPONENT = [

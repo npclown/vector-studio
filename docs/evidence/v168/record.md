@@ -63,3 +63,48 @@ Not covered: an instance's override that makes a layer expand (a head here; two 
 Nothing in the studio's panel changes in this unit, so there is no hand check: the controls are U2.
 
 Independent code reviews: r1 at 2197ca45 and r2 at 4307e980, both READY WITH FOLLOW-UPS without a blocking finding, all findings applied except r2's idea to unite a line's parts one by one, which is left for later. After r2 the limit for uniting a line was changed from pieces to verbs, and A04 also checks the united lines. The build, `typecheck`, `lint`, the V168 export tests and 457 unit tests (the V-168, V-75, V-160 and M1 editor files) passed again; the whole unit suite and the other browser rows are from before that change, and no review followed it.
+
+## U2 (the section of line ends), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, headless Chromium on SwiftShader, on main 24152066. The section for a line and for an open path, in English and in Korean, and the five kinds drawn from the panel on lines and pen paths, from `V168_SHOTS=<folder> pnpm test:v168-arrowheads` (looked at: no word is cut, each head has its tip on the end point and points along the last stretch):
+
+![The section](u2-section.png)
+
+![The five kinds](u2-kinds.png)
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v168-arrowheads-panel.test.ts` | A10 | 21 passed; 18 of them failed before the code |
+| `test:v168-arrowheads` | A10 | 7 passed, one of them the picture above, which is skipped without `V168_SHOTS`; the heads were read from the drawn canvas at five places beside each end |
+| `tests/unit/v146-panel-order.test.ts`, `v62-panel-names.test.ts`, `v162-words.test.ts`, `m8-u5-ui-property.test.ts` with the new controls and options | A10 | passed |
+| `test:v146-panel-layout`, with a line and an open path in the walk of the Tab key | A10 | 28 passed; the ratios of the four panels are V-167's |
+| `test:m8-next-host`, `test:v62-panel-names` | A10 | 18 and 6 passed |
+| `test:v162-theme` | A10 | 114 passed, 8 failed: "Korean fits" finds the sign W too wide with this container's fonts, as the records of V-162, V-166 and V-167 say for main |
+| `test:v75-outline-simplify` | the panel of a path | 5 passed |
+| `vitest run`, the whole unit suite | A10 | 13,335 passed, 20 skipped, 1 timed out while two browser suites ran beside it (V156-A04, 5.7 s of its 5 s); it passed alone |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A10 | passed |
+
+The first run of `test:v168-arrowheads` found "Reversed triangle" cut in the English menus (125.5 px of the 137.3 it needs), so a menu now takes a line of its own when its chosen word does not fit.
+
+V-146's base heights were not recorded again: none of its four selections has this section. The section is 111.8 px high in the cloud, for a line and for a path in both languages, and 159.2 px with "Reversed triangle" at both ends in English.
+
+The user's hand check for the whole item (P3) is `v168/hand-checks-ko.md` in the project files. Its steps were walked through in the Korean studio of this build, headless, with `?lang=ko`, and gave what it names; the exported PNG was looked at. The walk corrected two steps: after Enter in "Width" the focus stays in the field, so L and R are pressed after a press on the empty canvas.
+
+Independent code review at 2ab0053e: READY WITH FOLLOW-UPS, no blocking finding. It broke ten rules one at a time in a scratch copy: seven fail unit tests; the wiring of a menu and of the button to its command and the width of the menus are held by the studio spec alone. It walked every numbered step of the hand check. Applied: the section's heights and the picture of the two-line menus in this record, V146-R7's text, and in the hand check the step that keeps the open document now comes first. After them the studio spec passed again, 7 of 7; no product code changed.
+
+Main PC, headed Chrome and Edge at 6d569faa, 2026-12-31 00:42 to 01:02 KST:
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `test:v168-arrowheads` | A10 | 6 passed in each browser, the picture skipped |
+| `test:v146-panel-layout`, `test:v62-panel-names`, `test:m8-next-host` (with `M8_N3_BASELINE`) | A10 | 14, 5 and 18 passed in each browser; the ratios are those of V-167 |
+| `test:v162-theme`, two whole runs of both browsers | A10 | 243 of 244 passed in each run, with a different failure each time; all "Korean fits" tests passed in both |
+
+The two failures of `test:v162-theme`:
+
+- First run, Chrome, "V162-L2 a mounted toolbar and its lines follow the language": the refusal line of the toolbar was gone before its Korean text was read. It shows for 4 s and that test took 9.6 s; that this is the cause is likely, not measured.
+- Second run, Edge, "V162-A05 the light colours of the file list": the row of the file was not on the page yet, since the spec waits for the dialog and not for its row.
+
+Each passed in the other run, and both passed alone, five times in each browser. They read the toolbar and the file list, which this unit does not touch, so they are taken as timing of the tests. The parent commit was not run that day; it had 244 of 244 in V-167's run. The repair of the two tests is left to a later item.
+
+The run differed from the committed setup in the port (4196), `--trace off` and a geometry WASM copied from the main checkout. The branch was then synced with main 88c31d0c (V-169 U1), which leaves the code of this section as it was; `test:v168-arrowheads` passed again there headless, 6 of 6, and so did the six unit files of the panel and its words (315 tests).
