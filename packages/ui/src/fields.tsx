@@ -384,6 +384,7 @@ export function Choice<T extends string>({
   value,
   none,
   options,
+  groups = [],
   disabled = false,
   format,
   names,
@@ -400,6 +401,8 @@ export function Choice<T extends string>({
   /** What no value stands for, as a disabled option in place of "mixed". */
   none?: string;
   options: readonly T[];
+  /** V171-V2: more options under a name each, after `options`; a group without any is left out. */
+  groups?: readonly Readonly<{ label: string; options: readonly T[] }>[];
   disabled?: boolean;
   /** The text of an option; default the value itself. */
   format?: (value: T) => string;
@@ -420,6 +423,12 @@ export function Choice<T extends string>({
   const t = useMessages();
   const text = (option: T) =>
     names !== undefined && !plain ? names[option] : format === undefined ? option : format(option);
+  const items = (list: readonly T[]) =>
+    list.map((option) => (
+      <option key={option} value={option}>
+        {text(option)}
+      </option>
+    ));
   return (
     <Captioned caption={caption} {...(width === undefined ? {} : { width })}>
       <select
@@ -448,11 +457,15 @@ export function Choice<T extends string>({
             {none ?? t('field.mixed')}
           </option>
         )}
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {text(option)}
-          </option>
-        ))}
+        {items(options)}
+        {groups.map(
+          (group) =>
+            group.options.length > 0 && (
+              <optgroup key={group.label} label={group.label}>
+                {items(group.options)}
+              </optgroup>
+            ),
+        )}
       </select>
     </Captioned>
   );

@@ -10,7 +10,7 @@ import {
   type SymbolNodeV8,
   type SymbolSetNode,
 } from '@vector-studio/react';
-import { componentOfSource } from './component-model.js';
+import { componentOfSource, type ComponentRow } from './component-model.js';
 import {
   componentNode,
   nestedLayer,
@@ -106,6 +106,41 @@ export const moveDefinitionCommand = (
 ): Command | null =>
   index === null ? null : { type: 'moveComponentProperty', id: component.id, property, index };
 
+/** The most components a property prefers (V171-S2). */
+export const MAX_PREFERRED = 64;
+
+/**
+ * V171-S2: the components of `rows` that `entries` prefer, in the order of the entries, and the
+ * others. A variant stands for its set, a component counts once, and an entry of none is left out.
+ */
+export function preferredRows(
+  document: DocumentV8,
+  rows: readonly ComponentRow[],
+  entries: readonly string[] = [],
+): Readonly<{ preferred: readonly ComponentRow[]; other: readonly ComponentRow[] }> {
+  const ids = new Set(entries.map((entry) => componentNode(document, entry)?.id));
+  return {
+    preferred: [...ids].flatMap((id) => rows.find((row) => row.id === id) ?? []),
+    other: rows.filter((row) => !ids.has(row.id)),
+  };
+}
+
+/** V171-V1: a press on the box of component `id`, where the list shows `preferred` as checked. */
+export const preferCommand = (
+  component: Component,
+  property: string,
+  preferred: readonly ComponentRow[],
+  id: string,
+): Command => {
+  const shown = preferred.map((row) => row.id);
+  return {
+    type: 'setPreferredValues',
+    id: component.id,
+    property,
+    values: shown.includes(id) ? shown.filter((entry) => entry !== id) : [...shown, id],
+  };
+};
+
 // ---------------------------------------------------------------------------------------------
 // U4: the references of a selected layer of a component
 
@@ -188,8 +223,11 @@ export type PropertyControl = Readonly<{
   (
     | Readonly<{ type: 'text'; value: string; own: string }>
     | Readonly<{ type: 'boolean'; value: boolean }>
-    /** The component shown: a set for one of its variants; null when no layer refers to it. */
-    | Readonly<{ type: 'instanceSwap'; value: string | null }>
+    /**
+     * The component shown: a set for one of its variants; null when no layer refers to it. And the
+     * property's preferred entries (V171-S2).
+     */
+    | Readonly<{ type: 'instanceSwap'; value: string | null; preferred?: readonly string[] }>
   );
 
 /** The first layer of component `source`, in pre-order, that follows `property`, or null. */
@@ -269,6 +307,7 @@ export function propertyControls(
       ...base,
       type: 'instanceSwap',
       value: symbol === null ? null : componentOfSource(document, symbol),
+      ...(property.preferred === undefined ? {} : { preferred: property.preferred }),
     };
   });
 }

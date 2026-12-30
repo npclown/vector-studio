@@ -99,3 +99,30 @@ The steps are in Korean in the project's files (`v171/hand-checks-ko.md`). They 
 
 - With the keyboard focus on a menu (a `select`) of the property panel, Ctrl+Z does nothing. The Component menu of V-101 does the same on main; the toolbar's undo button works.
 - At 239 px the sign "W" of Transform is one pixel wider than its box with this container's fonts, and a very long layer name without a space widens a row of the instance's "Layers" list.
+
+## U3 (preferred values in the panel), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, on main at d4338021.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v171-panel.test.ts` | A12, A13 | 25 passed, 6 of them new: the order of the list, the command of a press, where the menu shows, and the options of the value menu in "Properties", an exposed section and "Layer properties", in both languages |
+| `test:v171-exposed-preferred`, headless on SwiftShader | A12, A14, A15 | 8 passed, 4 of them new: the studio path of A14 with canvas pixels, a reload and a deleted icon; the list by mouse and by keys, its scroll, the limit of 64 and the menu's return to "None"; no cut legend or row at 239 px in English and in Korean |
+| `test:v159-reorder-properties`, the same way | A08, A12 | 5 passed, 1 of them new: a drag of a row with the list open |
+| `vitest run`, the whole unit suite | A08 | 13,653 passed, 20 skipped, 0 failed |
+| `test:v122-nested-instances`, `test:v122-component-properties`, `test:v101-component-list`, `test:v37-next-host`, `test:v121-newer-documents`, `test:m8-next-host`, the same way | A08 | 2, 2, 3, 1, 4 and 18 passed |
+| `test:v146-panel-layout`, `test:v62-panel-names`, the same way | A08, A15 | 28 and 6 passed; the base heights are the committed ones, and V-146's control list gained the menu in one selection |
+| `test:v162-theme`, the same way | words on screen | 114 passed, 8 failed: "Korean fits" finds the sign W 13 px wide in a box of 12 px with this container's fonts, as section U2 says for main |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A08 | passed |
+
+Screenshots of the new browser test: [the list on the component](u3-preferred-list.png), [an instance with a preferred icon](u3-preferred-menu.png). The open menu is drawn by the operating system and is on no screenshot; the test reads its groups. The black canvas is the headless browser's screenshot; the test reads the canvas pixels themselves.
+
+A screenshot at 239 px showed a fault that the cut-text check does not see: a long component name squeezed its checkbox to a few pixels. The box now keeps its size, and the test compares the widths. The suites of the sixth to eighth rows, except `test:v146-panel-layout`, ran before this one-line change.
+
+### Hand check
+
+The steps are in Korean in the project's files (`v171/hand-checks-preferred-ko.md`, A16). They were followed once from an empty canvas in the cloud's headless browser, except opening the menu itself, which that browser does not draw. The person's own check is open.
+
+### Main PC
+
+NOT RUN yet: headed Chrome and Edge need the main PC. `test:v122-nested-instances` uses the system clipboard and waits for the user's yes.
