@@ -175,6 +175,49 @@ The second review at 5eb889d was NOT READY: the fix missed a bound component tha
 
 The third review at 0d7ab6d was READY WITH FOLLOW-UPS, with no fault in the code: 16 more ways of bringing in the component and 4,320 more comparisons with the oracle agreed. Its deeper swap is a test now. Then synced with main 5e2ffa9 (U2).
 
-### Main PC
+### Hand check
 
-NOT RUN yet: the headed suites of A09 need the main PC's GPU and browsers. `test:v160-copy-as-css` runs there without V160-A6, which uses the clipboard.
+Section 6 of `v169/hand-checks-ko.md` in the project files puts an instance on the baseline. Its steps were walked through headless in the Korean studio of this build, and the places of the layers were as it says.
+
+### Main PC, U3
+
+Reported by the PC session: headed Chrome and Edge at 70e0ad65, fresh clone, 2026-12-31 03:10 to 03:43 KST, 360 of 360 passed, no failure and no repeat. Different from the committed setup: port 4196, `--trace off`, the geometry WASM copied from the main checkout. The commits after 70e0ad65 change documents only.
+
+| Suite | Chrome + Edge |
+| --- | --- |
+| `test:v169-layout-options` | 6 + 6 |
+| `test:v34-next-host` | 1 + 1 |
+| `test:v78-auto-layout` | 3 + 3 |
+| `test:v124-instance-layout` | 2 + 2 |
+| `test:v125-layout-components` | 3 + 3 |
+| `test:v148-spacing-handles` | 4 + 4 |
+| `test:v167-stroke-sides` | 6 + 6 |
+| `test:v160-copy-as-css`, without V160-A6 | 6 + 6 |
+| `test:v30-export` | 131 + 131 |
+| `test:m8-next-host`, with the committed baseline | 18 + 18 |
+
+NOT RUN: V160-A6, which uses the PC's clipboard; owed.
+
+The timing command of V78-A09 there (Ryzen 7 3700X), before the headed run, three runs of each commit in turn, every one within the bounds, in ms:
+
+| Row (bound) | Parent 5e2ffa9 | U3 at 70e0ad65 |
+| --- | --- | --- |
+| 10-deep limited nest (1) | 0.828, 0.766, 0.787 | 0.870, 0.743, 0.668 |
+| 1,000 in lines (5) | 2.580, 2.586, 2.738 | 2.568, 2.582, 2.625 |
+| 1,000 limited in lines (5) | 3.776, 4.450, 4.687 | 4.781, 4.357, 4.176 |
+| The same, all held (5) | 3.605, 4.311, 3.661 | 3.539, 4.001, 3.407 |
+| V34-A08 row | 1.303, 1.332, 1.291 | 1.372, 1.307, 1.309 |
+| V34-A08 nest | 0.353, 0.383, 0.347 | 0.354, 0.356, 0.347 |
+
+No row shows a slowdown beyond its spread.
+
+The baseline row of `v169-cost.test.ts` against the plain one (bound 1.5), eight runs of each commit in turn:
+
+| | Parent 5e2ffa9 | U3 at 70e0ad65 |
+| --- | --- | --- |
+| Ratio of each run | 1.21, 1.60, 1.27, 1.53, 1.18, 1.30, 1.21, 1.42 | 1.37, 1.30, 1.21, 1.36, 1.44, 1.13, 1.26, 1.44 |
+| Runs over the bound | 2 | 0 |
+| Plain, median (range), ms | 0.72 (0.70 to 0.88) | 0.82 (0.72 to 0.97) |
+| `baseline`, median (range), ms | 0.96 (0.83 to 1.20) | 1.10 (0.87 to 1.22) |
+
+Two runs of the parent failed that test, so it is too noisy near its bound to judge one run; it is in the contract's backlog and its bound is not changed. U3 may be about 0.1 ms slower for 1,000 participants, in the plain row too; the ranges overlap, so these runs do not settle it.
