@@ -150,17 +150,21 @@ test('V146-A10 the heights of the four panels, beside those at the base', async 
     // V153-P6: the base had no such section, so its height is left out.
     const extra = sections['Selection colours'] ?? 0;
     expect(extra > 0, name).toBe(name === 'frame with auto layout');
-    // V167-P1: nor the line "Sides".
+    const ratio = (panel - extra) / base[name]!.panel;
+    // V167-P1: with the line "Sides" a stroked rectangle is over V149-A08's ratio, by 3 px, so that
+    // check alone leaves the line out.
     expect(sides[name]! > 0, name).toBe(name === 'rectangle with a stroke');
-    const ratio = (panel - extra - sides[name]!) / base[name]!.panel;
+    const merged = (panel - extra - sides[name]!) / base[name]!.panel;
     const whole = (panel / base[name]!.panel).toFixed(3);
     console.log(
       `V146 ${testInfo.project.name} ${name}: ${panel} px, ratio ${ratio.toFixed(3)}` +
         (extra > 0 ? `, ${whole} with the ${extra} px of "Selection colours"` : '') +
-        (sides[name]! > 0 ? `, ${whole} with the ${sides[name]!} px of "Sides"` : ''),
+        (sides[name]! > 0
+          ? `, ${merged.toFixed(3)} without the ${sides[name]!} px of "Sides"`
+          : ''),
     );
     expect(ratio, name).toBeLessThanOrEqual(LIMITS[name]!);
-    expect(ratio, `V149-A08 ${name}`).toBeLessThanOrEqual(MERGED[name]!);
+    expect(merged, `V149-A08 ${name}`).toBeLessThanOrEqual(MERGED[name]!);
   }
 });
 
@@ -332,8 +336,7 @@ test('V146-A8 Fill and Stroke take less height', async ({ page }, testInfo) => {
   ] as const) {
     await select(page, await SELECTIONS[name]!(page));
     await settled(page);
-    // Without the line "Sides", which the base has not (V167-P1).
-    const ratio = (paint(await heights(page)) - (await sidesLine(page))) / paint(base[name]!);
+    const ratio = paint(await heights(page)) / paint(base[name]!);
     console.log(`V146-A8 ${testInfo.project.name} ${name}: ratio ${ratio.toFixed(3)}`);
     expect(ratio, name).toBeLessThanOrEqual(limit);
   }

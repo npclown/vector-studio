@@ -56,7 +56,15 @@ Linux container, no GPU, Node 24.22.1, headless Chromium on SwiftShader, on main
 | `vitest run`, the whole unit suite | A10 | 13,086 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A10 | passed |
 
-V-146's heights. The base heights of `tests/v146-panel-layout/base-heights` were not recorded again, though A10 asks for it: every limit of V-146 is a ratio to them, so new ones would make the ratios about 1 and break or empty the limits. The spec measures the "Sides" line and leaves it out, as it does "Selection colours", and prints both: a rectangle with a stroke is at 0.737 of the base without the line and 0.772 with it (V146-A10's limit is 0.80; V149-A08's, 0.7695, would fail with it). Every limit is unchanged.
+Panel heights. The new line makes the panel of a stroked rectangle 47.4 px taller. The base heights of `tests/v146-panel-layout/base-heights` were not recorded again, though A10 asked for it, since every limit is a ratio to them. A rectangle with one stroke, against the base:
+
+| Limit | With the "Sides" line | Without it |
+| --- | --- | --- |
+| V146-A8, Fill and Stroke, 0.77 | 0.757, within | 0.687 |
+| V146-A10, the whole panel, 0.80 | 0.772, within | 0.737 |
+| V149-A08, the whole panel, 0.7695 | 0.772, OVER by 0.0024 (about 3 px of 1,053) | 0.737, within |
+
+So V149-A08 is missed as it was written. V146-A8 and A10 are tested with the line in. V149-A08 alone is tested without it, as it leaves out "Selection colours" (V153-P6); its number is unchanged. The other three panels have no such line. "Custom" adds two more lines, which no limit covers. At the reviewed revision all three checks left the line out; they were tightened after a question by the coordinator.
 
 The user's hand check for the whole item (P5) is `v167/hand-checks-ko.md` in the project files. Its steps 1 to 5 and 8 were walked through in the Korean studio of this build, headless, and gave the values it names. Step 6 was wrong at first: after step 5 the focus is in the width field, where Ctrl+D is the browser's; it now begins with a press on the rectangle, and steps 6 and 7 were then walked through too (the content of the exported file was not looked at).
 
