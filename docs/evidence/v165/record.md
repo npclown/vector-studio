@@ -48,7 +48,7 @@ Linux container, no GPU, Node 24.22.1, headless Chromium, on main 0df4760c. The 
 | `tests/unit/v162-words.test.ts`, and `words.spec.ts` of `test:v162-theme` | A06 (P7) | passed; `words.spec.ts` presses the Export button by its test ID now, since the section has a second button |
 | `test:m8-next-host`, `test:v104-copy-as`, `test:v57-canvas-focus`, `test:v62-panel-names`, `test:v164-field-keys`, `test:v106-command-search-studio`, `test:v146-panel-layout` at a9e9334c | A08 | 18, 3, 21, 6, 22, 6 and 28 passed. The walk of the Tab key in v146 stays in the property panel, so it needed no change |
 | `test:v162-theme` at a9e9334c | A08 | 114 passed, 8 failed: "Korean fits" finds the sign W 13 px wide in a box of 12 px with this container's fonts, as V-162's record says for main |
-| `test:v30-export`, unchanged tests | A08 | V-30, V-133, V-134 and V-136: 57 passed. V-45, V-71 and V-72: the results follow in this pull request |
+| `test:v30-export`, unchanged tests | A08 | 119 of 125 passed, run in parts by file; the 6 are the blur tests of `v45-effects.spec.ts` that fail on main in this container too (U1 above) |
 
 The commits after a9e9334c change only the Export section, its tests and documents.
 
