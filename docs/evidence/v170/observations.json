@@ -1,0 +1,20 @@
+{
+  "item": "V170-A09b",
+  "kind": "FUNCTIONAL",
+  "note": "An observation without a threshold. Times end when a capture of the frame resolves, so they hold its readback too.",
+  "scene": "1,000 rectangles of 18 x 14 with radius 4 at 100 %, plain or with a smoothing of 0.6",
+  "browser": "Chromium 159.0.8154.112, smoke",
+  "panSteps": 30,
+  "results": {
+    "plain": {
+      "firstFrameMs": [269.5, 235.1, 239.4],
+      "medianPanStepMs": [119.8, 124.3, 114.7],
+      "slowestPanStepMs": [157.3, 149.1, 144.2]
+    },
+    "smoothed": {
+      "firstFrameMs": [513.4, 522.8, 475.9],
+      "medianPanStepMs": [230.9, 240.2, 231.5],
+      "slowestPanStepMs": [263.3, 280.6, 279.5]
+    }
+  }
+}

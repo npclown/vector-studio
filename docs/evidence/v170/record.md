@@ -4,14 +4,35 @@ Contract: [V-170](../../plans/viz-v170-corner-smoothing-rounded-polygons-contrac
 
 ## U1 (format, outline, drawing, hits, exports, copied CSS), cloud, 2026-12-31 KST
 
-Linux container, 4 cores, no GPU, Node 24.22.1, on main 2dc998e3.
+Linux container, 4 cores, no GPU, Node 24.22.1, on main 2dc998e3; synced with main 5e2ffa93 (V-169 U2) after the review.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `tests/unit/v170-corner-smoothing.test.ts` | A01, A06 | 13 passed |
-| `tests/unit/v170-box-outline.test.ts`: sections G2, G3 and G5 written a second time from the contract's text and compared over 4,000 seeded boxes; 20,000 boxes for short, reversed and noise pieces; the four committed outlines of `tests/fixtures/v170/box-outlines.json` | A02 | 12 passed; widest gap between 0.032 and 0.033 of the radius, between 0.012 and 0.0126 at 0.6 |
+| `tests/unit/v170-box-outline.test.ts`: sections G2, G3 and G5 written a second time from the contract's text and compared over 4,000 seeded boxes; 20,000 boxes for short, reversed and noise pieces; the four committed outlines of `tests/fixtures/v170/box-outlines.json` | A02 | 13 passed; widest gap between 0.032 and 0.033 of the radius, between 0.012 and 0.0126 at 0.6 |
 | `tests/unit/v170-corner-scene.test.ts` | A03, A07 | 20 passed |
 | `tests/unit/v168-baseline.test.ts` (digests of the scenes and export scenes of every earlier committed document), `tests/unit/v135-paint-sets.test.ts` (`MOST_CHARACTERS`, pipeline totals), both unchanged | A03 | passed |
 | `git diff --stat 2dc998e3 -- packages/contracts packages/renderer-core packages/renderer-webgpu packages/geometry-wasm` | A03 | empty |
 | `tests/geometry/v170-corners-kernel.test.ts` on the kernel built here with Rust 1.94.1: fill, and strokes of 2 units centred, inside and outside with each join, at four sizes and three tolerances | A04 | 4 passed, no refusal |
 | `tests/unit/v170-corner-readers.test.ts` | A05 | 21 passed |
+| `test:v170-corners`, headless on SwiftShader | A08 | 4 passed ([plain](u1-plain.png), [smoothed](u1-smooth.png), [frame with a child](u1-frame-child.png)) |
+| `test:v71-stroke-position`, `test:v87-frame-corners`, `test:v109-shadow-spread`, `test:v131-shapes`, `test:v160-copy-as-css`, `test:v167-stroke-sides`, `test:m8-next-host`, headless, before the sync | A09 | 1, 8, 28, 5, 7, 6 and 18 passed |
+| `test:v30-export`, headless, before the sync | A09 | 125 passed, 6 failed: V45-A03/A05 (five scenes) and V45-A05b, the six that the [V-168 record](../v168/record.md) names as failing in this kind of container and passing on the main PC |
+| `test:v107-corner-handles`, headless, before the sync | A09 | the rectangle's case passed; the frame's failed, see below |
+| `vitest run`, the whole unit suite, after the sync | A09 | 13,531 passed, 20 skipped; "V157-A04" ran over its 5 s limit while two halves of the suite ran at once, and passed alone |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build`, after the sync | A09 | passed |
+| [observations.json](observations.json) | A09b | FUNCTIONAL, no threshold: first frame 235 to 270 ms with 1,000 plain rounded rectangles and 476 to 523 ms with 1,000 smoothed ones; median step of a pan 115 to 124 ms and 231 to 240 ms, three runs each on SwiftShader |
+
+The frame's case of `test:v107-corner-handles` waits 5 s for a red pixel after its first picture, and here that picture takes longer. Eight runs each, beside another suite: 8 failed at the parent commit 2dc998e3 and 6 with U1, all at that line. With 60 s in a temporary copy of the test, 4 of 4 passed with U1. The test is unchanged.
+
+The first run of the new tests found that `FORMAT_REVISION` had stayed at 24 beside the new entry 25, so that a saved smoothed layer was refused on loading; corrected before the first commit.
+
+### Review
+
+The independent code review at 77123d3 was READY WITH FOLLOW-UPS, with no blocking finding. Its own model of section 4 agreed with `boxOutline` over 120,000 boxes within 5.5e-16 of the larger side, and the kernel refused none of 9,762 seeded outlines. Applied: a test of G2's upper threshold, which no test noticed when it was taken out; the exceptions of K4 in `docs/requirements.md`; a pointer in the V-167 contract; the copied style's sentence.
+
+### Main PC
+
+NOT RUN yet: headed Chrome and Edge.
+
+Nothing on screen changes in this unit, so there is no hand check: the controls are U3.

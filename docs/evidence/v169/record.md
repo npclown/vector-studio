@@ -85,3 +85,54 @@ The timing command of V78-A09 there (Ryzen 7 3700X, Node 24.22.1), before the he
 The limited nest was slower in each of the three runs of U1, by about 19% between the medians (0.814 against 0.685), and stays within its bound of 1 ms. Three runs cannot size the difference exactly. The other rows show none beyond their spread. Finding the cause is in the backlog of the contract.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U2.
+
+## U2 (the controls of the section), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, headless Chromium on SwiftShader, on main 183a87d9. The section in English and Korean, light and dark, from `V169_SHOTS=<folder> pnpm test:v169-layout-options` (looked at: both buttons stand on the heading's line, no word is cut, and the pressed one is marked in both themes):
+
+![The section](u2-section.png)
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v169-layout-panel.test.ts` | A10 | 15 passed |
+| `test:v169-layout-options` | A10 | 6 passed; the baselines are read from the text layout, the colours of the overlaps from the drawn canvas and from the exported PNG |
+| `test:v146-panel-layout`, at the parent commit and here | A10 | 28 and 28 passed; every height and ratio it prints is the same, the auto-layout frame 1219.19 px |
+| `test:v62-panel-names`, `test:m8-next-host`, `test:v78-auto-layout`, `test:v34-next-host` | A10 | 6, 18, 3 and 1 passed |
+| `test:v162-theme` | A10 | 114 passed, 8 failed: "Korean fits" finds the sign W 1 px too wide with this container's fonts and nothing else, as on main (V-168's record) |
+| `vitest run`, the whole unit suite | A09 | 13,464 passed, 20 skipped, none failed |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
+
+Headed Chrome and Edge ran on the main PC (below). No test of this unit uses the system clipboard. The timing of V78-A09 was not run again: this unit does not touch the layout engine.
+
+`crossAlignOf` is now exported by `editor-core`, `react` and `ui`, because `ui` reads the model only through `react`. The heading's line has the test ID `auto-layout-heading`, so the recorded light colours of the section (V162-A05) keep their paths.
+
+### Two tests of `test:v162-theme`
+
+V-168's record names two tests that failed by timing on the main PC.
+
+- "V162-L2 a mounted toolbar and its lines follow the language" now stops the page's clock, so the lines that show for 4 s stay. With a wait of 6 s put before the change of language, the old test failed in 6 of 6 runs and the new one passed in 6 of 6. The first repair paused the clock at 1 s and failed once on the main PC at 7a4af8c3 ("Cannot fast-forward to the past"), where opening the page took longer than that. It now pauses at an hour. With a wait of 3 s put before the pause the first repair failed in 5 of 5 runs, and the present test passed in 5 of 5 with both waits.
+- The file list's surface, which the light, dark and Korean specs share, now waits for the row of the file and not only for the dialog. It passed 5 of 5 times in each of the light and dark specs. The failure itself was not reproduced here.
+
+### Hand check
+
+The user's hand check for the whole item (P4) is `v169/hand-checks-ko.md` in the project files. Its main steps were walked through in the Korean studio of this build, headless, and gave what it names; the exported PNG was looked at. After the review below, the click on the overlap and the last step after the reload were walked too.
+
+### Review
+
+Independent code review at 740f3209: READY WITH FOLLOW-UPS, no blocking finding. It broke five rules one at a time in a scratch copy: four fail unit tests, and both buttons wired to one setting is held by the studio spec alone (judged by reading). It walked the hand check with mouse and keyboard. Applied: the last step of the hand check, where a press on the canvas selects a rectangle and not the frame, now names the artboard list; the studio spec checks a plain click on the overlap, which a click with Ctrl had hidden; the hand check names the limit of groups, masks and boolean shapes; two wordings in the contracts. After them the studio spec passed again, 6 of 6; no product code changed, and no review followed.
+
+### Main PC, U2
+
+Reported by the PC session: headed Chrome and Edge, fresh clone, 2026-12-31 01:58 to 02:23 KST. Different from the committed setup: port 4196, `--trace off`, the geometry WASM copied from the main checkout.
+
+| Suite | Commit | Chrome + Edge |
+| --- | --- | --- |
+| `test:v169-layout-options` | 7a4af8c3 | 6 + 6; the section is 183.33 px high in English and Korean |
+| `test:v146-panel-layout` | 7a4af8c3 | 14 + 14, the ratios as before (auto-layout frame 0.806, 0.907 with "Selection colours") |
+| `test:v62-panel-names` | 7a4af8c3 | 5 + 5 |
+| `test:m8-next-host`, with the committed baseline | 7a4af8c3 | 18 + 18 |
+| `test:v162-theme`, two whole runs | 7a4af8c3 | 243 of 244, then 244 of 244; the failure is the clock of the first repair, named above |
+| `test:v162-theme`, one whole run | 5589a85f | 122 + 122 |
+| The two repaired tests alone, 10 times a browser | 5589a85f | 40 of 40 |
+
+All "Korean fits" tests passed in every run. 5589a85f ran on the build of 7a4af8c3, from which it differs in `words.spec.ts` and documents only.
