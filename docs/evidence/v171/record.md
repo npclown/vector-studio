@@ -18,6 +18,10 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on V-170 U2 at 9fc49ed9,
 
 The M8 export lists did not change: the commands are members of the exported `Command` union, and both keys are fields of exported types.
 
+### Review
+
+The independent code review at a076540 was READY, with no blocking and no should-fix finding. Its own random run (4 seeds of 250 command sequences on a document with both keys, each result loaded again and compared with a second version of K3) found no violation. Its four nits were applied: the path of a bad list on a text property, a byte comparison of the committed fixtures with their own text, and the two gesture cases written into section 10 of the contract. After it the V-122, V-159 and V-171 unit files, `typecheck` and `lint` passed; the whole unit suite runs in CI.
+
 ### Main PC
 
 NOT RUN yet: headed Chrome and Edge. `test:v122-nested-instances` uses the system clipboard and waits for the user's yes.

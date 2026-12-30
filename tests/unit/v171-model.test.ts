@@ -115,6 +115,7 @@ describe('V171-A01 the keys `exposed` and `preferred`', () => {
     expect(listed(['icon', 'x', 'icon'])).toEqual(invalid(`${at}/2`));
     expect(listed(['icon'], 'text')).toEqual(invalid(at));
     expect(listed(['icon'], 'boolean')).toEqual(invalid(at));
+    expect(listed(['icon', 3], 'text')).toEqual(invalid(at));
   });
 
   it('takes the list on a set, and entries that name no component', () => {
@@ -201,10 +202,7 @@ describe('V171-A01 the keys `exposed` and `preferred`', () => {
   it.each(['three-levels.json', 'styled-levels.json'])('%s is written as before', (name) => {
     const text = fixtureText(name);
     const read = parseDocument(text);
-    expect(read.ok && serializeDocument(read.document)).toBe(
-      serializeDocument(JSON.parse(text) as DocumentV8),
-    );
-    expect(read.ok && serializeDocument(read.document)).not.toMatch(/exposed|preferred/u);
+    expect(read.ok && serializeDocument(read.document)).toBe(text);
   });
 });
 

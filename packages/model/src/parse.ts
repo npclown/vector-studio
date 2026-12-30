@@ -1744,13 +1744,15 @@ function readComponentProperties(value: unknown, path: Path): ComponentProperty[
   return readArray(value, path, (entry, at) => {
     const listed = isPlainObject(entry) && Object.hasOwn(entry, 'preferred');
     const record = readRecord(entry, ['id', 'name', 'type', ...(listed ? ['preferred'] : [])], at);
-    const property: ComponentProperty = {
+    const own = {
       id: readPropertyText(record.id, [...at, 'id']),
       name: readPropertyText(record.name, [...at, 'name']),
       type: readEnum(record.type, PROPERTY_TYPES, [...at, 'type']),
-      ...(listed ? { preferred: readPreferred(record.preferred, [...at, 'preferred']) } : {}),
     };
-    if (listed && property.type !== 'instanceSwap') invalid([...at, 'preferred']);
+    if (listed && own.type !== 'instanceSwap') invalid([...at, 'preferred']);
+    const property: ComponentProperty = listed
+      ? { ...own, preferred: readPreferred(record.preferred, [...at, 'preferred']) }
+      : own;
     if (seen.id.has(property.id) || seen.name.has(property.name)) invalid(at);
     seen.id.add(property.id);
     seen.name.add(property.name);

@@ -138,6 +138,7 @@ Beside the work in progress (V-170 U2: `model` and `editor-core`, polygons and s
 - With several instances selected no section shows, as for "Properties" today.
 - Preferred values are a suggestion. They are not used by the plain Component menus (an instance's own, "Layer component"), cannot be reordered but by unchecking and checking, and have no thumbnails or search.
 - A component pasted into another document loses the preferred entries whose components are not there. IDs can repeat between two documents, so an entry can then name another component of that ID; it is only listed first, and nothing drawn depends on it. A listed component that is cut and pasted back is a new component, so its entry is gone.
+- In a gesture of a host (`beginGesture`), K1 and K3 hold for each update by itself: a nested instance that one update moves out of its component and a later one moves back has lost the switch, and a set emptied by several updates leaves the variant that left last. The studio's own drag moves a layer to its new parent once, at the drop.
 - Builds before U1 refuse a document or a copied layer with a key and keep it (V-121).
 - Not checked: how Figma shows exposed instances and preferred values; this file follows it from memory.
 - Backlog: picking single properties; preferred values in the plain Component menus; reordering a list by dragging; thumbnails and search in component menus; a description of a property.
