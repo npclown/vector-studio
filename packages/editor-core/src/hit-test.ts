@@ -31,7 +31,7 @@ import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js
 import { clampedRadii } from './projector.js';
 import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
-import { strokeBand } from './stroke-band.js';
+import { sideReach, strokeBand } from './stroke-band.js';
 import { drawnStrokes, layerStrokes, nodeStrokes, withStrokes } from './strokes.js';
 import {
   ancestors,
@@ -390,6 +390,10 @@ function insideBand(
   stroke: Stroke,
   tolerance: number,
 ): boolean {
+  const { outset } = sideReach(stroke);
+  const [x, y] = [point.x - frame.x, point.y - frame.y];
+  if (x < 0 - outset.left || x > frame.width + outset.right) return false;
+  if (y < 0 - outset.top || y > frame.height + outset.bottom) return false;
   const band = strokeBand(frame, radii, stroke);
   return band !== null && insideFill(point, flatten(band, frame, false, tolerance), true);
 }

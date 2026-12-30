@@ -389,9 +389,12 @@ function bandContours(
   };
   // An inner arc can end before the outer one does, at the inset of the far side.
   const ends = inner.flatMap(({ from, to, handles }) => (handles === undefined ? [] : [from, to]));
-  const outer = outline.flatMap((segment) =>
-    segment.handles === undefined ? [segment] : cutArc(segment, ends, meet),
-  );
+  const outer = outline.flatMap((segment) => {
+    const { from, to, handles } = segment;
+    if (handles === undefined) return [segment];
+    const close = ends.filter(({ x, y }) => amid(x, from.x, to.x) && amid(y, from.y, to.y));
+    return cutArc(segment, close, meet);
+  });
   const shared = outer.flatMap((segment, out) => {
     const within = inner.findIndex((other) => lies(other, segment));
     return within < 0 ? [] : [{ out, within }];
@@ -427,5 +430,7 @@ export function strokeBand(box: Box, radii: CornerRadii, stroke: Stroke): SceneP
   const { outset, inset } = sideReach(stroke);
   const outer = outerContour(box, radii, outset, stroke, near);
   const inner = innerContour(box, radii, inset, near);
-  return geometryOf(inner === null ? [outer] : bandContours(outer, inner, near));
+  const contours = inner === null ? [outer] : bandContours(outer, inner, near);
+  // Nothing is left of a stroke thinner than `near`.
+  return contours.length === 0 ? null : geometryOf(contours);
 }

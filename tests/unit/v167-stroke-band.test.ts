@@ -200,6 +200,7 @@ describe('V167-A02 the band', () => {
     const stroke = sided(four(8, 2, 0, 4));
     expect(strokeBand({ width: 0, height: 60 }, SQUARE, stroke)).toBeNull();
     expect(strokeBand({ width: 100, height: 0 }, SQUARE, stroke)).toBeNull();
+    expect(strokeBand(size, SQUARE, sided(four(1e-8, 0, 0, 0)))).toBeNull();
     expect(strokeBand(size, SQUARE, sided(four(0, 0, 0, 0)))).toBeNull();
     expect(contours(strokeBand(size, SQUARE, sided(four(8, 2, 1, 4))))).toBe(2);
     const wide = (sides: Stroke['sides']) => sided(sides, { align: 'inside' });
