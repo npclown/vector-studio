@@ -383,6 +383,22 @@ function commands(
       const { owner, property: key } = property();
       return { id: owner, property: key, index: whole(0, 2) };
     },
+    setPreferredValues: () => {
+      const owner = id('symbol');
+      first({ type: 'addComponentProperty', id: owner, name: name(), kind: 'instanceSwap' });
+      const held = node(owner);
+      const holder = held?.type === 'symbol' ? (node(held.parent) ?? held) : held;
+      const { properties = [] } = (holder ?? {}) as {
+        properties?: readonly { id: string; type: string }[];
+      };
+      const swap = pick(properties.filter(({ type }) => type === 'instanceSwap'))?.id ?? 'none';
+      const values = [id('symbol'), id('symbol', 'symbolSet')].slice(0, whole(0, 2));
+      return { id: owner, property: swap, values };
+    },
+    setInstanceExposed: () => ({
+      ids: [chance(0.7) ? 'nested' : id('instance')],
+      exposed: chance(0.7),
+    }),
     setPropertyRef: () => {
       const key = chance(0.7) ? 'cardArc' : inside();
       return { node: key, field: 'visible', property: chance(0.6) ? property().property : null };

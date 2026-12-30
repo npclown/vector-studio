@@ -549,6 +549,8 @@ const DOCUMENT_COMMANDS = new Set([
   'renameComponentProperty',
   'removeComponentProperty',
   'moveComponentProperty',
+  'setPreferredValues',
+  'setInstanceExposed',
   'setPropertyRef',
   'setInstanceProperty',
   'addPage',

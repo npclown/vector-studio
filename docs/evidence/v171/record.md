@@ -1,0 +1,48 @@
+# V-171 record: exposed instances and preferred values
+
+Contract: [V-171](../../plans/viz-v171-exposed-properties-preferred-values-contract.md).
+
+## U1 (format, commands, upkeep), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1. Written on V-170 U2 at 9fc49ed9, then moved onto its reviewed head 383698e2, which differs in documents only.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v171-model.test.ts` | A01, A02, A03 | 10 passed |
+| `tests/unit/v171-commands.test.ts` | A04 to A07 | 22 passed |
+| 13 faults put into the upkeep one at a time (each step of K1 to K4 taken out or loosened) | A06, A07 | tests fail each time; one fault passed at first and got a test (two deleted variants of one set that stays) |
+| `tests/unit/v131-shape-random.test.ts` and `tests/unit/v170-shape-radius-random.test.ts`, whose table of all document commands now holds the two new ones | A08 | passed |
+| `vitest run`, the whole unit suite in two shards | A08 | 13,627 passed, 20 skipped, 1 failed: `tests/unit/v170-shape-radius.test.ts` named revision 26 as the last one; it now finds its rule by name, and passes |
+| `test:v122-nested-instances`, `test:v122-component-properties`, `test:v159-reorder-properties`, `test:v101-component-list`, `test:v37-next-host`, `test:v121-newer-documents`, `test:m8-next-host`, headless on SwiftShader | A08 | 2, 2, 4, 3, 1, 4 and 18 passed |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A08 | passed |
+
+The M8 export lists did not change: the commands are members of the exported `Command` union, and both keys are fields of exported types.
+
+### Review
+
+The independent code review at a076540 was READY, with no blocking and no should-fix finding. Its own random run (4 seeds of 250 command sequences on a document with both keys, each result loaded again and compared with a second version of K3) found no violation. Its four nits were applied: the path of a bad list on a text property, a byte comparison of the committed fixtures with their own text, and the two gesture cases written into section 10 of the contract. After it the V-122, V-159 and V-171 unit files, `typecheck` and `lint` passed; the whole unit suite runs in CI.
+
+### Main PC
+
+Headed Chrome and Edge at 61a5b45 (the same files as 695782e, which holds main at b898b62), fresh clone, 2026-12-31 05:49 to 05:55 KST: 68 of 68 passed, with no failure and no repeat.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v122-component-properties` | 2 | 2 |
+| `test:v159-reorder-properties` | 4 | 4 |
+| `test:v101-component-list` | 3 | 3 |
+| `test:v37-next-host` | 1 | 1 |
+| `test:v121-newer-documents` | 4 | 4 |
+| `test:v124-instance-layout` | 2 | 2 |
+| `test:m8-next-host`, with the baseline | 18 | 18 |
+
+Differences from the committed setup: port 4196 (V-37 on 4197, V-121 on 4241), `--trace off`, and the geometry WASM copied from the main checkout (570,676 bytes). The PC was locked.
+
+NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits for the user's yes.
+
+### Not covered by a browser
+
+- No browser test runs `setInstanceExposed` or `setPreferredValues`, or opens a document that holds either key. They have unit tests only, until U2 and U3 add the controls.
+- The change to `packages/editor-core/src/clipboard.ts` has no headed run. Its rules for the two keys are covered by six unit tests in `v171-commands.test.ts` that copy or paste. The headless run of `test:v122-nested-instances` above copied and pasted in a browser, with a document that holds neither key.
+
+Nothing on screen changes in this unit, so there is no hand check: the controls are U2 and U3.

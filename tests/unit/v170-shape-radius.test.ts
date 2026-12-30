@@ -104,10 +104,12 @@ describe('V170-A10 the keys in the format', () => {
   });
 
   it('raise the format revision, each alone, and only where they are held', () => {
-    const rule = REVISION_RULES.at(-1)!;
-    expect(rule).toMatchObject({ revision: 26, item: 'V-170 polygon and star corner radius' });
-    expect(FORMAT_REVISION).toBe(26);
-    const before = REVISION_RULES.slice(0, -1);
+    const rule = REVISION_RULES.find(
+      ({ item }) => item === 'V-170 polygon and star corner radius',
+    )!;
+    expect(rule.revision).toBe(26);
+    expect(FORMAT_REVISION).toBeGreaterThanOrEqual(26);
+    const before = REVISION_RULES.filter(({ revision }) => revision < rule.revision);
     const newer = { ok: false, code: 'document.newer-version' };
     for (const [name, document] of Object.entries({
       polygon: documentWith({ g: { type: 'group', children: { p: shaped(round()) } } }),

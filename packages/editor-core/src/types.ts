@@ -985,6 +985,24 @@ export type DocumentCommand =
    */
   | Readonly<{ type: 'moveComponentProperty'; id: string; property: string; index: number }>
   /**
+   * V171-C2: replaces the preferred components of `property`, an instance swap of the component
+   * `id`, by `values`, IDs of components of the document, at most 64 of them; an empty list removes
+   * them. A variant stands for its set. They are a suggestion: any component can still be shown.
+   * Returns empty `ids`.
+   */
+  | Readonly<{
+      type: 'setPreferredValues';
+      id: string;
+      property: string;
+      values: readonly string[];
+    }>
+  /**
+   * V171-C1: exposes each instance of `ids`, nodes of the active page inside a component, so that
+   * an instance of that component offers its component and properties beside its own, or ends it
+   * with `exposed: false`, in one undo step. It changes nothing drawn. Returns empty `ids`.
+   */
+  | Readonly<{ type: 'setInstanceExposed'; ids: readonly string[]; exposed: boolean }>
+  /**
    * Makes `field` of the layer `node`, inside a component, follow `property` of that component:
    * `text` a text property, `visible` a boolean, `symbol` of an instance an instance swap. `null`
    * removes the reference. Returns empty `ids`.

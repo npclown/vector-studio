@@ -38,7 +38,9 @@ import {
   moveComponentProperty,
   removeComponentProperty,
   renameComponentProperty,
+  setInstanceExposed,
   setInstanceProperty,
+  setPreferredValues,
   setPropertyRef,
 } from './property-commands.js';
 import { BOOLEAN_NAMES, booleanContainer, booleanInputs } from './boolean-command.js';
@@ -726,6 +728,10 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return removeComponentProperty(document, command, finish);
     case 'moveComponentProperty':
       return moveComponentProperty(document, command, finish);
+    case 'setPreferredValues':
+      return setPreferredValues(document, command, finish);
+    case 'setInstanceExposed':
+      return setInstanceExposed(document, command, context, finish);
     case 'setPropertyRef':
       return setPropertyRef(document, command, context, finish);
     case 'setInstanceProperty':
