@@ -1,4 +1,10 @@
-import type { AutoLayout, DocumentV8, NodeV8, TextNodeV8 } from '@vector-studio/model';
+import type {
+  AutoLayout,
+  DocumentV8,
+  InstanceNodeV8,
+  NodeV8,
+  TextNodeV8,
+} from '@vector-studio/model';
 import { expect } from 'vitest';
 import {
   createCounterIdSource,
@@ -11,6 +17,7 @@ import {
   layoutFrame,
 } from '../../packages/editor-core/src/auto-layout.js';
 import { Draft } from '../../packages/editor-core/src/draft.js';
+import { commandExpansions } from '../../packages/editor-core/src/expansion.js';
 import { documentTree, treeDepth } from '../../packages/editor-core/src/tree.js';
 import { TextLayoutCache } from '../../packages/editor-core/src/text.js';
 import { createFakeTextLayout } from './fake-text-layout.js';
@@ -108,9 +115,12 @@ export function relaid(document: DocumentV8): DocumentV8 {
   const holders = Object.keys(document.nodes)
     .filter((id) => autoLayoutOf(document.nodes[id]) !== null)
     .sort((a, b) => treeDepth(tree, b) - treeDepth(tree, a));
+  const expansions = commandExpansions(() => null, measure);
   const env = {
     tree: draft,
     measure,
+    // What the components of `document` give, so a component inside another takes one more run.
+    shown: (node: InstanceNodeV8) => expansions.shown(document, node),
     hugs: (node: NodeV8) =>
       hugsInEffect(node, node.type === 'instance' ? document.nodes[node.symbol] : undefined),
   };
@@ -139,6 +149,6 @@ export function settled(document: DocumentV8, what: string): void {
 }
 
 /** The pages `pages`, every holder of theirs laid out: what an edit leaves. */
-export const laidOut = (...pages: Specs[]): DocumentV8 => relaid(relaid(docOf(...pages)));
+export const laidOut = (...pages: Specs[]): DocumentV8 => relaid(relaid(relaid(docOf(...pages))));
 
 export { random } from './packing-primitives.js';

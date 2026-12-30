@@ -72,17 +72,6 @@ describe('V169-A02 the baseline of a participant (B1)', () => {
     });
   });
 
-  it('an instance by its bottom edge (until U3)', () => {
-    const document = laidOut({
-      c: symbol(
-        { t: words('t', 10) },
-        { frame: box(500, 0, 20, 30), autoLayout: row({}, {}).autoLayout },
-      ),
-      f: row(BASELINE, { i: instance('c', { frame: box(0, 0, 20, 30) }), s: shape(9, 40) }),
-    });
-    expect(topOf(document, 'i')).toBe(10);
-  });
-
   it('a nested column, row and baseline row, two levels deep, and an empty one', () => {
     const padded = { padding: [3, 0, 5, 0] as const };
     const column = (inner: Specs[string]) =>

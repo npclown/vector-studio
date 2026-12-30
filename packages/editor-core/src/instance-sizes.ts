@@ -10,7 +10,14 @@ import {
   type NodeV8,
   type VariableSet,
 } from '@vector-studio/model';
-import { hugsInEffect, layoutSizingOf, NoTextLayoutError } from './auto-layout.js';
+import {
+  autoLayoutOf,
+  hugsInEffect,
+  layoutSizingOf,
+  NoTextLayoutError,
+  reachesBaselineRow,
+  type ShownContent,
+} from './auto-layout.js';
 import type { ExpansionCache } from './expansion.js';
 import { bindsLayout, ownMode, rootMode } from './shown-modes.js';
 import { symbolCycle } from './symbol-cycle.js';
@@ -26,6 +33,9 @@ import {
 
 // The stored size of an instance that hugs its content (V-125 contract, section 6): what an edit
 // measures, when, and in which order. The draft writes the sizes and lays out around them.
+//
+// An instance from which a baseline row is reached is followed in the same way, whether or not it
+// hugs (V-169 contract, X4): when it would be measured if it hugged, its baseline can have moved.
 
 /** The draft as this module reads it. */
 export type SizedDraft = TreeView &
@@ -60,6 +70,11 @@ function resizes(before: NodeV8 | undefined, now: InstanceNodeV8): boolean {
   );
 }
 
+/** Whether the flips of `now` are others than those of the instance `before`. */
+function flips(before: NodeV8 | undefined, now: InstanceNodeV8): boolean {
+  return before?.type === 'instance' && (before.flipX !== now.flipX || before.flipY !== now.flipY);
+}
+
 /** Whether a variable other than a colour has another value, or another mode one, than in `old`. */
 function valuesChanged(old: VariableSet | undefined, now: VariableSet | undefined): boolean {
   if (old === now) return false;
@@ -82,7 +97,7 @@ function valuesChanged(old: VariableSet | undefined, now: VariableSet | undefine
 /** What a layout reads to keep the instances that hug as large as their content (V125-H2). */
 export type LayoutSizes = Pick<
   InstanceSizes,
-  'wrote' | 'inline' | 'measure' | 'marked' | 'steps' | 'secondSteps' | 'stale'
+  'wrote' | 'inline' | 'shown' | 'measure' | 'marked' | 'steps' | 'secondSteps' | 'stale'
 >;
 
 export class InstanceSizes {
@@ -118,6 +133,11 @@ export class InstanceSizes {
     if (horizontal !== 'hug' && vertical !== 'hug') return false;
     const effect = hugsInEffect(node, this.draft.node(node.symbol));
     return effect.horizontal || effect.vertical;
+  }
+
+  /** Whether a baseline row is reached from `node` (V169-X4). */
+  private givesLine(node: InstanceNodeV8): boolean {
+    return reachesBaselineRow(this.draft, node.id);
   }
 
   /** The component that is `id` or holds it. */
@@ -182,27 +202,37 @@ export class InstanceSizes {
     return this.sized(node, view.document).frame;
   }
 
+  /** What `node` shows now, for its baseline, or null where that is its height (V169-X4). */
+  shown(node: InstanceNodeV8): ShownContent | null {
+    if (autoLayoutOf(this.draft.node(node.symbol)) === null) return null;
+    const view = this.ready([node.id]);
+    const content = view === null ? null : this.cache.shown(view.document, node);
+    if (content?.unmeasured === true) throw new NoTextLayoutError();
+    return content;
+  }
+
   /**
-   * Measures `ids`, which do not wait for each other, on one state, and gives those whose size
-   * changes.
+   * Measures those of `ids` that hug, which do not wait for each other, on one state, and gives
+   * those whose size changes.
    */
   measure(ids: readonly string[], round: 0 | 1): InstanceNodeV8[] {
     const view = this.ready(ids);
     if (view === null) return [];
     return ids.flatMap((id) => {
       const node = this.draft.node(id) as InstanceNodeV8;
-      this.counts.rounds[round] += 1;
       this.measuredAt.set(id, view.at);
+      if (!this.hugs(node)) return [];
+      this.counts.rounds[round] += 1;
       const sized = this.sized(node, view.document);
       return sized === node ? [] : [sized];
     });
   }
 
   /**
-   * The instances to measure (H3): those the edit changed against `before`, and with `reaching`
-   * those that reach a component in which a node differs from it. Also those whose content has a
-   * layout key bound and is shown in another mode than before or, with `reaching`, with other
-   * values than those of `variables` (V147-X2).
+   * The instances to measure (H3), or whose baseline rows to lay out again (V169-X4): those the
+   * edit changed against `before`, and with `reaching` those that reach a component in which a node
+   * differs from it. Also those whose content has a layout key bound and is shown in another mode
+   * than before or, with `reaching`, with other values than those of `variables` (V147-X2).
    */
   marked(
     before: (id: string) => NodeV8 | undefined,
@@ -215,14 +245,17 @@ export class InstanceSizes {
       const now = this.draft.node(id);
       const old = before(id);
       if (now === undefined || now === old) continue;
-      if (now.type === 'instance' && this.hugs(now) && resizes(old, now)) out.add(id);
+      if (now.type === 'instance') {
+        if (this.hugs(now) && resizes(old, now)) out.add(id);
+        else if (this.givesLine(now) && (resizes(old, now) || flips(old, now))) out.add(id);
+      }
       const holder = reaching ? this.holder(id) : undefined;
       if (holder !== undefined) sources.set(holder, 0);
     }
     this.markModes(out, before, variables, reaching);
     if (sources.size === 0) return out;
     const latest = this.latest(sources);
-    for (const node of this.hugging()) if (latest(node) === 0) out.add(node.id);
+    for (const node of this.followed()) if (latest(node) === 0) out.add(node.id);
     return out;
   }
 
@@ -260,17 +293,18 @@ export class InstanceSizes {
       const root = rootMode(old, before(old.symbol), was(old.id));
       return rootMode(now, draft.node(now.symbol), is(now.id)) !== root;
     };
-    for (const node of this.hugging()) {
+    for (const node of this.followed()) {
       if (out.has(node.id) || (!values && !turned(node))) continue;
       if (bound(node) > 0) out.add(node.id);
     }
   }
 
-  /** The instances that hug in effect. */
-  private hugging(): InstanceNodeV8[] {
+  /** The instances that hug in effect and those from which a baseline row is reached. */
+  private followed(): InstanceNodeV8[] {
     const out: InstanceNodeV8[] = [];
     for (const node of this.draft.all()) {
-      if (node.type === 'instance' && this.hugs(node)) out.push(node);
+      if (node.type !== 'instance') continue;
+      if (this.hugs(node) || this.givesLine(node)) out.push(node);
     }
     return out;
   }
@@ -341,12 +375,12 @@ export class InstanceSizes {
     return steps.filter((step) => step !== undefined);
   }
 
-  /** The steps of the second round: every instance that hugs, when one of them is stale. */
+  /** The steps of the second round: every instance followed, when one of them is stale. */
   secondSteps(): readonly (readonly string[])[] {
     this.flush();
     const first = Math.min(...this.measuredAt.values());
     if (![...this.changed.values()].some((at) => at >= first)) return [];
-    const ids = this.hugging().map(({ id }) => id);
+    const ids = this.followed().map(({ id }) => id);
     return this.stale(ids).length === 0 ? [] : this.steps(new Set(ids));
   }
 

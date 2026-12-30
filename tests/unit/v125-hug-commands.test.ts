@@ -492,7 +492,7 @@ function withTop(
 describe('V125-A14 what an edit pays for', () => {
   const spies = () => ({
     sized: vi.spyOn(ExpansionCache.prototype, 'sized'),
-    scan: vi.spyOn(InstanceSizes.prototype as unknown as { hugging: () => unknown }, 'hugging'),
+    scan: vi.spyOn(InstanceSizes.prototype as unknown as { followed: () => unknown }, 'followed'),
     caps: vi.spyOn(ExpansionCache.prototype, 'crossesCap'),
     documents: vi.spyOn(Draft.prototype, 'document'),
   });

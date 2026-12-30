@@ -17,6 +17,7 @@ import {
   takesFill,
   type Hugs,
   type LayoutEnv,
+  type ShownContent,
 } from './auto-layout.js';
 import { samePlacement } from './draft.js';
 import type { NodeAt } from './override-paths.js';
@@ -57,6 +58,8 @@ export type StepEnv = Readonly<{
   hugs: (instance: InstanceNodeV8) => Hugs;
   /** Its content size, with its own size on the axes on which it does not hug in effect. */
   contentSize: (instance: InstanceNodeV8) => ContentSize;
+  /** What it shows, for its baseline (V169-X4). */
+  shown: (instance: InstanceNodeV8) => ShownContent | null;
   /** Called for every layout of a frame, those inside a settle included (section 6). */
   onLayout: () => void;
   /** Called before every measure. */
@@ -105,6 +108,21 @@ function measurer({ layout, onMeasure }: StepEnv, onMeasured: () => void): TextL
   };
 }
 
+/** `shown`, which tells of texts measured, and not measured, for what it gives at any level. */
+export function watched(
+  shown: ShownContent['shown'],
+  onMeasured: () => void,
+  onUnmeasured: () => void,
+): ShownContent['shown'] {
+  return (node) => {
+    const content = shown(node);
+    if (content === null) return null;
+    if (content.measured) onMeasured();
+    if (content.unmeasured) onUnmeasured();
+    return { ...content, shown: watched(content.shown, onMeasured, onUnmeasured) };
+  };
+}
+
 /**
  * The engine's view of an expansion; `onMeasured` is called when a text was measured, and
  * `onUnmeasured` when one was not for want of a layouter.
@@ -116,7 +134,7 @@ function layoutEnv(
   onUnmeasured: () => void,
   laidOut: Set<string>,
 ): LayoutEnv & Required<Pick<LayoutEnv, 'hugSize'>> {
-  const { layout, onLayout, hugs, contentSize } = stepEnv;
+  const { layout, onLayout, hugs, contentSize, shown } = stepEnv;
   const measure = measurer(stepEnv, onMeasured);
   return {
     tree,
@@ -128,6 +146,7 @@ function layoutEnv(
       if (failed !== null) throw new InvalidTextError(`${node.id}\u0000${failed}`);
       return { width, height };
     },
+    shown: watched(shown, onMeasured, onUnmeasured),
     measure:
       layout === undefined
         ? undefined
@@ -387,6 +406,12 @@ export function layoutRoot(
   const { frame } = pending ? tree.node(source.id)! : source;
   const { width, height } = frame;
   return { pending, measured, unmeasured, failed: null, size: { width, height } };
+}
+
+/** `source` as the box of `size` around its content laid out for an instance (V169-X4). */
+export function shownRootBox(source: SymbolNodeV8, size: Size, hugs: Hugs): SymbolNodeV8 {
+  const { width, height } = size;
+  return { ...effectiveFrame(source, size, hugs), frame: { x: 0, y: 0, width, height } };
 }
 
 /**

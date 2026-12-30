@@ -127,8 +127,26 @@ export type LayoutEnv = Readonly<{
    * the size the layout gave it.
    */
   hugSize?: (instance: InstanceNodeV8) => Size;
+  /**
+   * What an upright instance shows, for its baseline (V169-X4); null where that is its height, as
+   * it is without this member.
+   */
+  shown?: (instance: InstanceNodeV8) => ShownContent | null;
   /** Called at every `layoutFrame`, for the counters of an expansion (V-124 section 6). */
   onLayout?: () => void;
+}>;
+
+/** The laid-out content of an instance of a component with auto layout (V169-X4). */
+export type ShownContent = Readonly<{
+  /** The component as the instance shows it, its frame the instance's box at the origin. */
+  root: NodeV8;
+  /** Its content, in the space of that box. */
+  tree: Pick<WritableTree, 'node'>;
+  /** As in `LayoutEnv`, for the instances in it. */
+  shown: (instance: InstanceNodeV8) => ShownContent | null;
+  /** Whether a text was measured for it, and whether one was not for want of a layouter. */
+  measured: boolean;
+  unmeasured: boolean;
 }>;
 
 /** What a read of a layout needs of `LayoutEnv`. */
@@ -330,6 +348,23 @@ export function isBaselineRow(node: NodeV8 | undefined): boolean {
 }
 
 /**
+ * Whether a baseline row is reached from node `id` (V-169 contract, Terms): its parent, or one above
+ * it through auto-layout frames in whose flow each stands, as `stands` tells.
+ */
+export function reachesBaselineRow(
+  tree: Pick<WritableTree, 'node'>,
+  id: string,
+  stands: (node: NodeV8) => boolean = (node) => node.visible && !isAbsolute(node),
+): boolean {
+  for (let node = tree.node(id); node !== undefined && stands(node);) {
+    node = tree.node(node.parent);
+    if (autoLayoutOf(node) === null) return false;
+    if (isBaselineRow(node)) return true;
+  }
+  return false;
+}
+
+/**
  * Whether `part` stands on the baseline of its line in row `frame` (V169-B2): it does unless it
  * fills the height, which is inert where a row without wrap hugs it.
  */
@@ -338,9 +373,24 @@ export function takesBaseline(frame: NodeV8, part: NodeV8): boolean {
   return !wraps(autoLayoutOf(frame)!) && layoutSizingOf(frame).vertical === 'hug';
 }
 
+const NO_FLOATING: ReadonlySet<string> = new Set();
+
+/**
+ * Where the participants of `node` are read: an instance shows them in its component (V169-X4),
+ * unless it is flipped.
+ */
+function contentOf(env: ReadEnv, node: NodeV8): readonly [ReadEnv, NodeV8] {
+  if (node.type !== 'instance' || node.flipX === true || node.flipY === true) return [env, node];
+  const content = env.shown?.(node) ?? null;
+  if (content === null) return [env, node];
+  const { root, tree, shown } = content;
+  return [{ ...env, tree, shown, floating: NO_FLOATING }, root];
+}
+
 /**
  * The baseline of a participant, from the top of its box (V169-B1): of a text its first line's, of
- * an auto-layout frame that of the participant its first line shows it by, else the box's height.
+ * an auto-layout frame, and an instance of one, that of the participant its first line shows it
+ * by, else the box's height.
  */
 function baselineOf(env: ReadEnv, node: NodeV8): number {
   const { height } = boxOf(node);
@@ -354,9 +404,11 @@ function baselineOf(env: ReadEnv, node: NodeV8): number {
     if (env.valid?.(node) === false) return height;
     return env.measure(node).lines[0]?.baseline ?? height;
   }
+  if (node.type !== 'instance' && autoLayoutOf(node) === null) return height;
   // The participants that take part all stand on the line's baseline, so the first one gives it.
-  const [first] = baselineParts(env, node);
-  return first === undefined ? height : boxOf(first).y + baselineOf(env, first);
+  const [inner, holder] = contentOf(env, node);
+  const [first] = baselineParts(inner, holder);
+  return first === undefined ? height : boxOf(first).y + baselineOf(inner, first);
 }
 
 /**
@@ -376,7 +428,8 @@ function baselineParts(env: ReadEnv, node: NodeV8): readonly NodeV8[] {
 export function* baselineSources(env: ReadEnv, node: NodeV8): Generator<NodeV8> {
   yield node;
   if (node.rotation !== 0) return;
-  for (const part of baselineParts(env, node)) yield* baselineSources(env, part);
+  const [inner, holder] = contentOf(env, node);
+  for (const part of baselineParts(inner, holder)) yield* baselineSources(inner, part);
 }
 
 /**
@@ -385,11 +438,12 @@ export function* baselineSources(env: ReadEnv, node: NodeV8): Generator<NodeV8> 
  */
 export function baselineOutside(env: ReadEnv, node: NodeV8): boolean {
   if (node.rotation !== 0) return false;
-  const parts = baselineParts(env, node);
+  const [inner, holder] = contentOf(env, node);
+  const parts = baselineParts(inner, holder);
   if (parts.length === 0) return false;
   const baseline = baselineOf(env, node);
   const outside = baseline < 0 || baseline > node.frame.height + WRAP_TOLERANCE;
-  return (outside && !isOpen(node)) || parts.some((part) => baselineOutside(env, part));
+  return (outside && !isOpen(holder)) || parts.some((part) => baselineOutside(inner, part));
 }
 
 /**

@@ -8,6 +8,8 @@ Amended 2026-12-29 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U
 
 Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: the root is laid out with the room of the strokes that the instance shows, and also for the causes of V169-X2 (V125-X1, X2); the copies of a detached flipped instance are written in paint order (V125-D2, V169-S6).
 
+Amended 2026-12-31 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U3: an instance from which a baseline row is reached is marked and ordered as one that hugs, and its rows are laid out again after its step (V125-H3 to H5, V169-X4); its size is written only where it hugs.
+
 Owners: this file owns auto layout on a `symbol`, the root layout of an instance expansion, the `hug` sizing of an instance, criteria V125-A01 to A18 and the units. The [V-34](viz-v34-auto-layout-contract.md), [V-78](viz-v78-auto-layout-options-contract.md), [M7](mvp-m7-symbols-contract.md), [V-37](viz-v37-variants-overrides-contract.md), [V-108](viz-v108-scale-tool-contract.md), [V-122](viz-v122-nested-instances-component-properties-contract.md) and V-124 contracts stay in force except as section 2.2 lists.
 
 Terms. A **layout component** is a `symbol` with `autoLayout`; a **plain component** is one without. An instance axis **hugs in effect** when its `layoutSizing` there is `hug`, its effective source is a layout component, and that component's own sizing on the axis is `hug`; a stored `hug` that is not in effect is **inert**, and the axis acts as fixed. "Participant", "box", "seed" and "settle" are V-34's, "absolute", "limits" and "wrap" V-78's, "effective source", "holder", "fold" and "path key" V-122's, "the step", "plain result" and "laid-out result" V-124's.

@@ -27,6 +27,10 @@ The frame's case of `test:v107-corner-handles` waits 5 s for a red pixel after i
 
 The first run of the new tests found that `FORMAT_REVISION` had stayed at 24 beside the new entry 25, so that a saved smoothed layer was refused on loading; corrected before the first commit.
 
+### Second sync, with V-169 U3 (#832, 3ad7b32a)
+
+Three conflicts, none in behavior: neighbouring import lines in `export-css.ts`, the track's rows and the amendment lines of V-160's contract. `expansion.ts` merged by itself: V-169 U3 reads boxes, strokes and baselines there, never the corners. After it `vitest run` in two shards: 13,554 passed, 20 skipped; `build`, `typecheck`, `lint`, `format:check` and `check:boundaries` passed; `test:v170-corners` headless: 4 passed.
+
 ### Review
 
 The independent code review at 77123d3 was READY WITH FOLLOW-UPS, with no blocking finding. Its own model of section 4 agreed with `boxOutline` over 120,000 boxes within 5.5e-16 of the larger side, and the kernel refused none of 9,762 seeded outlines. Applied: a test of G2's upper threshold, which no test noticed when it was taken out; the exceptions of K4 in `docs/requirements.md`; a pointer in the V-167 contract; the copied style's sentence.
