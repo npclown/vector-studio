@@ -16,6 +16,7 @@ import {
   type Outcome,
 } from '../support/v71-stroke-oracle.js';
 import { sidedFixtures } from '../support/v167-stroke-documents.js';
+import { arrowFixtures } from '../support/v168-arrow-documents.js';
 import { strokeListFixtures } from '../support/v86-stroke-documents.js';
 
 // V-71 contract (docs/plans/viz-v71-stroke-position-contract.md), V71-A09: the PNG that the studio
@@ -202,6 +203,8 @@ for (const [name, fixturesOf] of [
   ['V86-A06 three strokes of a layer', strokeListFixtures],
   // V-167 contract (docs/plans/viz-v167-stroke-sides-contract.md).
   ['V167-A07 strokes with a width for each side', sidedFixtures],
+  // V-168 contract (docs/plans/viz-v168-arrowheads-contract.md); the tight loop within the limit too.
+  ['V168-A09 arrowheads', arrowFixtures],
 ] as const) {
   test(`${name} in an exported PNG and SVG`, async ({ page }) => {
     // Up to 27 fixtures; the outside strokes took over 5 minutes in a run with 4 workers (V-133 U2).
@@ -242,7 +245,7 @@ for (const [name, fixturesOf] of [
               ...(format === 'svg' || !fixture.oneNode ? { recorded: true } : {}),
             },
             { ...drawing, scale, origin },
-            TOLERANCE,
+            fixture.exportTolerance ?? TOLERANCE,
           );
           report[key] = outcome;
           if (failed.length > 0) failures[key] = failed;
@@ -284,4 +287,25 @@ test('V167-A07 the SVG of a stroke on one side is one filled path', async ({ pag
   expect(svg.match(/<(path|rect|ellipse|polygon|line|use|image)\b/gu)).toEqual(['<path']);
   expect(svg).toMatch(/<path[^>]* fill="#00ff00"/iu);
   expect(svg).not.toMatch(/ stroke="(?!none)/u);
+});
+
+test('V168-A09 the SVG of a filled head is one filled path, without a marker', async ({ page }) => {
+  await page.goto('/?test=1&layout=studio');
+  await page.waitForFunction(
+    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
+  );
+  await expect(page.getByTestId('export-panel')).toBeVisible();
+  const drawn = async (name: string) => {
+    const { document, root } = arrowFixtures().find(({ id }) => id === `arrowheads, ${name}`)!;
+    await ok(page, { type: 'loadDocument', document });
+    await ok(page, { type: 'setSelection', ids: [root] });
+    const svg = (await exportFile(page, 'svg', 1)).toString();
+    expect(svg).not.toContain('marker');
+    expect(svg.match(/<(path|rect|ellipse|polygon|line|use|image)\b/gu)).toEqual(['<path']);
+    return svg;
+  };
+  const filled = await drawn('curve, triangle');
+  expect(filled).toMatch(/<path[^>]* fill="#00ff00"/iu);
+  expect(filled).not.toMatch(/ stroke="(?!none)/u);
+  expect(await drawn('curve, line')).toMatch(/<path[^>]* stroke="#00ff00"/iu);
 });

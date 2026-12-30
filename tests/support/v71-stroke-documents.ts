@@ -44,6 +44,8 @@ export type DocumentFixture = Omit<Fixture, 'nodes'> &
     root: string;
     /** Whether the fill and the stroke are on one node, so that an export has no seam (E5). */
     oneNode: boolean;
+    /** How far a settled pixel of an export may be off, of 255, where not the usual limit. */
+    exportTolerance?: number;
   }>;
 
 /** The scene nodes of the fixture's page, as a renderer with every option receives them. */

@@ -335,8 +335,11 @@ export function targetCommand(
 
 // M8-R3 layer, line and constraints.
 
-/** The line end arrows, in the model's order. */
-export const ARROWS: readonly Arrow[] = Object.freeze(['none', 'line', 'triangle']);
+/** The kinds of line end the panel offers until V-168 U2: those with words. */
+type PanelArrow = Extract<Arrow, 'none' | 'line' | 'triangle'>;
+
+/** The line end arrows the panel offers, in the model's order. */
+export const ARROWS: readonly PanelArrow[] = Object.freeze(['none', 'line', 'triangle']);
 /** The constraint values, in the model's order. */
 export const CONSTRAINTS: readonly Constraint[] = Object.freeze([
   'start',

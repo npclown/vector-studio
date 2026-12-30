@@ -1,5 +1,6 @@
 import { hasVisibleFill } from './fills.js';
 import type {
+  Arrow,
   CornerRadii,
   DocumentV8,
   Frame,
@@ -28,6 +29,7 @@ import { equalPath } from './boolean-path.js';
 import { BooleanResults } from './boolean-result.js';
 import { contentBounds, contentCorners, hasInnerContentBox } from './content-box.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
+import { headPoint, headVertices, isFilledKind, shownHeads, type Head } from './path-ends.js';
 import { clampedRadii } from './projector.js';
 import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
@@ -306,7 +308,8 @@ function insideEllipse(p: PagePoint, frame: Frame): boolean {
 /**
  * The outline pieces of a line in its unrotated frame (section 5 geometry): the segment, then
  * each arrowhead of a stroke of width `w` as an open polyline (`line`) or a closed triangle
- * (`triangle`). At width 0 or zero length there are no arrowheads.
+ * (`triangle`), and the heads of the newer kinds apart (V168-G5). At width 0 or zero length there
+ * are no arrowheads.
  */
 function lineOutline(
   node: Extract<NodeV8, { type: 'line' }>,
@@ -314,18 +317,24 @@ function lineOutline(
 ): {
   lines: Polyline[];
   triangles: Polyline[];
+  heads: Head[];
 } {
   const { x, y, width, height } = node.frame;
   const p0 = { x: x + node.points[0] * width, y: y + node.points[1] * height };
   const p1 = { x: x + node.points[2] * width, y: y + node.points[3] * height };
   const lines: Polyline[] = [{ points: [p0, p1], closed: false }];
   const triangles: Polyline[] = [];
+  const heads: Head[] = [];
   const length = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-  if (w === 0 || length === 0) return { lines, triangles };
+  if (w === 0 || length === 0) return { lines, triangles, heads };
   const d = { x: (p1.x - p0.x) / length, y: (p1.y - p0.y) / length };
   const n = { x: -d.y, y: d.x };
-  const head = (arrow: string, tip: PagePoint, u: PagePoint) => {
+  const head = (arrow: Arrow, tip: PagePoint, u: PagePoint) => {
     if (arrow === 'none') return;
+    if (isFilledKind(arrow) && arrow !== 'triangle') {
+      heads.push({ kind: arrow, tip, out: u, w });
+      return;
+    }
     const base = { x: tip.x - 4 * w * u.x, y: tip.y - 4 * w * u.y };
     const left = { x: base.x + 2 * w * n.x, y: base.y + 2 * w * n.y };
     const right = { x: base.x - 2 * w * n.x, y: base.y - 2 * w * n.y };
@@ -334,7 +343,7 @@ function lineOutline(
   };
   head(node.startArrow, p0, { x: -d.x, y: -d.y });
   head(node.endArrow, p1, d);
-  return { lines, triangles };
+  return { lines, triangles, heads };
 }
 
 /** A point in a node's parent space, turned into its unrotated frame (a rigid map). */
@@ -382,6 +391,26 @@ export function hitPart(
 /** The part of a leaf that is hit and, for its stroke, which one: the topmost there (V86-E3). */
 type LeafHit = Readonly<{ part: HitPart; stroke: Stroke | null }>;
 
+/**
+ * V168-E3: whether `point` is in a filled head or within `least` of its edge, or within `reach`, the
+ * stroke's, of a `line` head.
+ */
+function hitsHead(point: PagePoint, heads: readonly Head[], reach: number, least: number): boolean {
+  return heads.some((head) => {
+    if (head.kind === 'line') {
+      return nearOutline(point, [{ points: [...headVertices(head)], closed: false }], reach);
+    }
+    if (head.kind === 'circle') {
+      const centre = headPoint(head, -2 * head.w, 0);
+      return Math.hypot(point.x - centre.x, point.y - centre.y) <= 2 * head.w + least;
+    }
+    const outline = { points: [...headVertices(head)], closed: true };
+    return (
+      insideFill(point, [outline], false) || (least > 0 && nearOutline(point, [outline], least))
+    );
+  });
+}
+
 /** V167-E4: whether `point` is in the band of `stroke` on the unrotated `frame`. */
 function insideBand(
   point: PagePoint,
@@ -428,6 +457,8 @@ function hitLeaf(
   let fillTest: () => boolean;
   let outline: () => Polyline[];
   let verbs: readonly PathVerb[] | null = null;
+  /** V168-E3: the heads that a stroke shows, in the unrotated frame. */
+  let headsOf: (stroke: Stroke) => readonly Head[] = () => [];
   let radii: CornerRadii = [0, 0, 0, 0];
   if (node.type === 'rectangle') {
     radii = clampedRadii(node.cornerRadii, node.frame.width, node.frame.height);
@@ -444,10 +475,11 @@ function hitLeaf(
       // Review: in paint mode a line without a drawn stroke paints nothing.
       const radius = strokeHitRadius(stroke?.width ?? 0, undefined, false, least);
       if (radius <= 0) continue;
-      const { lines: segments, triangles } = lineOutline(node, stroke?.width ?? 0);
+      const { lines: segments, triangles, heads } = lineOutline(node, stroke?.width ?? 0);
       if (
         triangles.some((triangle) => insideFill(point, [triangle], false)) ||
-        nearOutline(point, [...segments, ...triangles], radius)
+        nearOutline(point, [...segments, ...triangles], radius) ||
+        hitsHead(point, heads, 0, least)
       ) {
         return { part: 'stroke', stroke };
       }
@@ -460,6 +492,11 @@ function hitLeaf(
     fillTest = () => insideFill(point, flat, geometry.fillRule === 'evenodd');
     outline = () => flat;
     verbs = geometry.verbs;
+    headsOf = (stroke) =>
+      shownHeads(node, stroke).map((head) => ({
+        ...head,
+        tip: { x: node.frame.x + head.tip.x, y: node.frame.y + head.tip.y },
+      }));
   }
   const inFill = memo(fillTest);
   let flattened: Polyline[] | undefined;
@@ -479,6 +516,9 @@ function hitLeaf(
       const inside = align !== undefined && inFill();
       const reach = strokeHitRadius(stroke?.width ?? 0, align, inside, least);
       if (reach > 0 && nearOutline(point, lines(), reach)) return { part: 'stroke', stroke };
+      if (stroke !== null && hitsHead(point, headsOf(stroke), reach, least)) {
+        return { part: 'stroke', stroke };
+      }
     }
     return null;
   };

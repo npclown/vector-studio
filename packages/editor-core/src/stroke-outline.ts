@@ -18,10 +18,22 @@ import {
   type BPoint,
   type BSegment,
 } from './boolean/index.js';
-import { dashRun, type StrokeRun } from './dash-run.js';
+import { dashRun, runsOf, shaftParts, type RunSource, type StrokeRun } from './dash-run.js';
 import { fitSingleCubic } from './freehand.js';
 import { IDENTITY } from './geometry.js';
 import { LINE_DASH_LIMIT } from './line-dash.js';
+import {
+  headContour,
+  headCut,
+  headVertices,
+  isFilledKind,
+  runHeads,
+  type EndKinds,
+  type FilledKind,
+  type Head,
+} from './path-ends.js';
+
+export { runsOf };
 
 // V-75 contract (docs/plans/viz-v75-outline-simplify-contract.md), O2, O3 and O9: the region of a
 // stroke as closed contours of lines and cubics. Each segment's sweep, join and cap is a contour
@@ -37,11 +49,7 @@ export type OutlineResult =
   | Readonly<{ ok: true; contours: readonly Contour[] }>
   | Readonly<{ ok: false; code: OutlineFailure }>;
 
-type Source = Readonly<{
-  verbs: readonly string[];
-  points: readonly number[];
-  fillRule: 'nonzero' | 'evenodd';
-}>;
+type Source = RunSource;
 
 /** V75-O3: the most segments of one command's results. */
 export const OUTLINE_MAX_SEGMENTS = 65_536;
@@ -106,52 +114,6 @@ function settled(s: BSegment): BSegment {
   const near = 1e-12 * Math.max(distance(p0, c1), distance(c1, c2), distance(c2, p1));
   const start = distance(p0, c1) <= near ? p0 : c1;
   return { ...s, c1: start, c2: distance(c2, p1) <= near ? p1 : c2 };
-}
-
-/** The subpaths of an outline as runs (ST-S1); those that stroke nothing are left out. */
-export function runsOf(source: Source): StrokeRun[] {
-  const runs: StrokeRun[] = [];
-  let next = 0;
-  const point = (): BPoint => {
-    next += 2;
-    return { x: source.points[next - 2]!, y: source.points[next - 1]! };
-  };
-  let start: BPoint = { x: 0, y: 0 };
-  let at = start;
-  let drawn = false;
-  let segments: BSegment[] = [];
-  const end = (closed: boolean) => {
-    if (closed && !same(at, start)) segments.push(line(at, start));
-    if (segments.length > 0 || (drawn && !closed)) runs.push({ segments, closed, at: start });
-    segments = [];
-    drawn = false;
-  };
-  for (const verb of source.verbs) {
-    if (verb === 'move') {
-      end(false);
-      start = point();
-      at = start;
-    } else if (verb === 'line') {
-      const p1 = point();
-      if (!same(at, p1)) segments.push(line(at, p1));
-      at = p1;
-      drawn = true;
-    } else if (verb === 'cubic') {
-      const c1 = point();
-      const c2 = point();
-      const p1 = point();
-      if (!(same(at, c1) && same(c1, c2) && same(c2, p1))) {
-        segments.push({ kind: 'cubic', p0: at, c1, c2, p1 });
-      }
-      at = p1;
-      drawn = true;
-    } else {
-      end(true);
-      at = start;
-    }
-  }
-  end(false);
-  return runs;
 }
 
 /** The circle arc about `c` from the unit normal `n0` through `turn` radians to `n1`. */
@@ -448,6 +410,12 @@ function crossing(a0: BPoint, a1: BPoint, b0: BPoint, b1: BPoint): BPoint | null
   return s >= 0 && s <= 1 && t >= 0 && t <= 1 ? along(a0, u, s) : null;
 }
 
+/** The pieces of one connected part of a stroke; `simple` ones need no union. */
+type StrokePart = Readonly<{ pieces: readonly Contour[]; simple: boolean }>;
+
+type Bare = Readonly<{ start: boolean; end: boolean }>;
+const CAPPED: Bare = { start: false, end: false };
+
 /** The pieces of one run and, when it needs no union, the finished contour. */
 class RunPieces {
   readonly pieces: BSegment[][] = [];
@@ -461,6 +429,8 @@ class RunPieces {
     private readonly r: number,
     private readonly tau: number,
     limit: number,
+    /** V168-G3: the ends of an open run that take no cap. */
+    private readonly bare: Bare = CAPPED,
   ) {
     const { cap } = style;
     if (run.segments.length === 0) {
@@ -513,8 +483,8 @@ class RunPieces {
     if (run.closed) return;
     const first = parts[0]!;
     const last = parts[parts.length - 1]!;
-    this.cap(first.seg.p0, negate(first.t0), first.seg);
-    this.cap(last.seg.p1, last.t1, last.seg);
+    if (!bare.start) this.cap(first.seg.p0, negate(first.t0), first.seg);
+    if (!bare.end) this.cap(last.seg.p1, last.t1, last.seg);
   }
 
   private add(contour: BSegment[]): void {
@@ -545,7 +515,12 @@ class RunPieces {
       right = this.sides(sweep, -1);
       left = reversed(this.sides(sweep, 1));
     }
-    this.add(ring(right, this.capEdge(seg.p1, t1), left, this.capEdge(seg.p0, negate(t0))));
+    const { bare } = this;
+    const [before, after] = [
+      bare.start ? [] : this.capEdge(seg.p0, negate(t0)),
+      bare.end ? [] : this.capEdge(seg.p1, t1),
+    ];
+    this.add(ring(right, after, left, before));
     this.simple = true;
     return true;
   }
@@ -867,7 +842,7 @@ export function strokeOutline(
     }
     runs = dashed;
   }
-  const drawn: RunPieces[] = [];
+  const drawn: StrokePart[] = [];
   let work = 0;
   for (const run of runs) {
     const found = new RunPieces(run, style, r, tau, OUTLINE_MAX_PIECES - work);
@@ -876,9 +851,14 @@ export function strokeOutline(
     if (work > OUTLINE_MAX_PIECES) return failure('too-large');
     drawn.push(found);
   }
+  return unitedParts(drawn, tau);
+}
+
+/** O3: the parts, each united and then with those they touch. */
+function unitedParts(parts: readonly StrokePart[], tau: number): OutlineResult {
   const results: (readonly Contour[])[] = [];
   let size = 0;
-  for (const { pieces, simple } of drawn) {
+  for (const { pieces, simple } of parts) {
     const contours = simple ? pieces : united(pieces, tau);
     size += sizeOf(contours);
     if (size > OUTLINE_MAX_SEGMENTS) return failure('too-large');
@@ -886,6 +866,82 @@ export function strokeOutline(
   }
   const contours = combined(results, tau);
   return contours.length === 0 ? failure('empty') : { ok: true, contours };
+}
+
+/**
+ * V168-G4: the pieces of `source` stroked with `style` and with heads of `kinds` at the ends of its
+ * open subpaths, by connected parts, or null past a limit. Every piece winds one way.
+ */
+function headedParts(source: Source, style: StrokeStyle, kinds: EndKinds): StrokePart[] | null {
+  const { width: w, dash } = style;
+  const tau = outlineTolerance(source.points, w);
+  const parts: StrokePart[] = [];
+  let work = 0;
+  let dashes = 0;
+  const stroked = (run: StrokeRun, of: StrokeStyle, bare?: Bare): StrokePart => {
+    const found = new RunPieces(run, of, w / 2, tau, OUTLINE_MAX_PIECES - work, bare);
+    work += found.size;
+    return found;
+  };
+  const headed = (head: Head): readonly Contour[] => {
+    const { kind } = head;
+    if (isFilledKind(kind)) {
+      const contour = headContour(head as Head & { kind: FilledKind });
+      work += contour.length;
+      return [contour];
+    }
+    const [a, b, c] = headVertices(head) as [BPoint, BPoint, BPoint];
+    const run = { segments: [line(a, b), line(b, c)], closed: false, at: a };
+    return stroked(run, { ...style, dash: null }).pieces;
+  };
+  for (const run of runsOf(source)) {
+    if (work > OUTLINE_MAX_PIECES) return null;
+    const { start, end } = runHeads(run, kinds, w);
+    const reach = (head: Head | null) => (head !== null && isFilledKind(head.kind) ? 4 * w : 0);
+    let shaft: StrokePart[];
+    if (start === null && end === null) {
+      const list = dash === null ? [run] : dashRun(run, dash, LINE_DASH_LIMIT - dashes);
+      if (list === null) return null;
+      dashes += dash === null ? 0 : list.length;
+      shaft = list.map((piece) => stroked(piece, style));
+    } else {
+      const found = shaftParts(
+        run,
+        dash,
+        { cut: headCut(start?.kind ?? 'none', w), reach: reach(start) },
+        { cut: headCut(end?.kind ?? 'none', w), reach: reach(end) },
+        LINE_DASH_LIMIT - dashes,
+      );
+      if (found === null) return null;
+      dashes += found.count;
+      shaft = found.parts.map(({ run: piece, bare }) => stroked(piece, style, bare));
+    }
+    const heads = [start, end].map((head) => (head === null ? [] : headed(head)));
+    if (dash === null) {
+      const pieces = [...heads[0]!, ...shaft.flatMap((part) => part.pieces), ...heads[1]!];
+      parts.push({ pieces, simple: pieces.length === 1 });
+    } else {
+      parts.push(...shaft, ...heads.map((pieces) => ({ pieces, simple: pieces.length === 1 })));
+    }
+  }
+  return work > OUTLINE_MAX_PIECES ? null : parts.filter(({ pieces }) => pieces.length > 0);
+}
+
+/** V168-K1: the pieces of a stroke with heads, whose `nonzero` region it is; null past a limit. */
+export function headedPieces(
+  source: Source,
+  style: StrokeStyle,
+  kinds: EndKinds,
+): readonly Contour[] | null {
+  return headedParts(source, style, kinds)?.flatMap(({ pieces }) => pieces) ?? null;
+}
+
+/** V168-E5: the region of a stroke with heads as united contours, for `nonzero`. */
+export function headedOutline(source: Source, style: StrokeStyle, kinds: EndKinds): OutlineResult {
+  const parts = headedParts(source, style, kinds);
+  return parts === null
+    ? failure('too-large')
+    : unitedParts(parts, outlineTolerance(source.points, style.width));
 }
 
 /** O9 (V71-G1): the doubled stroke cut to the shape's fill, or with the fill cut out. */

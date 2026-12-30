@@ -607,7 +607,7 @@ function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
             label={t(`line.${key}`)}
             caption={t(`line.${key}`)}
             names={optionNames(messages, 'line.arrow', ARROWS)}
-            value={choiceOf(commonOf(lines, (line) => line[key]))}
+            value={choiceOf(commonOf(lines, (line) => line[key] as (typeof ARROWS)[number]))}
             options={ARROWS}
             disabled={only === undefined}
             onChange={(arrow) => {

@@ -95,10 +95,12 @@ function onSweep(q: P, s: Seg, r: number): boolean {
   const grid = gridOf(s, h, n);
   const at = (i: number) =>
     (q.x - grid[4 * i]!) * grid[4 * i + 2]! + (q.y - grid[4 * i + 1]!) * grid[4 * i + 3]!;
+  // No foot of a stretch is further from its end than its longest possible length.
+  const far = r + (h.length * Math.max(...h.map(len))) / n + 1e-9;
   let previous = at(0);
   for (let i = 1; i <= n; i += 1) {
     const next = at(i);
-    if (previous * next <= 0) {
+    if (previous * next <= 0 && Math.hypot(q.x - grid[4 * i]!, q.y - grid[4 * i + 1]!) <= far) {
       let lo = (i - 1) / n;
       let hi = i / n;
       for (let k = 0; k < 50; k += 1) {

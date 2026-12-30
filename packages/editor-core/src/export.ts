@@ -224,6 +224,8 @@ export function buildExportScene(
     // V32-S4: and always the images.
     true,
     results,
+    // V168-K1: pieces that only touch show specks where a file is drawn smoothed.
+    true,
   );
   // Paint order is document pre-order over the projected units (V30-S2).
   const order = new Map(projection.units.map((id, index) => [id, index]));

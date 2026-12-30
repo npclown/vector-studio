@@ -1,6 +1,6 @@
 import { inflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import type { Command, ImageAssetInput, SceneBlendMode } from '@vector-studio/editor-core';
+import type { Arrow, Command, ImageAssetInput, SceneBlendMode } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 import { MIXED } from '../support/v134-adjust.js';
 import { readZip } from '../support/v72-zip.js';
@@ -579,6 +579,41 @@ const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unkn
       fill: null,
       strokes: [stroke(RED, 1, { sides: { ...sides, bottom: 12 } }), stroke(BLACK, 2)],
     });
+  },
+  // V-168 (docs/plans/viz-v168-arrowheads-contract.md): heads on paths and lines.
+  arrowheads: async (page, root) => {
+    const bow = (x: number, y: number, ends: { startArrow?: Arrow; endArrow?: Arrow }) =>
+      ok(page, {
+        type: 'createPath',
+        verbs: ['move', 'cubic'],
+        points: [x, y + 45, x, y, x + 30, y + 45, x + 45, y + 5],
+        fill: null,
+        parent: root,
+        ...ends,
+      });
+    for (const [i, kinds] of (
+      [
+        { startArrow: 'triangle', endArrow: 'reversedTriangle' },
+        { startArrow: 'circle', endArrow: 'diamond' },
+        { startArrow: 'line', endArrow: 'line' },
+      ] as const
+    ).entries()) {
+      const id = await bow(20 + 60 * i, 20, kinds);
+      await style(page, id, { stroke: stroke(BLUE, 4, i === 2 ? { cap: 'round' } : {}) });
+    }
+    const dashed = await bow(20, 90, { endArrow: 'triangle' });
+    await style(page, dashed, {
+      stroke: stroke({ ...RED, a: 0.5 }, 5, { dash: { pattern: [9, 6], phase: 0 } }),
+    });
+    // Filled heads of two widths share their tip and the edge beside it, where the thin rest of the
+    // wider one is smoothed differently in each file; "V168-A09" compares those away from edges.
+    const two = await bow(80, 90, { endArrow: 'line' });
+    await style(page, two, { strokes: [stroke(BLACK, 6), stroke(GOLD, 3)] });
+    const line = await ok(page, {
+      ...{ type: 'createLine', start: { x: 142, y: 135 }, end: { x: 182, y: 95 } },
+      ...{ startArrow: 'diamond', endArrow: 'triangle', parent: root },
+    });
+    await style(page, line, { stroke: stroke(TEAL, 4) });
   },
   'clips-and-mask': async (page, root) => {
     const outer = await ok(page, {

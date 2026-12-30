@@ -42,6 +42,7 @@ import {
   OPTIONAL_TYPOGRAPHY_KEYS,
   TYPOGRAPHY_KEYS,
 } from './text-style.js';
+import { ARROWS, OLDER_ARROWS } from './arrows.js';
 import { STROKE_SIDES } from './stroke-sides.js';
 import type {
   BooleanNodeV6,
@@ -51,7 +52,6 @@ import type {
   AxisSizing,
   LayoutFields,
   LayoutLimits,
-  Arrow,
   BindingKey,
   BindingRef,
   Bindings,
@@ -105,6 +105,7 @@ import type {
   ImageScaleMode,
   PageV1,
   PathData,
+  PathNodeV8,
   PathStroke,
   PathVerb,
   RectStroke,
@@ -945,7 +946,6 @@ function readIdV2(value: unknown, path: Path): string {
 }
 
 const CONSTRAINTS: readonly Constraint[] = ['start', 'end', 'startEnd', 'center', 'scale'];
-const ARROWS: readonly Arrow[] = ['none', 'line', 'triangle'];
 
 function readConstraints(value: unknown, path: Path): Constraints {
   const record = readRecord(value, ['horizontal', 'vertical'], path);
@@ -1088,6 +1088,8 @@ type Schema = Readonly<{
   exportSettings?: 'read';
   /** V-166 (V166-S1): the optional `aspectLock` of any node, read only at v8. */
   aspectLock?: 'read';
+  /** V-168 (V168-S1, S2): the newer line ends, and a path's optional two, read only at v8. */
+  arrows?: 'read';
 }>;
 
 const V4_TYPES = Object.keys(NODE_KEYS_V2) as (keyof typeof NODE_KEYS_V2)[];
@@ -1169,6 +1171,7 @@ const V8: Schema = {
   shapes: 'read',
   exportSettings: 'read',
   aspectLock: 'read',
+  arrows: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
@@ -2875,6 +2878,11 @@ function readNodeFields(
   const listed =
     schema.strokeAlign === 'read' && keys.includes('stroke') && Object.hasOwn(value, 'moreStrokes');
   if (listed) keys.push('moreStrokes');
+  // V168-S2: a path's optional line ends, after `moreStrokes`.
+  const ended = (['startArrow', 'endArrow'] as const).filter(
+    (field) => schema.arrows === 'read' && type === 'path' && Object.hasOwn(value, field),
+  );
+  keys.push(...ended);
   // V70-S3 and S4: a text's optional keys, after `lineHeight`.
   if (schema.textStyles === 'read' && type === 'text') {
     keys.push(
@@ -2936,6 +2944,16 @@ function readNodeFields(
   };
   const shapeStrokes = () => strokes(readers.shape);
   const pathStrokes = () => strokes(readers.path);
+  const arrow = (field: 'startArrow' | 'endArrow') =>
+    readEnum(record[field], schema.arrows === 'read' ? ARROWS : OLDER_ARROWS, [...path, field]);
+  const pathArrows = (): Pick<PathNodeV8, 'startArrow' | 'endArrow'> =>
+    // V168-S2: `none` is the default and is dropped.
+    Object.fromEntries(
+      ended.flatMap((field) => {
+        const kind = arrow(field);
+        return kind === 'none' ? [] : [[field, kind]];
+      }),
+    );
   const children = () =>
     readArray(record.children, [...path, 'children'], (entry, entryPath) =>
       readIdV2(entry, entryPath),
@@ -2962,8 +2980,8 @@ function readNodeFields(
         type,
         points: readTuple4(record.points, [...path, 'points'], 0, 1),
         ...pathStrokes(),
-        startArrow: readEnum(record.startArrow, ARROWS, [...path, 'startArrow']),
-        endArrow: readEnum(record.endArrow, ARROWS, [...path, 'endArrow']),
+        startArrow: arrow('startArrow'),
+        endArrow: arrow('endArrow'),
       };
     case 'path':
       return {
@@ -2973,6 +2991,7 @@ function readNodeFields(
         ...(shaped ? { shape: readShapeRecipe(record.shape, [...path, 'shape']) } : {}),
         fill: fill(),
         ...pathStrokes(),
+        ...pathArrows(),
       };
     case 'custom':
       return {
