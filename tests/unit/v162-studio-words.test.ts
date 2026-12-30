@@ -59,10 +59,9 @@ describe('V162-A02 the catalogue of the studio', () => {
     }
   });
 
-  const sources = [
-    ...readdirSync(SRC).map((name) => `src/${name}`),
-    'app/page.tsx',
-  ].filter((name) => /\.tsx?$/u.test(name) && !name.includes('v162-studio-messages'));
+  const sources = [...readdirSync(SRC).map((name) => `src/${name}`), 'app/page.tsx'].filter(
+    (name) => /\.tsx?$/u.test(name) && !name.includes('v162-studio-messages'),
+  );
   const textOf = (name: string) => readFileSync(path.join(HOST, name), 'utf8');
 
   it('has no message that nothing reads', () => {
