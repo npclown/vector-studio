@@ -15,8 +15,19 @@ import {
 } from '../../packages/editor-core/src/index.js';
 import { mulberry32 } from '../support/boolean-oracle.js';
 import { editorOn, fresh, onStage } from '../support/v147-instances.js';
-import { doc, instance, ok, run as send, step, symbol, valid } from '../support/v147-numbers.js';
-import { box, text, type Loose } from '../support/v78-layout-documents.js';
+import {
+  bound as boundBy,
+  comfy,
+  doc,
+  instance,
+  ok,
+  run as send,
+  step,
+  symbol,
+  TOKENS,
+  valid,
+} from '../support/v147-numbers.js';
+import { box, frame, text, type Loose } from '../support/v78-layout-documents.js';
 import { read, write, type Json } from '../support/v157-variables.js';
 import {
   boundTo,
@@ -267,7 +278,7 @@ describe('V172-A08 K4 another document', () => {
   it('keeps the values free where the fragment carries no such style', () => {
     const { tables: _tables, ...rest } = read(copied(bound(), both));
     void _tables;
-    // The target's own style of that ID is another entry, equal or not.
+    // With another style of that ID in the target too.
     for (const styles of [[], [{ ...HEAD, size: 31 }]]) {
       const { found, styles: now } = pasted(editorOf([], styles), write(rest));
       expect(found).toEqual([freed(boundTo(HEAD))]);
@@ -348,6 +359,80 @@ describe('V172-A08 K4 another document', () => {
     expect(send(target, { type: 'paste', text })).toMatchObject({
       ...{ ok: false, code: 'document.invalid-field', path: '/tables/textStyles/0' },
     });
+  });
+});
+
+describe('V172-A08 K1 under a variable mode', () => {
+  // The label has 10 where the button is and shows 20 in the mode `comfy`.
+  const nodes = (size: number, inFrame: boolean): Loose[] => [
+    ...button({}, { runs: [run('Label', { size: 10 })], ...boundBy({ fontSize: 'type' }) }),
+    symbol('other', box(300, 0, 100, 40), ['text2']),
+    { ...text('text2', 'other', box(10, 10, 50, 20), 'Label'), name: 'label' },
+    symbol('card', box(200, 0, 100, 80), ['btn']),
+    instance('btn', 'card', 'button', box(0, 40, 100, 40)),
+    frame('in', 'p1', box(200, 100, 200, 200), ['two'], inFrame ? comfy : {}),
+    instance('two', 'in', 'card', box(0, 0, 100, 80), {
+      ...(inFrame ? {} : comfy),
+      overrides: {
+        btn: { symbol: 'other' },
+        [overridePath(['btn', 'text2'])]: { typography: { size } },
+      },
+    }),
+  ];
+  const editorAt = (size: number, inFrame: boolean) =>
+    editorOn(loaded(nodes(size, inFrame), [], TOKENS));
+  /** What the size becomes where the label shows 20: kept unless it is that. */
+  const left = (size: number) =>
+    size === 20 ? undefined : records({ [DEEP]: { size } }).overrides;
+  const cases = [10, 20, 31].flatMap((size) => [true, false].map((held) => [size, held] as const));
+
+  it.each(cases)('a removed component, size %d, mode on the frame %s', (size, inFrame) => {
+    const editor = editorAt(size, inFrame);
+    step(editor, { type: 'deleteNodes', ids: ['other'] });
+    expect(overridesOf(editor, 'two')).toEqual(left(size));
+    saves(editor);
+  });
+
+  it.each(cases)(
+    'a paste without that component, size %d, mode on the frame %s',
+    (size, inFrame) => {
+      const editor = editorAt(size, inFrame);
+      ok(editor, { type: 'copy', ids: ['two'] });
+      step(editor, { type: 'deleteNodes', ids: ['other'] });
+      ok(editor, { type: 'setSelection', ids: ['in'] });
+      const [copy] = step(editor, { type: 'paste' });
+      expect(at(editor, copy!).parent).toBe('in');
+      expect(overridesOf(editor, copy!)).toEqual(left(size));
+      saves(editor);
+    },
+  );
+
+  it.each([10, 20])('a paste outside the frame with the mode, size %d', (size) => {
+    const editor = editorAt(size, true);
+    ok(editor, { type: 'copy', ids: ['two'] });
+    step(editor, { type: 'deleteNodes', ids: ['other'] });
+    // The label shows 10 on the page.
+    const [copy] = step(editor, { type: 'paste' });
+    expect(at(editor, copy!).parent).toBe('p1');
+    const kept = size === 10 ? undefined : records({ [DEEP]: { size } }).overrides;
+    expect(overridesOf(editor, copy!)).toEqual(kept);
+    saves(editor);
+  });
+
+  it.each([10, 20])('a paste into a frame of a document with other mode IDs, size %d', (size) => {
+    const source = editorAt(size, true);
+    ok(source, { type: 'copy', ids: ['two'] });
+    const text = source.query({ type: 'clipboard' }) as string;
+    const ids = (value: string) =>
+      value.replaceAll('"comfy"', '"m2"').replaceAll('"compact"', '"m1"');
+    const of = loaded(nodes(31, true), [], TOKENS);
+    const target = editorOn(JSON.parse(ids(JSON.stringify(of))) as object);
+    step(target, { type: 'deleteNodes', ids: ['other'] });
+    ok(target, { type: 'setSelection', ids: ['in'] });
+    const [copy] = step(target, { type: 'paste', text });
+    expect(at(target, copy!).parent).toBe('in');
+    expect(overridesOf(target, copy!)).toEqual(left(size));
+    saves(target);
   });
 });
 

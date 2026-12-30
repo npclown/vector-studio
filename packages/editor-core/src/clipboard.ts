@@ -14,6 +14,7 @@ import {
   validateFragmentTree,
   validateNode,
   validateTables,
+  variableModes,
   type BindingTables,
   type DocumentV8,
   type Frame,
@@ -75,10 +76,11 @@ import {
   withDetach,
   type Detachment,
 } from './symbols.js';
-import { renamedReferences, withoutReferences, type NodeAt } from './override-paths.js';
+import { inMode, renamedReferences, withoutReferences, type NodeAt } from './override-paths.js';
 import { contentCorners } from './content-box.js';
 import { boundsOfPoints, IDENTITY, relocate } from './geometry.js';
 import { boundsOf } from './hit-test.js';
+import { documentModes } from './shown-modes.js';
 import { overrideNeeds } from './strokes.js';
 import {
   childrenOf,
@@ -1429,20 +1431,41 @@ function addTables(draft: Draft, prepared: Prepared, entryIds: readonly string[]
 }
 
 /**
+ * The variables of a fragment and the modes that its nodes are in below `target`, both under the
+ * IDs of the fragment: a layer is judged as the pasted instance shows it (V172-K1).
+ */
+function pastedModes({ document, fragment, tables }: Prepared, target: string): NodeAt['modes'] {
+  const variables = fragment.tables?.variables;
+  if (variables === undefined) return undefined;
+  const { nodes } = fragment;
+  const place = documentModes(document)(target);
+  const { modes } = tables.names;
+  // In place, the modes have the document's own IDs. An added variable has the values of the
+  // carried active mode in a mode of the document that is not carried (V157-R5).
+  const carried = variables.modes.find(
+    ({ id }) => (modes.size === 0 ? id : modes.get(id)) === place,
+  );
+  const nodeAt = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
+  return { variables, at: variableModes(nodeAt, carried?.id ?? variables.mode) };
+}
+
+/**
  * Writes one copy of the fragment into `draft`, with `ids` in the order of `slots` and the added
  * entries under `entryIds`. `placed` gives a root's copy its place in `target`, whose list of
  * children the caller sets. Returns the copies of the roots.
  */
 function writeCopies(
   draft: Draft,
-  { document, fragment, originals, choose, resolved, tables }: Prepared,
+  prepared: Prepared,
   ids: readonly string[],
   entryIds: readonly string[],
   target: string,
   placed: (root: NodeV8) => NodeV8,
 ): readonly string[] {
+  const { document, fragment, originals, choose, resolved, tables } = prepared;
   const rootSet = new Set(fragment.roots);
-  const nodeAt = fragmentNodes(fragment);
+  const modes = pastedModes(prepared, target);
+  const nodeAt: NodeAt = Object.assign(fragmentNodes(fragment), modes && { modes });
   const copyOf = new Map<string, string>();
   const firstSlot = new Map<string, number>();
   let next = 0;
@@ -1458,10 +1481,10 @@ function writeCopies(
   // the source's nodes; a linked one keeps its source and keys (M6a contract, section 9, M7-T3).
   // So does each level its keys go through, and an override that shows a component which is
   // neither copied nor linked is removed (V122-C5).
-  const link = (node: InstanceNodeV8): InstanceNodeV8 =>
+  const link = (node: InstanceNodeV8, mode = modes?.at(node.id)): InstanceNodeV8 =>
     renamedReferences(
       nodeAt,
-      withoutReferences(nodeAt, node, (symbol) => choose(symbol) === 'detached'),
+      withoutReferences(inMode(nodeAt, mode), node, (symbol) => choose(symbol) === 'detached'),
       copyOf,
     );
   for (const id of originals) {
@@ -1477,7 +1500,14 @@ function writeCopies(
       const frame =
         how.planned === null
           ? detachedFrame(node as InstanceNodeV8, how.source, own, parent, [])
-          : detachInto(draft, how.planned, own, parent, () => ids[slot++]!, link);
+          : detachInto(
+              draft,
+              how.planned,
+              own,
+              parent,
+              () => ids[slot++]!,
+              (nested, mode) => link(nested, mode ?? modes?.at(id)),
+            );
       // The frame's own size: that of its content where the instance hugs (V125-D1).
       draft.setDetached(root ? placed(frame) : frame);
       continue;

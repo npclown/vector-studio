@@ -15,7 +15,18 @@ import {
 import { mulberry32 } from '../support/boolean-oracle.js';
 import { expansionOf } from '../support/v124-layout.js';
 import { editorOn, fresh, onStage } from '../support/v147-instances.js';
-import { depth, doc, instance, ok, run as send, step, symbol } from '../support/v147-numbers.js';
+import {
+  bound,
+  comfy,
+  depth,
+  doc,
+  instance,
+  ok,
+  run as send,
+  step,
+  symbol,
+  TOKENS,
+} from '../support/v147-numbers.js';
 import {
   autoLayout,
   box,
@@ -223,6 +234,19 @@ describe('V172-A07 the rest of the override', () => {
     expect(recordOf(editor, deep, 'two')).toEqual({ family: 'Inter', size: 9 });
     step(editor, set(null, deep, 'two'));
     expect(shown(editor, deep, 'two').style).toBe('head');
+  });
+});
+
+describe('V172-A07 under a variable mode', () => {
+  it('leaves out the size that the mode of the place gives, not the stored one', () => {
+    const label = { runs: [run('Label', { size: 10 })], ...bound({ fontSize: 'type' }) };
+    // The label has 10 where its component is and shows 20 here.
+    const editor = editorOn(loaded(button(comfy, label), [], TOKENS));
+    gives(editor, { size: 10 }, { size: 10 });
+    expect(shown(editor).text.runs[0]!.size).toBe(10);
+    gives(editor, { size: 20 }, undefined);
+    changesNothing(editor, set({ size: 20 }));
+    expect(shown(editor).text.runs[0]!.size).toBe(20);
   });
 });
 
