@@ -123,6 +123,7 @@ const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = 
     'imageAdjustCoefficients',
     'isTextLink',
     'overridePath',
+    'paintOrder',
     'pathEnds',
     'plainStroke',
     'resolvedVariableValue',
@@ -218,12 +219,16 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'joinedDashes',
     'layoutGridLines',
     'overridePath',
+    // V-169 (first on top, Z1): the order in which children are drawn.
+    'paintOrder',
     'plainStroke',
     'resolvedVariableValue',
     'sidedStroke',
     'splitOverridePath',
     // V-167 (strokes for each side) adds the drawn shape of a sided stroke.
     'strokeBand',
+    // V-169 (strokes in layout, K1): the room of a holder's strokes.
+    'strokeRoom',
     'strokeSideWidths',
     'svgToFragment',
   ],
@@ -271,6 +276,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'isSvgFile',
     'isTextLink',
     'overridePath',
+    // V-169 (first on top, Z1): the order in which children are drawn.
+    'paintOrder',
     // V-167 (strokes for each side), from the model.
     'plainStroke',
     'sidedStroke',

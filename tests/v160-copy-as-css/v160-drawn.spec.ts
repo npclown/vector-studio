@@ -1,4 +1,5 @@
-import type { Command, Editor } from '@vector-studio/editor-core';
+import { paintOrder, type Command, type Editor } from '@vector-studio/editor-core';
+import type { NodeV8 } from '@vector-studio/model';
 import { expect, test, type Page } from '@playwright/test';
 import {
   box,
@@ -12,6 +13,7 @@ import {
   text,
   type Nodes,
 } from '../support/v160-layers.js';
+import { randomHolder } from '../support/v169-holders.js';
 
 // V-160 contract (docs/plans/viz-v160-copy-as-css-contract.md): elements with the rules of "Copy
 // as CSS" against the studio's own exported picture (V160-A4) and its own layout (V160-A5). The
@@ -29,7 +31,7 @@ const PROPERTIES = `
   min-height min-width mix-blend-mode opacity outline
   outline-offset overflow overflow-wrap padding position
   text-align text-decoration text-transform top transform
-  white-space width word-break
+  white-space width word-break z-index
 `
   .trim()
   .split(/\s+/u);
@@ -309,6 +311,163 @@ test('V160-A5 elements with the copied rules lie where the layers lie', async ({
     }
   }
   expect(failures.join('\n')).toBe('');
+});
+
+/** The IDs of holder `root` of `nodes` and of all in it, each holder before what it holds. */
+const within = (nodes: Nodes, root: string): string[] => [
+  root,
+  ...(nodes[root]!.children ?? []).flatMap((id) => within(nodes, id)),
+];
+
+test('V169-A08 random holders with the copied rules lie and stack as in the editor', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await studio(page);
+  const other = await blank(page);
+  const holders = Array.from({ length: 400 }, (_, seed) => randomHolder(seed + 1));
+  const nodes = Object.assign({}, ...holders.map((holder) => holder.nodes)) as Nodes;
+  await ok(page, { type: 'loadDocument', document: documentOf(nodes) });
+  // The innermost first: a loaded document keeps its stored places, a changed gap lays out.
+  const inner = holders
+    .flatMap(({ root }) => within(nodes, root).reverse())
+    .filter((id) => nodes[id]!.type === 'frame');
+  const copied = await page.evaluate(
+    ({ list, roots }) => {
+      const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+      for (const id of list) {
+        const { gap } = (editor.getSnapshot().document.nodes[id] as { autoLayout: { gap: number } })
+          .autoLayout;
+        for (const value of [gap + 1, gap]) {
+          const done = editor.execute({
+            type: 'setLayout',
+            ids: [id],
+            autoLayout: { gap: value },
+          });
+          if (!done.ok) throw new Error(`${id}: ${done.code}`);
+        }
+      }
+      const placed = editor.getSnapshot().document.nodes;
+      return roots.map((ids) => ({
+        ...editor.query({ type: 'exportCss', ids })!,
+        // In the space of the root.
+        frames: Object.fromEntries(
+          ids.map((id) => {
+            let { x, y } = placed[id]!.frame;
+            const { width, height } = placed[id]!.frame;
+            if (id === ids[0]) [x, y] = [0, 0];
+            for (let up = placed[id]!.parent; id !== ids[0] && up !== ids[0];) {
+              x += placed[up]!.frame.x;
+              y += placed[up]!.frame.y;
+              up = placed[up]!.parent;
+            }
+            return [id, { x, y, width, height }];
+          }),
+        ),
+      }));
+    },
+    { list: inner, roots: holders.map(({ root }) => within(nodes, root)) },
+  );
+  // A note says what a page does otherwise, so the places are compared without one.
+  const compared = holders
+    .map(({ root }, i) => ({ root, ids: within(nodes, root), ...copied[i]! }))
+    .filter(({ notes }) => notes === 0);
+  const layoutOf = (id: string) =>
+    (nodes[id] as { autoLayout?: Record<string, unknown> }).autoLayout;
+  const has = (check: (own: Record<string, unknown>) => boolean) =>
+    compared.filter(({ ids }) => ids.some((id) => check(layoutOf(id) ?? {}))).length;
+  expect(compared.length).toBeGreaterThanOrEqual(200);
+  const settings = [
+    (own: Record<string, unknown>) => own.counterAlign === 'baseline',
+    (own: Record<string, unknown>) => own.strokesInLayout === true,
+    (own: Record<string, unknown>) => own.firstOnTop === true,
+  ];
+  settings.forEach((one, i) => {
+    const others = settings.filter((_, k) => k !== i);
+    expect(has(one)).toBeGreaterThanOrEqual(40);
+    expect(has((own) => one(own) && !others.some((check) => check(own)))).toBeGreaterThanOrEqual(
+      40,
+    );
+  });
+
+  const css = compared.map(({ text: rules }) => rules).join('\n');
+  const body = compared
+    .map(
+      ({ root, ids }, i) =>
+        `<div style="position:absolute;left:0;top:${i * 400}px">${markup(nodes, ids)}</div><!--${root}-->`,
+    )
+    .join('');
+  await show(other, css, body);
+  const read = () =>
+    other.evaluate(
+      (groups) =>
+        groups.map((ids) => {
+          const at = document.getElementById(ids[0]!)!.getBoundingClientRect();
+          return ids.map((id) => {
+            const element = document.getElementById(id)!;
+            const { left, top, width, height } = element.getBoundingClientRect();
+            const hidden = element.offsetParent === null;
+            return hidden ? null : { x: left - at.left, y: top - at.top, width, height };
+          });
+        }),
+      compared.map(({ ids }) => ids),
+    );
+  const failures: string[] = [];
+  const found = await read();
+  compared.forEach(({ ids, frames, text: rules }, i) => {
+    ids.forEach((id, k) => {
+      const wanted = frames[id]!;
+      const lies = found[i]![k];
+      if (lies === null || lies === undefined) return;
+      const off = (['x', 'y', 'width', 'height'] as const).map((key) => lies[key] - wanted[key]);
+      if (off.some((value) => Math.abs(value) > 0.5)) {
+        failures.push(`${id}: ${JSON.stringify({ wanted, lies })}\n${rules}`);
+      }
+    });
+  });
+  expect(failures.slice(0, 3).join('\n'), `${failures.length} off`).toBe('');
+
+  // Drawn over each other by the test, siblings meet the pointer in the editor's paint order.
+  await other.addStyleTag({
+    content: compared
+      .flatMap(({ ids }) => ids.slice(1))
+      .map((id) => `.${id} { margin: -9px !important }`)
+      .join('\n'),
+  });
+  const orders = compared.flatMap(({ ids }) =>
+    ids.flatMap((id) => {
+      const node = nodes[id] as unknown as NodeV8;
+      return nodes[id]!.children === undefined
+        ? []
+        : [paintOrder(node, (child) => nodes[child] as unknown as NodeV8)];
+    }),
+  );
+  const stacked = await other.evaluate((lists) => {
+    const wrong: string[] = [];
+    let pairs = 0;
+    for (const order of lists) {
+      const elements = order
+        .map((id) => document.getElementById(id)!)
+        .filter((element) => element.offsetParent !== null);
+      elements.forEach((over, i) => {
+        for (const under of elements.slice(0, i)) {
+          over.scrollIntoView();
+          const [a, b] = [over.getBoundingClientRect(), under.getBoundingClientRect()];
+          const [left, right] = [Math.max(a.left, b.left), Math.min(a.right, b.right)];
+          const [top, bottom] = [Math.max(a.top, b.top), Math.min(a.bottom, b.bottom)];
+          if (right - left < 2 || bottom - top < 2) continue;
+          const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2);
+          // A clipping holder can hide the place where they meet.
+          if (!hit.includes(over) || !hit.includes(under)) continue;
+          pairs += 1;
+          if (hit.indexOf(over) > hit.indexOf(under)) wrong.push(`${under.id} over ${over.id}`);
+        }
+      });
+    }
+    return { wrong, pairs };
+  }, orders);
+  expect(stacked.wrong).toEqual([]);
+  expect(stacked.pairs).toBeGreaterThan(200);
 });
 
 test('V161-A14 a justified text has its words where the editor has them', async ({ page }) => {

@@ -14,7 +14,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 23;
+export const FORMAT_REVISION = 24;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -285,6 +285,20 @@ function holdsArrowheads({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V169-S4: whether an auto layout aligns by baseline, makes room for strokes or stacks in reverse. */
+function holdsLayoutOptions({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type !== 'frame' && node.type !== 'symbol') continue;
+    const layout = node.autoLayout;
+    if (layout === undefined) continue;
+    if (layout.counterAlign === 'baseline') return true;
+    if (layout.strokesInLayout === true || layout.firstOnTop === true) return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -317,6 +331,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 21, item: 'V-166 aspect lock', uses: holdsAspectLock },
   { revision: 22, item: 'V-167 stroke sides', uses: holdsStrokeSides },
   { revision: 23, item: 'V-168 arrowheads', uses: holdsArrowheads },
+  { revision: 24, item: 'V-169 baseline, stroke room, first on top', uses: holdsLayoutOptions },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

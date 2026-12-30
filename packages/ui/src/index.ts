@@ -30,6 +30,7 @@ export {
   pickImageFiles,
   placeImageFiles,
   placeImagesFromPicker,
+  paintOrder,
   pathEnds,
   plainStroke,
   raiseImageNotice,

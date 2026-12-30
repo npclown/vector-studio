@@ -5,6 +5,7 @@ import type { BooleanOutcome, BooleanResults } from './boolean-result.js';
 import { sourceAppearance, type Expansion, type ExpansionCache } from './expansion.js';
 import { deepFreeze } from './freeze.js';
 import { localTransform, multiply } from './geometry.js';
+import { paintOrder } from './paint-order.js';
 import {
   clampedRadii,
   expandedId,
@@ -158,7 +159,8 @@ export class OutlineSceneReader {
             : undefined;
           if (content === null || stored?.type !== 'symbol') break;
           // The component as this instance shows its root, as the canvas takes it (V138-B-X2).
-          const { cornerRadii } = sourceAppearance(node, content.root ?? stored);
+          const root = content.root ?? stored;
+          const { cornerRadii } = sourceAppearance(node, root);
           const { width, height } = node.frame;
           const radii = clampedRadii(cornerRadii ?? [0, 0, 0, 0], width, height);
           add(pathShape(rectangleOutline(width, height, radii)));
@@ -168,7 +170,7 @@ export class OutlineSceneReader {
             scene: (inner) => expandedId(scene, inner),
             content: (inner) => content.nested.get(inner.id) ?? null,
           };
-          this.walk(document, content.children, placed, inside, items);
+          this.walk(document, paintOrder(root, inside.node), placed, inside, items);
           break;
         }
         case 'text': {
@@ -184,7 +186,7 @@ export class OutlineSceneReader {
         case 'symbol':
         case 'symbolSet':
           add(this.drawn(node, space).shape);
-          this.walk(document, node.children, placed, space, items);
+          this.walk(document, paintOrder(node, space.node), placed, space, items);
           break;
         case 'group':
         case 'maskGroup':

@@ -70,7 +70,7 @@ import {
   shownNode,
   shownRoot,
 } from './shown-modes.js';
-import { nodeStrokes, overriddenStrokes, type RootAppearance } from './strokes.js';
+import { nodeStrokes, overriddenStrokes, withStrokes, type RootAppearance } from './strokes.js';
 import type { TextLayouter } from './text.js';
 import {
   clipDepth,
@@ -129,7 +129,10 @@ export const MAX_EXPANDED_NODES_TOTAL = 1_000_000;
 
 /** The content of one instance. */
 export type Expansion = Readonly<{
-  /** The source's children in paint order: the roots of the expanded tree. */
+  /**
+   * The source's children, the roots of the expanded tree; `paintOrder` of the root gives the order
+   * in which they are drawn (V169-Z1).
+   */
   children: readonly string[];
   /**
    * The expanded nodes keyed by their source node IDs, in the source's pre-order. The map is
@@ -498,6 +501,17 @@ export function mirroredAppearance(
       ? {}
       : { cornerRadii: mirrorRadii(appearance.cornerRadii, mirror.x, mirror.y) }),
   };
+}
+
+/**
+ * The component of `level` with the strokes its instance shows in place of its own, in the
+ * component's space, where its layout reads them (V169-X2); the component itself elsewhere.
+ */
+function shownStrokes({ instance, source: { node } }: Level): SymbolNodeV8 {
+  const own = instance.overrides?.[node.id];
+  if (own?.stroke === undefined && own?.moreStrokes === undefined) return node;
+  if (autoLayoutOf(node)?.strokesInLayout !== true) return node;
+  return withStrokes(node, nodeStrokes(overriddenStrokes(node, own)));
 }
 
 /** `node` with `override` applied: the runs of a text node, then each property that fits it. */
@@ -1112,6 +1126,7 @@ export class ExpansionCache {
     const parts: Probe[] =
       source.placed === undefined ? [] : [{ pending: false, ...source.placed }];
     const roots = new Map<string, NodeV8>();
+    const changed = new Set<string>();
     for (const subtree of subtrees) {
       let nodes = subtree.applied;
       if (subtree.overrides.length > 0) {
@@ -1119,7 +1134,9 @@ export class ExpansionCache {
         parts.push(step);
         nodes = step.nodes;
       }
-      if (!('failed' in nodes)) roots.set(subtree.child.id, nodes[0]!);
+      if ('failed' in nodes) continue;
+      roots.set(subtree.child.id, nodes[0]!);
+      if (!sameObjects(nodes, subtree.child.objects)) changed.add(subtree.child.id);
     }
     for (const inner of level.nested.values()) parts.push(this.probe(inner));
     let pending = parts.some((part) => part.pending);
@@ -1129,7 +1146,7 @@ export class ExpansionCache {
       const { frame } = instance;
       const own = source.node.frame;
       pending =
-        rootPending(source.node, frame, hugs, (id) => roots.get(id), stored) ||
+        rootPending(shownStrokes(level), frame, hugs, (id) => roots.get(id), stored, changed) ||
         // X6: an older size than the content's, in which the plain result would scale it.
         (hugs.horizontal && frame.width !== own.width) ||
         (hugs.vertical && frame.height !== own.height);
@@ -1162,9 +1179,10 @@ export class ExpansionCache {
   }
 
   private laidOutRoot(level: Level, size: Size, hugs: Hugs): RootLayout {
-    const symbol = level.source.node;
+    const symbol = shownStrokes(level);
     const applied: NodeV8[] = [];
     const objects: NodeV8[] = [symbol];
+    const changed = new Set<string>();
     const laidOut: string[] = [];
     let generation: number | null = null;
     let unmeasured = false;
@@ -1179,6 +1197,7 @@ export class ExpansionCache {
         nodes = step.nodes;
       }
       if ('failed' in nodes) return { applied, nodes, size, generation, unmeasured };
+      if (!sameObjects(nodes, subtree.child.objects)) changed.add(subtree.child.id);
       applied.push(...own);
       objects.push(...nodes);
     }
@@ -1186,7 +1205,7 @@ export class ExpansionCache {
     const storedAt =
       level.source.placed === undefined ? nodesOf(this.document!) : nodesIn(level.source);
     const env = this.stepEnv(level, new Map());
-    const root = layoutRoot(tree, symbol, size, hugs, storedAt, laidOut, env);
+    const root = layoutRoot(tree, symbol, size, hugs, storedAt, changed, laidOut, env);
     if (root.pending) this.roots += 1;
     if (root.measured) generation = this.generation;
     const nodes =

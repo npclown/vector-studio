@@ -4,6 +4,8 @@ Status: ADOPTED 2026-12-24 (r3), Full tier (optional document fields, a command,
 
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U1: no constraint changes a size that a variable gives: `startEnd` and `scale` act as `start` for such an absolute child (P2).
 
+Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: the layout takes three more settings (V78-S1), which `setLayout` patches (V78-E7); W1 to W5 read the padding with the room of the strokes, and W3 and W5 place the lines of a baseline row by V169-B4.
+
 It adds to V-34's rules and changes none of them for a document without the new fields. It changes no scene contract, renderer, port or threshold: a document keeps storing resolved child frames. "F" is an auto-layout frame, and "participant", "box", "main" and "cross" are V-34's (section 3.1).
 
 ## 1. What a user can do

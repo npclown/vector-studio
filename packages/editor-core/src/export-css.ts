@@ -1,10 +1,12 @@
 import {
+  crossAlignOf,
   isImagePaint,
   ownsEverySide,
   resolvedVariableValue,
   STROKE_SIDES,
   strokeSideWidths,
   sameBindingValue,
+  type AutoLayout,
   type BindingKey,
   type BindingRef,
   type BindingValue,
@@ -26,12 +28,18 @@ import {
 } from '@vector-studio/model';
 import {
   autoLayoutOf,
+  baselineLine,
+  baselineOutside,
+  baselineSources,
   hugsInEffect,
+  insetsOf,
   isAbsolute,
+  isBaselineRow,
   layoutSizingOf,
   linesOf,
   MIN_FILL_SIZE,
   participantsOf,
+  takesBaseline,
   takesFill,
   takesLimits,
   wraps,
@@ -43,12 +51,21 @@ import { svgNumber as number, svgPathData, type ExportSource } from './export.js
 import { fillDraws } from './fills.js';
 import { apply, localTransform, rotatedBounds } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
+import { paintOrder } from './paint-order.js';
 import { showsHeads } from './path-ends.js';
 import { composePaint, fillOutline } from './projector.js';
 import { fillCoverage, layerOutline, showsSpread, spreadOf } from './shadow-spread.js';
 import { documentModes, rootMode, shownRoot } from './shown-modes.js';
 import { sideReach } from './stroke-band.js';
-import { drawnStrokes, hasWidth, layerStrokes, nodeStrokes } from './strokes.js';
+import { strokeRoom } from './stroke-room.js';
+import {
+  drawnStrokes,
+  hasWidth,
+  layerStrokes,
+  nodeStrokes,
+  overriddenStrokes,
+  withStrokes,
+} from './strokes.js';
 import { GENERIC_FAMILIES } from './svg-import.js';
 import {
   childrenOf,
@@ -172,6 +189,8 @@ type Layer = Readonly<{
   opacity: number;
   /** The node whose auto layout and own limits hold: the component of an instance. */
   root: NodeV8;
+  /** The room its strokes take beside the padding, an instance's in its component's space (V169-C3). */
+  room: AutoLayout['padding'];
   /** Its children, those of an instance expanded. */
   children: readonly NodeV8[];
   clips: boolean;
@@ -218,6 +237,7 @@ function layerOf({ document, source, tree }: Sheet, node: NodeV8): Layer {
     effects: node.effects,
     opacity: node.opacity,
     root: node,
+    room: strokeRoom(node),
     children: childrenOf(tree, node.id).flatMap((id) => tree.node(id) ?? []),
     clips: isFrameLike(node) && !isOpen(node),
     bound: (key) => {
@@ -241,6 +261,8 @@ function instanceLayer(
   const appearance = sourceAppearance(node, root);
   const override = node.overrides?.[root.id];
   const own = node.effects.length > 0;
+  // With the strokes the instance shows, whose room its lines are broken in (V169-C3).
+  const shown: SymbolNodeV8 = withStrokes(root, nodeStrokes(overriddenStrokes(root, override)));
   return {
     node,
     shape: 'box',
@@ -250,7 +272,8 @@ function instanceLayer(
     radii: appearance.cornerRadii ?? SQUARE,
     effects: own ? node.effects : root.effects,
     opacity: node.opacity * root.opacity,
-    root,
+    root: shown,
+    room: strokeRoom(shown),
     children: expansion?.children.flatMap((id) => expansion.nodes.get(id) ?? []) ?? [],
     clips: !isOpen(root),
     bound: (key) => {
@@ -523,7 +546,18 @@ function writeBorder(sheet: Sheet, layer: Layer, stroke: Stroke, rule: Rule): vo
   rule.set('border-color', strokeColor(sheet, layer, stroke, rule));
   if (!rule.sets('box-sizing')) rule.set('box-sizing', 'border-box');
   if (rule.sets('background')) rule.set('background-origin', 'border-box');
-  rule.note('the stroke is written as a border, which takes room in a page');
+  if (autoLayoutOf(layer.root)?.strokesInLayout !== true) {
+    rule.note('the stroke is written as a border, which takes room in a page');
+  } else {
+    // V169-C3: the padding is less by the border.
+    if (layer.children.some((child) => child.visible && isAbsolute(child))) {
+      rule.note('absolute layers start inside the border');
+    }
+    const insets = insetsIn(layer);
+    if (STROKE_SIDES.some((side, i) => widths[side] > insets[i]! + 1e-6)) {
+      rule.note('the border takes more room than the stroke does on the canvas');
+    }
+  }
   if (stroke.align !== 'inside') {
     rule.note('the position of the stroke (a border lies inside the box)');
   }
@@ -719,11 +753,18 @@ function parentLayout(sheet: Sheet, { node }: Layer): Layer | null {
   return layer;
 }
 
-/** The paddings of `node` along `axis`, an instance's those of its component as drawn. */
+/** The paddings of `layer`, which has auto layout, each with the room of its strokes (V169-C3). */
+function insetsIn({ root, room }: Layer): AutoLayout['padding'] {
+  const [top, right, bottom, left] = autoLayoutOf(root)!.padding;
+  return [top + room[0], right + room[1], bottom + room[2], left + room[3]];
+}
+
+/** What `node` keeps free along `axis`, an instance as its component is drawn. */
 function paddingOn(sheet: Sheet, node: NodeV8, axis: Axis): number {
-  const layout = autoLayoutOf(node.type === 'instance' ? layerOf(sheet, node).root : node);
+  const layer = node.type === 'instance' ? layerOf(sheet, node) : null;
+  const layout = autoLayoutOf(layer?.root ?? node);
   if (layout === null) return 0;
-  const [top, right, bottom, left] = layout.padding;
+  const [top, right, bottom, left] = layer === null ? insetsOf(node, layout) : insetsIn(layer);
   return axis === 'horizontal' ? left + right : top + bottom;
 }
 
@@ -746,12 +787,23 @@ function basisOf(sheet: Sheet, parent: Layer): number {
   return basis;
 }
 
+/** What `baselineLine` reads: the nodes of `layer`, and the texts as the canvas lays them out. */
+const readEnv = (sheet: Sheet, layer: Layer) => {
+  const own = nodesView(layer).tree;
+  return {
+    tree: { node: (id: string) => own.node(id) ?? sheet.tree.node(id) },
+    measure: sheet.source.layout,
+    onUnmeasured: () => {},
+  };
+};
+
 /** How high its content makes `layer` on a page, where a child that fills counts with its own. */
 function contentHeight(sheet: Sheet, layer: Layer): number {
   const layout = autoLayoutOf(layer.root);
   const { nodes, lines } = flowOf(layer);
   if (layout === null || nodes.length === 0) return 0;
-  const { direction, gap, counterGap, padding } = layout;
+  const { direction, gap, counterGap } = layout;
+  const padding = insetsIn(layer);
   const heights = (line: readonly NodeV8[]) =>
     line.map((node) => {
       if (!fillsAxis(layer, node, 'vertical')) return rotatedBounds(node).height;
@@ -764,11 +816,14 @@ function contentHeight(sheet: Sheet, layer: Layer): number {
     });
   const sum = (values: readonly number[], between: number) =>
     values.reduce((total, value) => total + value, Math.max(0, between) * (values.length - 1));
+  // V169-B2: the layers that stand on a baseline can need more height than the highest of them.
+  const extent = (line: readonly NodeV8[]) =>
+    isBaselineRow(layer.root) ? baselineLine(readEnv(sheet, layer), layer.root, line).extent : 0;
   const inner =
     direction === 'vertical'
       ? sum(heights(nodes), gap)
       : sum(
-          lines.map((line) => Math.max(...heights(line))),
+          lines.map((line) => Math.max(extent(line), ...heights(line))),
           counterGap ?? gap,
         );
   return padding[0] + inner + padding[2];
@@ -818,6 +873,28 @@ function writeSize(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule)
   }
 }
 
+/** V169-C2: how `node` stands in `parent`, a baseline row. */
+function writeBaseline(sheet: Sheet, parent: Layer, node: NodeV8, rule: Rule): void {
+  if (!node.visible || !isBaselineRow(parent.root)) return;
+  if (!takesBaseline(parent.root, node)) {
+    if (!rule.sets('align-self')) rule.set('align-self', 'flex-start');
+    return;
+  }
+  const env = readEnv(sheet, parent);
+  const sources = [...baselineSources(env, node)];
+  // Until V169-U3 the layout stands an instance on its bottom edge.
+  const shows = (source: NodeV8) =>
+    source.type === 'instance' && autoLayoutOf(sheet.tree.node(source.symbol)) !== null;
+  if (sources.some(({ type }) => type === 'line')) rule.note('the baseline of a line');
+  else if (sources.some(({ rotation }) => rotation !== 0)) {
+    rule.note('the baseline of a turned layer (a page keeps the unturned one)');
+  } else if (sources.some(shows)) {
+    rule.note('the baseline of an instance (a page takes that of its content)');
+  } else if (baselineOutside(env, node)) {
+    rule.note('the baseline of content outside its box (a page keeps it at the edge)');
+  }
+}
+
 /** V160-P2: the position, and the rotation of a layer other than a line. */
 function writePlace(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule): void {
   const { node, children } = layer;
@@ -836,12 +913,50 @@ function writePlace(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule
   }
 }
 
-const ALIGN = { start: 'flex-start', center: 'center', end: 'flex-end' } as const;
+const ALIGN = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  baseline: 'baseline',
+} as const;
+
+/**
+ * V169-C3: the padding `value` of a side, bound to `key`, with the stroke room `room`, less the
+ * width `border` of a border that the rule writes there.
+ */
+function paddingText(
+  sheet: Sheet,
+  layer: Layer,
+  key: BindingKey,
+  value: number,
+  room: number,
+  border: number,
+): string {
+  const text = bound(sheet, layer, key, value, px(value));
+  if (!text.startsWith('var(')) return px(Math.max(0, value + room - border));
+  if (border > 0 && value + room <= border) return '0';
+  const rest = px(room - border);
+  if (rest === '0') return text;
+  // A sum of a length and a bare 0 is no length.
+  const length = value === 0 ? bound(sheet, layer, key, value, '0px') : text;
+  return `calc(${length} + ${rest})`;
+}
+
+/** V169-C3: whether the room of the strokes, or the border they are, has a variable's width. */
+function boundRoom(sheet: Sheet, layer: Layer, border: Stroke | undefined): boolean {
+  const [stroke] = layer.strokes;
+  if (stroke === undefined || autoLayoutOf(layer.root)?.strokesInLayout !== true) return false;
+  if (!bound(sheet, layer, 'strokeWidth', stroke.width, '').startsWith('var(')) return false;
+  if (stroke === border) return true;
+  const own = (side: StrokeSide) => stroke.sides?.[side] !== undefined;
+  return stroke.width > 0 && stroke.align !== 'outside' && !STROKE_SIDES.every(own);
+}
 
 function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
   const layout = autoLayoutOf(layer.root);
   if (layout === null) return;
-  const { direction, gap, primaryAlign, counterAlign, padding } = layout;
+  const { direction, gap, primaryAlign } = layout;
+  const align = crossAlignOf(layout);
   const { nodes: flow, lines } = flowOf(layer);
   const wrapped = wraps(layout);
   const column = direction === 'vertical';
@@ -849,7 +964,7 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
   if (column) rule.set('flex-direction', 'column');
   if (wrapped) {
     rule.set('flex-wrap', 'wrap');
-    rule.set('align-content', ALIGN[counterAlign]);
+    rule.set('align-content', ALIGN[align === 'baseline' ? 'start' : align]);
   }
   const fillers = flow.filter((child) => fillsAxis(layer, child, direction));
   // Beside a child that fills, the canvas keeps the gap, also where a maximum leaves room.
@@ -858,7 +973,7 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
     'justify-content',
     primaryAlign !== 'spaceBetween' ? ALIGN[primaryAlign] : spaced ? 'space-between' : ALIGN.start,
   );
-  rule.set('align-items', ALIGN[counterAlign]);
+  rule.set('align-items', ALIGN[align]);
   const between = spaced && !wrapped;
   if (
     spaced &&
@@ -873,7 +988,7 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
   ) {
     rule.note('the gap beside a child that its maximum width holds');
   }
-  const [top, right, bottom, left] = padding;
+  const [top, right, bottom, left] = insetsIn(layer);
   // The gaps count in a size that hugs, so they stay there; a maximum can leave less for them.
   const hugged = hugsOf(layer)[direction];
   if (between && flow.length > 1) {
@@ -900,14 +1015,16 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
         : gapText;
     if (both !== '0') rule.set('gap', both);
   }
-  const sides = (
-    [
-      ['paddingTop', top],
-      ['paddingRight', right],
-      ['paddingBottom', bottom],
-      ['paddingLeft', left],
-    ] as const
-  ).map(([key, value]) => bound(sheet, layer, key, value, px(value)));
+  const drawn = layout.strokesInLayout === true ? visibleStrokes(layer).at(-1) : undefined;
+  const border = drawn?.sides === undefined ? undefined : drawn;
+  const widths = border === undefined ? allEdges(0) : strokeSideWidths(border);
+  const sides = (['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const).map(
+    (key, i) =>
+      paddingText(sheet, layer, key, layout.padding[i]!, layer.room[i]!, widths[STROKE_SIDES[i]!]),
+  );
+  if (boundRoom(sheet, layer, border)) {
+    rule.note('the room of the stroke in the padding is a number and does not follow the variable');
+  }
   if (sides.every((side) => side === '0')) return;
   rule.set('padding', shorthand(sides));
   rule.set('box-sizing', 'border-box');
@@ -1136,6 +1253,7 @@ function writeLayer(sheet: Sheet, layer: Layer): Rule {
     writeSize(sheet, layer, parent, rule);
     writePlace(sheet, layer, parent, rule);
   }
+  if (parent !== null) writeBaseline(sheet, parent, node, rule);
   writeLayout(sheet, layer, rule);
   if (shape === 'box' || shape === 'ellipse') {
     writeCorners(sheet, layer, rule);
@@ -1151,11 +1269,26 @@ function writeLayer(sheet: Sheet, layer: Layer): Rule {
   writeEffects(sheet, layer, rule);
   const opacity = bound(sheet, layer, 'opacity', layer.opacity, number(layer.opacity));
   if (opacity !== '1') rule.set('opacity', opacity);
+  const stacks = autoLayoutOf(layer.root)?.firstOnTop === true;
   if (node.blendMode === 'normal') {
     if ((isContainer(node) && node.type !== 'boolean') || node.type === 'instance') {
       rule.set('isolation', 'isolate');
     }
-  } else if (node.blendMode !== 'passThrough') rule.set('mix-blend-mode', kebab(node.blendMode));
+  } else {
+    if (node.blendMode !== 'passThrough') rule.set('mix-blend-mode', kebab(node.blendMode));
+    else if (stacks) {
+      rule.note(
+        'isolation, which the order needs, keeps blend modes inside from mixing with what is behind',
+      );
+    }
+    if (stacks) rule.set('isolation', 'isolate');
+  }
+  // V169-C4: the order in which the parent draws its children.
+  const above = sheet.tree.node(node.parent);
+  if (above !== undefined && autoLayoutOf(above)?.firstOnTop === true) {
+    const order = paintOrder(above, (id) => sheet.tree.node(id));
+    rule.set('z-index', String(order.indexOf(node.id) + 1));
+  }
   if (!node.visible) rule.set('display', 'none');
   return rule;
 }

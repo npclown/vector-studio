@@ -22,6 +22,7 @@ import {
   type TextRun,
   type VariableSet,
 } from '@vector-studio/model';
+import { autoLayoutOf } from './auto-layout.js';
 import { deepFreeze } from './freeze.js';
 
 // V-138 contract, B-X1, X2 and X6: an instance shows its component in the mode of the place where
@@ -105,7 +106,15 @@ export function holdsAtHome(document: DocumentV8, node: NodeV8, key: BindingKey)
   );
 }
 
-/** The layout keys of `node` whose bindings hold where the component is defined (V147-X1). */
+/**
+ * Whether the layout reads the value that `key` binds on `node`: a layout key, or the stroke width
+ * of a frame or component whose strokes take room (V169-X2).
+ */
+const inLayout = (node: NodeV8, key: BindingKey): boolean =>
+  isLayoutKey(key) ||
+  (key === 'strokeWidth' && autoLayoutOf(node)?.strokesInLayout === true && !ownsEverySide(node));
+
+/** The keys of `node` that its layout reads whose bindings hold where the component is defined (V147-X1). */
 function* heldLayoutKeys(
   document: DocumentV8,
   node: NodeV8,
@@ -113,21 +122,23 @@ function* heldLayoutKeys(
   if (node.bindings === undefined) return;
   for (const key of BINDING_KEYS) {
     const ref = node.bindings[key];
-    if (ref === undefined || !('variable' in ref) || !isLayoutKey(key)) continue;
+    if (ref === undefined || !('variable' in ref) || !inLayout(node, key)) continue;
     if (holdsAtHome(document, node, key)) yield [key, ref.variable];
   }
 }
 
-/** Whether `node` binds a layout key, `visible` left out on a component itself (V147-S2). */
-export const bindsLayout = ({ type, bindings }: NodeV8): boolean =>
-  bindings !== undefined &&
+/** Whether `node` binds a key its layout reads, `visible` left out on a component itself (V147-S2). */
+export const bindsLayout = (node: NodeV8): boolean =>
+  node.bindings !== undefined &&
   BINDING_KEYS.some(
     (key) =>
-      bindings[key] !== undefined && isLayoutKey(key) && (key !== 'visible' || type !== 'symbol'),
+      node.bindings![key] !== undefined &&
+      inLayout(node, key) &&
+      (key !== 'visible' || node.type !== 'symbol'),
   );
 
 /**
- * V147-X1: the values of `mode` for the layout keys of `node`, a layer of a component or, with
+ * V147-X1: the values of `mode` for the keys the layout reads of `node`, a layer of a component or, with
  * `root`, the component itself, where they are not the stored ones.
  */
 export function layoutValues(

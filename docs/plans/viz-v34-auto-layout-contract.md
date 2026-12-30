@@ -2,6 +2,8 @@
 
 Status: ADOPTED 2026-11-12 (review round 4 READY WITH FOLLOW-UPS, follow-ups applied), Full tier. V34-Q1 to Q6 take option (a), 추천안 자동 채택 2026-11-12. V34-Q7 and V34-Q8 (how A08 is timed) take option (a), 추천안 자동 채택 2026-12-25. Visualization-track item [V-34](d9-visualization-track.md#status-index). The user asked for it on 2026-11-12 (project chat, item 4 of the Figma gap list: "1~10번까지 다 진행해줘"). That request lifts the deferral of auto layout in [requirements](../requirements.md#containers), recorded there with the date. The open choices in section 9 take the recommended option under the user's standing instruction of 2026-10-24 unless the user picks otherwise. Identifiers use the prefix **V34-**.
 
+Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: `autoLayout` may hold `counterAlign: 'baseline'`, `strokesInLayout` and `firstOnTop`; a baseline row is placed and laid out again by V169-B1 to B5, the padding is read with the room of the strokes (K1 to K3), and with `firstOnTop` the children are drawn in the order of Z1.
+
 It changes shared surface:
 
 - the document schema: two optional fields on the unreleased v8 (section 2);

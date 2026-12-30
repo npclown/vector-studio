@@ -33,6 +33,7 @@ import {
 import { sourceAppearance, type Expansion, type ExpansionCache } from './expansion.js';
 import { withoutExportSettings } from './export-settings-command.js';
 import { inMode, nodesOf, withoutReferences } from './override-paths.js';
+import { paintOrder } from './paint-order.js';
 import type { Size } from './resize.js';
 import { contentModes, documentModes, ownMode, rootMode } from './shown-modes.js';
 import { documentTree, isContainer, isOpen, nodePath, pageInstances, pageOf } from './tree.js';
@@ -170,12 +171,17 @@ export function detachInto(
     // V125-D5: a copy keeps its place among its siblings, also in an auto-layout frame.
     draft.keepIndex(copy.id as string, true);
   }
+  // V125-D2, V169-S6: a flipped instance's frame has no auto layout to draw its children by.
+  const flipped = instance.flipX === true || instance.flipY === true;
+  const children = flipped
+    ? paintOrder(source, (child) => expansion.nodes.get(child))
+    : expansion.children;
   return detachedFrame(
     instance,
     source,
     id,
     parent,
-    expansion.children.map((child) => copyOf.get(child)!),
+    children.map((child) => copyOf.get(child)!),
     expansion.size,
   );
 }
