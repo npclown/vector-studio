@@ -59,4 +59,11 @@ The user's hand check (P5) is `v166/hand-checks-ko.md` in the project files; its
 
 Independent code review at 5cd59af1: READY WITH FOLLOW-UPS, no blocking finding; it broke 21 rules one at a time in a scratch copy. Applied: the path of A06 has its curve below the top of its frame and takes W too, since the offset of its box was untested; a pointer in the V-146 contract; words of the hand check. With the lock on it also tried the arrow keys, `50%`, `200*2` and a drag of the name W, which no test repeats: all kept the ratio.
 
-Headed Chrome and Edge on the main PC: NOT RUN yet.
+Main PC, headed Chrome and Edge at 9df2f47f, 2026-12-30 15:56 to 16:05 KST, first run, nothing left out:
+
+| Check | Criterion | Result, each browser |
+| --- | --- | --- |
+| `test:v166-aspect-lock` | A07 | 5 passed |
+| `test:v146-panel-layout`, `test:v162-theme`, `test:m8-next-host` (with `M8_N3_BASELINE`) | A08 | 14, 122 and 18 passed, "Korean fits" among them; with the line above 318 of 318 over both |
+
+The user's hand check is open: it follows the merge and the relaunch of the studio.
