@@ -2,10 +2,11 @@ import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 import { cutIn } from '../support/cut-text.js';
 
-// V-171 contract (docs/plans/viz-v171-exposed-properties-preferred-values-contract.md), unit U2:
+// V-171 contract (docs/plans/viz-v171-exposed-properties-preferred-values-contract.md). Unit U2:
 // V171-A09, A11 and A15, the switch "Expose properties" and the sections of exposed instances in the
-// studio, and unit U3: V171-A12, A14 and A15, the preferred values of a swap property. No key is a system key and nothing touches the clipboard. Runs in
-// playwright.v171-exposed-preferred.config.ts. V171_SHOTS names a folder for the screenshots.
+// studio. Unit U3: V171-A12 to A15, the preferred values of a swap property. No key is a system key
+// and nothing touches the clipboard. Runs in playwright.v171-exposed-preferred.config.ts.
+// V171_SHOTS names a folder for the screenshots.
 
 type Hook = Readonly<{ editor: Editor }>;
 type Frame = Readonly<{ width: number; devicePixelRatio: number; rgba: ArrayLike<number> }>;
@@ -457,6 +458,40 @@ test('V171-A14 two preferred icons, first in the menu of the property', async ({
   await select(page, button);
   await preferredMenu(page).selectOption('Icon');
   expect(await boxes(page)).toEqual(['*Orange', 'Button', 'Green']);
+});
+
+test('V171-A13 a choice in an exposed section and for a focused layer', async ({ page }) => {
+  await open(page);
+  const { icons, button, property } = await swaps(page);
+  await ok(page, { type: 'setPreferredValues', id: button, property, values: [icons.Orange!] });
+  const card = await component(page, 'Card', { x: 0, y: 320, width: 200, height: 90 }, WHITE);
+  const inner = await place(page, button, card, 10, 10);
+  await ok(page, { type: 'setInstanceExposed', ids: [inner], exposed: true });
+  const outer = await place(page, card, null, 240, 320);
+  await select(page, outer);
+  await panel(page).getByTestId(`instance-layer-${inner}`).click();
+  for (const label of ['Property Icon of Button', 'Layer property Icon']) {
+    expect((await groups(page, label)).map(([name]) => name)).toEqual([
+      'Preferred',
+      'Other components',
+    ]);
+    for (const name of ['Orange', 'Green'] as const) {
+      await step(page, () => field(page, label).selectOption(name));
+      expect((await nodeOf(page, outer)).overrides).toEqual({
+        [inner]: { properties: { [property]: { symbol: icons[name] } } },
+      });
+    }
+    await ok(page, { type: 'undo' });
+    await ok(page, { type: 'undo' });
+    expect(await nodeOf(page, outer)).not.toHaveProperty('overrides');
+  }
+
+  // On another page a component's name has that of its page.
+  const second = await one(page, { type: 'addPage', name: 'Second' });
+  await ok(page, { type: 'setActivePage', id: second });
+  const used = await one(page, { type: 'createInstance', symbol: button });
+  await select(page, used);
+  expect((await groups(page, 'Property Icon'))[0]).toEqual(['Preferred', 'Orange (Page 1)']);
 });
 
 test('V171-A12 the list of components', async ({ page }) => {

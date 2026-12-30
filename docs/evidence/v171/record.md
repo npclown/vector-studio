@@ -117,9 +117,13 @@ Linux container, 4 cores, no GPU, Node 24.22.1, on main at d4338021.
 
 Screenshots of the new browser test: [the list on the component](u3-preferred-list.png), [an instance with a preferred icon](u3-preferred-menu.png). The open menu is drawn by the operating system and is on no screenshot; the test reads its groups. The black canvas is the headless browser's screenshot; the test reads the canvas pixels themselves.
 
-A screenshot at 239 px showed a fault that the cut-text check does not see: a long component name squeezed its checkbox to a few pixels. The box now keeps its size, and the test compares the widths. The suites of the sixth to eighth rows, except `test:v146-panel-layout`, ran before this one-line change.
+A screenshot at 239 px showed a fault that the cut-text check does not see: a long component name squeezed its checkbox to a few pixels. The box now keeps its size, and the test compares the widths. Of the headless suites only `test:v171-exposed-preferred` and `test:v146-panel-layout` ran again right after this one-line change.
 
-After the merge with main at fbeb064 (V-170 U3): the 45 unit files of the panel, the words and components (1,204 tests), `test:v171-exposed-preferred` 8, `test:v146-panel-layout` 28, `test:v62-panel-names` 6 and `test:v159-reorder-properties` 5 passed, and `build`, `typecheck`, `format:check` and `lint` on the changed files.
+After the merge with main at fbeb064 (V-170 U3): the 45 unit files of the panel, the words and components (1,204 tests), `test:v171-exposed-preferred` 8, `test:v146-panel-layout` 28, `test:v62-panel-names` 6 and `test:v159-reorder-properties` 5 passed, and `build`, `typecheck`, `format:check` and `lint` on the changed files. The whole unit suite, `test:v162-theme` and the row of `test:v122-nested-instances` were not run again after it.
+
+### Review
+
+The independent code review at b7da0735 was READY WITH FOLLOW-UPS, with no blocking finding. Applied: a dated pointer in the V-159 contract; a new browser test (A13) that chooses from both groups in an exposed section and in "Layer properties", and reads the label of a component of another page; the wording of this record and of two test comments. V-146's control list holds the menu and not the boxes, since no listed selection opens the list. Afterwards `test:v171-exposed-preferred` (9) and `test:v159-reorder-properties` (5) passed.
 
 ### Hand check
 

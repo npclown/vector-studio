@@ -155,11 +155,11 @@ test('V171-A12 a drag with the list of preferred values open', async ({ page }) 
   await expect(row(page, 'A')).toHaveAttribute('data-property-drop', 'before');
   await page.mouse.up();
   expect(await read(page, source)).toEqual({ order: 'C A B', undo: before.undo + 1 });
-  // Past the last row, over the menu below the list.
+  // Past the last row, just above the menu below the list.
   const box = (await menu.boundingBox())!;
   await drag(page, 'C', { x: box.x + 20, y: (await edge(page, 'B', 'bottom')).y + 8 });
   await page.mouse.up();
-  expect((await read(page, source)).order).toBe('A B C');
+  expect(await read(page, source)).toEqual({ order: 'A B C', undo: before.undo + 2 });
   await expect(menu.locator('option:checked')).toHaveText('C');
   await expect(values).toBeVisible();
 });

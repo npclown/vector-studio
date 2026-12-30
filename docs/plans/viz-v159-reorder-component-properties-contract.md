@@ -2,6 +2,8 @@
 
 Status: DONE 2026-12-29 (KST, #793), the user's hand check open; approved under the standing rule (independent review READY WITH FOLLOW-UPS, all applied; record in section 6), Full tier (a public command and user-visible behavior). Visualization-track item [V-159](d9-visualization-track.md#status-index), item 15 of the ranked gap audit of 2026-12-28, picked by the coordinator under the user's standing instruction of 2026-12-25 to keep going with the next step. The questions of section 5 take the recommended option (추천안 자동 채택, recommended option auto-adopted, 2026-12-29).
 
+Amended 2026-12-31 by [V-171](viz-v171-exposed-properties-preferred-values-contract.md), unit U3: for a component with an instance swap property, the menu "Preferred values" and its checkbox list stand between the rows and "Add property", outside the element that holds the rows (U1; V171-V1). The rows and their drag are unchanged.
+
 ## 1. Need
 
 A component's properties ([V-122](viz-v122-nested-instances-component-properties-contract.md), V122-P1) are the array `properties` of its `symbol` or `symbolSet`. The panel lists them in that order for the component, in a layer's reference menus and as the controls of every instance (V122-U3 to U5). A new property is appended, and nothing changes the order afterwards: a person has to remove a property, with its references and all values, and make it again.
