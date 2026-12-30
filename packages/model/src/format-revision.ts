@@ -13,7 +13,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 19;
+export const FORMAT_REVISION = 20;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -239,6 +239,14 @@ function holdsLineHeightPx({ nodes, textStyles }: DocumentV8): boolean {
   return false;
 }
 
+/** V165-S3: whether a node has export settings; an empty list is not written. */
+function holdsExportSettings({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (Object.hasOwn(nodes, id) && (nodes[id]!.exportSettings?.length ?? 0) > 0) return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -267,6 +275,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
     uses: (document) => holdsRunKey(document, 'letterSpacing'),
   },
   { revision: 19, item: 'V-161 line height in px', uses: holdsLineHeightPx },
+  { revision: 20, item: 'V-165 export settings', uses: holdsExportSettings },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */
