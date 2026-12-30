@@ -25,6 +25,7 @@ import {
   FORMAT_LABELS,
   hasScale,
   newExportSetting,
+  pageHasSettings,
   PANEL_MAX_EXPORT_SETTINGS,
   paintOrder,
   readingOrder,
@@ -37,7 +38,6 @@ import {
   sharedSettings,
   svgOmissionNote,
   type ExportFormat,
-  type SettingFile,
 } from './export-model.js';
 import { ExportSettingRows } from './export-settings.js';
 import { FieldOwner, Row } from './fields.js';
@@ -107,7 +107,7 @@ type Line = (messages: Messages) => string | null;
 class ExportFailure extends Error {
   constructor(
     readonly line: Line,
-    options: ErrorOptions,
+    options?: ErrorOptions,
   ) {
     super('export failed', options);
   }
@@ -185,12 +185,17 @@ async function exportEach(
   return files.length === 0 ? null : { blob: await zipOf(files), omitted };
 }
 
-/** V165-X1 to X5: a file for each export setting of `ids`, several in one ZIP. */
-async function exportBySettings(editor: Editor, ids: readonly string[]): Promise<Result | null> {
+/**
+ * V165-X1 to X5: a file for each export setting of `ids`, or of every layer of the active page, several
+ * in one ZIP.
+ */
+async function exportBySettings(editor: Editor, ids?: readonly string[]): Promise<Result | null> {
   const document = editor.query({ type: 'document' });
-  const layers = settingLayers(document, editor.query({ type: 'activePage' }), ids);
+  const page = editor.query({ type: 'activePage' });
+  const pageName =
+    ids === undefined ? (document.pages.find(({ id }) => id === page)?.name ?? 'page') : undefined;
+  const layers = settingLayers(document, page, ids);
   const out: { name: string; blob: Blob }[] = [];
-  const written: SettingFile[] = [];
   const omitted = new Set<string>();
   const files = settingFiles(
     placed(editor, layers).map(({ id, name }) => {
@@ -198,15 +203,17 @@ async function exportBySettings(editor: Editor, ids: readonly string[]): Promise
       return { id, name, settings };
     }),
   );
-  for (const file of files) {
-    const { id, name, format, scale } = file;
+  for (const { id, name, format, scale } of files) {
     try {
       const result = await exportOne(editor, format, scale, [id]);
-      if (result === null) continue;
+      // `placed` found something to draw, so the layer or the active page has changed since.
+      if (result === null) {
+        throw new ExportFailure((messages) => `${messages['export.changed']}: ${name}`);
+      }
       out.push({ name, blob: result.blob });
-      written.push(file);
       for (const layer of result.omitted) omitted.add(layer);
     } catch (error) {
+      if (error instanceof ExportFailure) throw error;
       throw new ExportFailure((messages) => exportErrorText(error, format, scale, name, messages), {
         cause: error,
       });
@@ -214,7 +221,7 @@ async function exportBySettings(editor: Editor, ids: readonly string[]): Promise
   }
   if (out.length === 0) return null;
   const blob = out.length === 1 ? out[0]!.blob : await zipOf(out);
-  return { blob, name: settingDownloadName(written), omitted: [...omitted] };
+  return { blob, name: settingDownloadName(files, pageName), omitted: [...omitted] };
 }
 
 /**
@@ -227,7 +234,8 @@ async function exportBySettings(editor: Editor, ids: readonly string[]): Promise
  * (V45-U1).
  *
  * Selected layers with export settings show those in place of the choices, and the button writes a
- * file for each (V165-P1 to P6).
+ * file for each (V165-P1 to P6). With nothing selected a second button writes the files of every
+ * layer of the page that has them.
  */
 export function ExportPanel() {
   const selection = useSelection();
@@ -287,11 +295,16 @@ function ExportFields() {
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<Readonly<{ line: Line }> | null>(null);
 
-  // A message belongs to the export that showed it: a new selection or a changed row clears it.
+  // A message belongs to what it was shown for: a new selection, another page or a changed row
+  // clears it. That of an export still running then comes when the export ends.
   const rows = settings ?? files.map((file) => `${file.name} ${file.scale}`).join('\n');
-  const [shownFor, setShownFor] = useState({ selection, rows });
-  if (shownFor.selection !== selection || shownFor.rows !== rows) {
-    setShownFor({ selection, rows });
+  const [shownFor, setShownFor] = useState({ selection, activePage, rows });
+  if (
+    shownFor.selection !== selection ||
+    shownFor.activePage !== activePage ||
+    shownFor.rows !== rows
+  ) {
+    setShownFor({ selection, activePage, rows });
     setShown(null);
   }
 
@@ -310,6 +323,12 @@ function ExportFields() {
       (button.disabled ? exporter.current : button)?.focus();
     }
   }, [settings]);
+  // The section stands last in the studio's panel, so its line can be out of view there.
+  const said = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    // No return: new browsers give a promise, which React would take for a cleanup.
+    said.current?.scrollIntoView({ block: 'nearest' });
+  }, [shown]);
   const setSettings = (next: readonly ExportSetting[]) =>
     execute({ type: 'setExportSettings', ids: selection, settings: next }).ok;
   /** `setSettings` for a button. */
@@ -349,21 +368,24 @@ function ExportFields() {
   const message = shown?.line(messages) ?? null;
   const disabled = busy || (quick ? selection.length === 0 && pageEmpty : files.length === 0);
 
-  const run = async () => {
+  const exportShown = () => {
+    if (!quick) return exportBySettings(editor, selection);
+    if (!batch) {
+      return exportOne(editor, format, scale, selection.length === 0 ? undefined : selection);
+    }
+    const document = editor.query({ type: 'document' });
+    return exportEach(
+      editor,
+      format,
+      scale,
+      targets(document, editor.query({ type: 'activePage' })),
+    );
+  };
+  const run = async (work: () => Promise<Result | null>) => {
     setShown(null);
     setBusy(true);
     try {
-      const ids = selection.length === 0 ? undefined : selection;
-      const result = !quick
-        ? await exportBySettings(editor, selection)
-        : batch
-          ? await exportEach(
-              editor,
-              format,
-              scale,
-              targets(editor.query({ type: 'document' }), editor.query({ type: 'activePage' })),
-            )
-          : await exportOne(editor, format, scale, ids);
+      const result = await work();
       if (result === null) {
         setShown({ line: (words) => words['export.nothing'] });
         return;
@@ -380,6 +402,14 @@ function ExportFields() {
     } finally {
       setBusy(false);
     }
+  };
+
+  /** V165-P6: looks for the page's export settings only now, so that no change of the page does. */
+  const runSaved = () => {
+    const document = editor.query({ type: 'document' });
+    if (pageHasSettings(document, editor.query({ type: 'activePage' }))) {
+      void run(() => exportBySettings(editor));
+    } else setShown({ line: (words) => words['export.noneSaved'] });
   };
 
   return (
@@ -451,13 +481,25 @@ function ExportFields() {
         type="button"
         data-testid="export-button"
         disabled={disabled}
-        onClick={() => void run()}
+        onClick={() => void run(exportShown)}
         title={file}
       >
         {label}
       </button>
+      {selection.length === 0 && (
+        <Row>
+          <button
+            type="button"
+            data-testid="export-saved"
+            disabled={busy || pageEmpty}
+            onClick={runSaved}
+          >
+            {t('export.saved')}
+          </button>
+        </Row>
+      )}
       {message !== null && (
-        <span role="status" data-testid="export-message">
+        <span ref={said} role="status" data-testid="export-message">
           {message}
         </span>
       )}
