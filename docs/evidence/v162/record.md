@@ -335,7 +335,7 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geom
 | `pnpm test:unit` | A01 | 12,663 passed, 20 skipped, 0 failed. The test files changed are V-162's own |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed. Three files join the list of `tsconfig.json`, since tests import them |
 | `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
-| Main PC, headed Chrome and Edge | A01, A03 to A06 | `test:v162-theme` at f2af9779: 239 of 244, the same in a second run; the causes stand below. OWED at the final code (54dfd426; later commits change documents only): `test:v162-theme`, `pnpm test:headed --tier 2` and the v* suites. Their results go to the pull request |
+| Main PC, headed Chrome and Edge | A01, A03 to A06 | `test:v162-theme` at f2af9779: 239 of 244, the same in a second run; the causes stand below. At the final code of the unit, 54dfd426: 244 of 244 at the first attempt, 122 in each browser. `pnpm test:headed --tier 2` and 81 v* suites at that commit: their results go to the pull request. NOT RUN: the clipboard tests, which go with the owed clipboard runs |
 
 ![The Korean studio with a frame selected, light](l7-korean-light.png)
 
