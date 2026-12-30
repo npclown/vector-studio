@@ -317,3 +317,40 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geome
 ### Review
 
 Independent review of the diff at 92ad63ff: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English of about 580 renders with the base by an own script (equal but for the caption). Applied: a time limit for the longest unit test; the source test also looks at the lines that Export and Import keep, and the browser test at three more of them; the exception in the guide; an owner for the refusals of the appearance sections; clearer Korean for the layers of an instance, sizing, visibility and the line gap. Not applied: the visible signs of the paddings are 상 우 하 좌 while their spoken names are 위쪽 to 왼쪽, for want of room; the user judges it after L7. The tests of the words and the look at the screen were run again after these edits; no review after them.
+
+## L7 (the studio's own words and the choice of a language), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geometry WASM built. "The base" is main 5a66e884.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| The English studio, base against branch: every element, attribute and text of the page in 26 states (the surfaces of A05, the frame presets and the Star panel with the path data) | A01 | equal but for the new Language group in the Preferences dialog, its three commands in the command search, and how the text "4 layers" is split into text nodes. A temporary test, removed. The base served no geometry WASM, so its status bar also showed that error, and the state of the WebGPU guide was not compared; `v50-webgpu-guide` passes unchanged |
+| `tests/unit/v162-studio-words.test.ts` | A02, S5, L6, L7 | 64 passed: both catalogues have the same places, no Korean text equals its English one, no particle follows a place, and no key is unread; no file of `apps/next-host/src` nor `page.tsx` shows a bare word but for a fixed list (the older layout, the fault panels, the line before the page mounts) |
+| `tests/unit/v162-preferences.test.ts` | A04 | every step of S2 and every case of S1, for both preferences. The test "until unit L7 only the address gives Korean" is gone, since this unit ends that |
+| `tests/v162-theme/preferences.spec.ts` | A04, S1 to S4 | 10 passed: a person picks 한국어 and Dark and finds both after a reload; a browser set to Korean opens in Korean, and a choice of English stays; another tab follows; the command search finds a language by either name; `/`, `/?test=1` and `/?test=1&layout=studio` are English with Korean stored, and in a Korean browser |
+| `tests/v162-theme/korean.spec.ts`, the words | S5 | 27 passed: in the 27 states of the dark studio no text, name, tooltip or placeholder holds an English word outside the kinds of V162-L3 and the limits below |
+| `tests/v162-theme/korean.spec.ts`, the fit | A03, informative | the bar keeps its heights at the eleven widths, all menus fit, the right panel does not scroll sideways, and nothing in the bars and sidebars is cut at 1280 x 720 and 1920 x 1080 but the signs W, 상, 우, 하 and 좌, 13 px wide in a box of 12 px with this container's fonts. W is the same in English and nothing hides the overhang. The main PC judges it |
+| `tests/v162-theme/words.spec.ts`, `dark.spec.ts`, `light-colours.spec.ts` | L2, A05, A06 | 8, 38 and 25 passed; the list of light colours is unchanged |
+| 46 next-host suites, one headless project | A01 | 44 passed whole: m8, v39, v42, v43, v46, v50, v51, v55, v57, v58, v62, v66, v69, v73, v77, v92 to v99, v101, v102, v106, v108, v110, v121, v145, v146, v149 to v154, v156 to v161, v164. One test of v38 reads the drawn canvas back and fails on the base too, for want of a GPU. The cost observation of v155 ran out of time among the parallel suites and passes alone, on the base and here. No existing suite was changed. The suites that wait for the drawn canvas (v30, v35, e41 and others) are left to the main PC |
+| `pnpm test:unit` | A01 | 12,663 passed, 20 skipped, 0 failed. The test files changed are V-162's own |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed. Three files join the list of `tsconfig.json`, since tests import them |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb`, `ui` or a renderer; no `package.json` and no lock file |
+| Main PC, headed Chrome and Edge | A01, A03 to A06 | NOT RUN yet; it follows the review, with `pnpm test:headed --tier 2` and the v* suites. The result goes to the pull request |
+
+![The Korean studio with a frame selected, light](l7-korean-light.png)
+
+![The same, dark](l7-korean-dark.png)
+
+![The Preferences dialog in Korean, on a page whose address sets both](l7-preferences.png)
+
+### What the screen showed
+
+- The older layout's toolbar broke Korean names inside a word at 1280 px; its buttons now break between words, which changes nothing in English.
+- The note under Language touched the title of Theme; the second group has a margin.
+
+### Limits
+
+- English in every language: the line "loading editor" before the page mounts, the older layout's own words, the message of the renderer behind the code in the WebGPU guide, the hidden text field of the package `react` ("Text input"), and what V162-L3 and S5 name.
+- A notice on screen keeps its language until it is next written (S5).
+- L4's note that a refusal of the appearance sections would have to follow the language was mistaken: it is a code and a path, the same in every language. A check in `words.spec.ts` holds that.
+- The Korean wording was not read by a second Korean reader; the user reads it with the hand check.

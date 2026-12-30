@@ -2,6 +2,7 @@ import type { EditorSnapshot } from '@vector-studio/editor-core';
 import type { NodeV8 } from '@vector-studio/model';
 import { useEditorSelector } from '@vector-studio/ui';
 import { useRef, useState } from 'react';
+import { useStudioMessages } from './v162-locale';
 
 // V-25 slice 8 debugging aid (user request 2026-11-06: "show the path data in the right panel when
 // a path is selected, I'll pass it on for debugging"). In the studio with `?debug=1`
@@ -21,6 +22,7 @@ export function pathDebugText(node: NodeV8): string {
 }
 
 export function PathDebugPanel() {
+  const t = useStudioMessages();
   const node = useEditorSelector(selectedPath);
   // The text last copied, so the label resets when the path or its data changes; 'failed' when
   // the clipboard refused (the text stays selected for a manual copy).
@@ -39,12 +41,13 @@ export function PathDebugPanel() {
     }
     navigator.clipboard.writeText(text).then(() => setCopied(text), failed);
   };
-  const label =
-    copied === text ? 'copied' : copied === 'failed' ? 'copy failed: select text' : 'copy';
+  const label = t(
+    copied === text ? 'pathData.copied' : copied === 'failed' ? 'pathData.failed' : 'pathData.copy',
+  );
   return (
     <section className="vs-path-debug" data-testid="path-debug">
       <h2 className="vs-heading">
-        Path data
+        {t('pathData.heading')}
         <button type="button" onClick={copy} data-testid="path-debug-copy">
           {label}
         </button>
@@ -52,7 +55,7 @@ export function PathDebugPanel() {
       <textarea
         ref={area}
         readOnly
-        aria-label="path data"
+        aria-label={t('pathData.text')}
         data-testid="path-debug-text"
         value={text}
         rows={12}

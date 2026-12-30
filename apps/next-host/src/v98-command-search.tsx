@@ -2,7 +2,8 @@ import { useEditor } from '@vector-studio/react';
 import { CommandSearch, clearInstanceFocus, type HostCommand } from '@vector-studio/ui';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { studioCommands } from './v106-studio-commands';
-import { themeCommands } from './v162-preferences-dialog';
+import { useStudioWords } from './v162-locale';
+import { preferenceCommands } from './v162-preferences-dialog';
 
 /**
  * V-98 contract, V98-U5: the studio's command search. Returns its dialog and what opens it; the
@@ -10,6 +11,7 @@ import { themeCommands } from './v162-preferences-dialog';
  */
 export function useCommandSearchDialog() {
   const editor = useEditor();
+  const { t, messages } = useStudioWords();
   const dialog = useRef<HTMLDialogElement>(null);
   // V106-U3: the studio's own commands, read from its controls when the box opens; null while closed.
   const [commands, setCommands] = useState<readonly HostCommand[] | null>(null);
@@ -18,9 +20,12 @@ export function useCommandSearchDialog() {
     // A focused instance layer would take the dialog's first Escape.
     clearInstanceFocus(editor);
     const studio = dialog.current?.closest('.vs-studio');
-    setCommands([...(studio == null ? [] : studioCommands(studio)), ...themeCommands()]);
+    setCommands([
+      ...(studio == null ? [] : studioCommands(studio, messages)),
+      ...preferenceCommands(messages),
+    ]);
     dialog.current?.showModal();
-  }, [editor]);
+  }, [editor, messages]);
   useEffect(
     () =>
       editor.subscribe((event) => {
@@ -46,7 +51,7 @@ export function useCommandSearchDialog() {
         ref={dialog}
         className="vs-dialog vs-command-dialog"
         data-testid="command-dialog"
-        aria-label="Search commands"
+        aria-label={t('commands.title')}
         onKeyDown={onKeyDown}
         // A press on the box's edge would take the focus from the field.
         onMouseDown={(event) => {

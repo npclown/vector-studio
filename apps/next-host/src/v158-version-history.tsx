@@ -6,15 +6,18 @@ import { ignoreRepeat } from './v51-new-file-button';
 import { downloadText, focusCanvas, RenameField, usedText, type FileChanges } from './v66-files';
 import {
   MAX_NAME_LENGTH,
+  NO_FILE_STATUS,
   sizeText,
   textRefusal,
   versionFailureText,
   versionsRoomText,
   type Failure,
   type FileResult,
+  type FileStatus,
   type LeaveResult,
   type StoredFiles,
 } from './v66-stored-files';
+import { useStudioWords } from './v162-locale';
 
 // V-158 contract (docs/plans/viz-v158-named-versions-contract.md), H1: the button "Version
 // history" of the studio's "File" section and its dialog. The rules are in v158-versions.ts.
@@ -22,11 +25,7 @@ import {
 /** The row being renamed or asked about. */
 type RowMode = Readonly<{ kind: 'rename' | 'restore' | 'delete'; id: string }>;
 
-const sentence = (code: Failure['code']) => versionFailureText({ ok: false, code, path: '' });
-const STATE_TEXT = {
-  newer: sentence('persistence.version-newer'),
-  damaged: sentence('persistence.version-damaged'),
-};
+const STATE_TEXT = { newer: 'versions.newer', damaged: 'versions.damaged' } as const;
 const CLOSE = '[data-control="close"]';
 
 export function VersionHistory({
@@ -42,9 +41,10 @@ export function VersionHistory({
   /** Saved work is being opened. */
   opening: boolean;
   changes: FileChanges;
-  onFileStatus: (status: string) => void;
+  onFileStatus: (status: FileStatus) => void;
 }) {
   const editor = useEditor();
+  const { t, messages, locale } = useStudioWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   /** Null until it has been read. */
@@ -79,7 +79,7 @@ export function VersionHistory({
     const listed = await versions.list();
     if (visit !== closed.current) return;
     if (listed.ok) setList(listed.versions);
-    else if (!told) setMessage(`The versions of this file cannot be read: ${listed.code}`);
+    else if (!told) setMessage(t('versions.unread', { code: listed.code }));
   };
   const show = () => {
     clearInstanceFocus(editor);
@@ -92,9 +92,9 @@ export function VersionHistory({
   };
   /** Shows why something failed, in the status bar once the dialog has closed. */
   const report = async (failure: Failure, id?: string) => {
-    const text = versionFailureText(failure);
+    const text = versionFailureText(failure, messages);
     if (dialog.current?.open !== true) {
-      onFileStatus(text);
+      onFileStatus({ text, whole: true });
       return;
     }
     const state = textRefusal(failure.code);
@@ -106,7 +106,7 @@ export function VersionHistory({
   /** V158-H11: runs one request at a time; null for a second one, which changes nothing. */
   const request = async <T,>(run: () => Promise<T>): Promise<T | null> => {
     if (running.current) {
-      setMessage(sentence('file.busy'));
+      setMessage(t('versions.busy'));
       return null;
     }
     running.current = true;
@@ -122,7 +122,7 @@ export function VersionHistory({
   /** What a press does unless a request runs, whose row and question stay as they are. */
   const unlessRunning = (act: () => void) => () => {
     if (running.current) {
-      setMessage(sentence('file.busy'));
+      setMessage(t('versions.busy'));
       return;
     }
     setMessage('');
@@ -158,7 +158,7 @@ export function VersionHistory({
   const openAsNew = async (version: VersionInfo) => {
     const finish = (result: LeaveResult) => {
       if (result.ok) {
-        onFileStatus('');
+        onFileStatus(NO_FILE_STATUS);
         dialog.current?.close();
         focusCanvas();
       } else if (result.code !== 'file.unsaved') void report(result, version.id);
@@ -189,13 +189,15 @@ export function VersionHistory({
     const { id, name, automatic, saved, bytes, hasText } = stored;
     const state = refused.get(id) ?? stored.state;
     const version = { ...stored, state };
-    const problem = state === 'readable' ? '' : STATE_TEXT[state];
-    const called = name === '' ? 'this version' : `“${name}”`;
+    const problem = state === 'readable' ? '' : t(STATE_TEXT[state]);
+    /** The message of a kind for this version, by its name where it has one. */
+    const about = (key: 'versions.askRestore' | 'versions.askDelete' | 'versions.restored') =>
+      name === '' ? t(`${key}Unnamed`) : t(key, { name });
     const control = (key: string, text: string, press: () => void, disabled = false) => (
       <button
         type="button"
         data-control={key}
-        aria-label={`${text} ${name}`.trimEnd()}
+        aria-label={name === '' ? text : t('file.actionOn', { action: text, name })}
         disabled={disabled}
         onClick={press}
       >
@@ -213,9 +215,7 @@ export function VersionHistory({
         {asked !== null ? (
           <>
             <p className="vs-version-question">
-              {asked === 'restore'
-                ? `Restore ${called}? What is on the canvas now is kept as a version first. Undo history starts again.`
-                : `Delete ${called}? This cannot be undone.`}
+              {about(asked === 'restore' ? 'versions.askRestore' : 'versions.askDelete')}
             </p>
             <div className="vs-version-actions">
               <button
@@ -225,11 +225,11 @@ export function VersionHistory({
                   // The second press of a double click on the row's button, which was here.
                   if (event.detail > 1) return;
                   void (asked === 'restore'
-                    ? confirm(id, () => versions.restore(version), `Restored ${called}.`)
+                    ? confirm(id, () => versions.restore(version), about('versions.restored'))
                     : confirm(id, () => versions.remove(id), ''));
                 }}
               >
-                {asked === 'restore' ? 'Restore' : 'Delete'}
+                {t(asked === 'restore' ? 'versions.restore' : 'files.delete')}
               </button>
               <button
                 type="button"
@@ -239,7 +239,7 @@ export function VersionHistory({
                   setMode(null);
                 })}
               >
-                {asked === 'restore' ? 'Cancel' : 'Keep'}
+                {t(asked === 'restore' ? 'dialog.cancel' : 'files.keep')}
               </button>
             </div>
           </>
@@ -248,7 +248,7 @@ export function VersionHistory({
             <div className="vs-version-head">
               {mode?.id === id ? (
                 <RenameField
-                  label={`new name for ${name}`}
+                  label={t('versions.newNameFor', { name })}
                   name={name}
                   onDone={(wanted, moved) => void rename(version, wanted, moved)}
                 />
@@ -260,8 +260,8 @@ export function VersionHistory({
               <span className="vs-muted">
                 {[
                   name === '' ? '' : problem,
-                  automatic ? 'Automatic' : '',
-                  stored.state === 'readable' ? usedText(saved) : '',
+                  automatic ? t('versions.automatic') : '',
+                  stored.state === 'readable' ? usedText(saved, locale) : '',
                   bytes === 0 ? '' : sizeText(2 * bytes),
                 ]
                   .filter((part) => part !== '')
@@ -271,18 +271,18 @@ export function VersionHistory({
             <div className="vs-version-actions">
               {state === 'readable' && (
                 <>
-                  {control('restore', 'Restore', ask('restore'), !available)}
-                  {control('open', 'Open as new file', () => void openAsNew(version))}
+                  {control('restore', t('versions.restore'), ask('restore'), !available)}
+                  {control('open', t('versions.open'), () => void openAsNew(version))}
                 </>
               )}
-              {hasText && control('save', 'Save as file', () => void save(version))}
+              {hasText && control('save', t('versions.save'), () => void save(version))}
               {state === 'readable' &&
                 control(
                   'rename',
-                  'Rename',
+                  t('files.rename'),
                   unlessRunning(() => setMode({ kind: 'rename', id })),
                 )}
-              {state !== 'newer' && control('delete', 'Delete', ask('delete'))}
+              {state !== 'newer' && control('delete', t('files.delete'), ask('delete'))}
             </div>
           </>
         )}
@@ -300,7 +300,7 @@ export function VersionHistory({
         onKeyDown={ignoreRepeat}
         onClick={show}
       >
-        Version history
+        {t('versions.title')}
       </button>
       <dialog
         ref={dialog}
@@ -313,7 +313,7 @@ export function VersionHistory({
           setMode(null);
         }}
       >
-        <h2 id={title}>Version history</h2>
+        <h2 id={title}>{t('versions.title')}</h2>
         <p>{fileName}</p>
         <form
           className="vs-versions-add"
@@ -324,8 +324,8 @@ export function VersionHistory({
         >
           <input
             type="text"
-            aria-label="Version name"
-            placeholder="Version name"
+            aria-label={t('versions.name')}
+            placeholder={t('versions.name')}
             maxLength={MAX_NAME_LENGTH}
             value={newName}
             onChange={(event) => setNewName(event.currentTarget.value)}
@@ -338,17 +338,17 @@ export function VersionHistory({
               if (event.detail > 1) event.preventDefault();
             }}
           >
-            Add version
+            {t('versions.add')}
           </button>
         </form>
-        {!available && <p>{sentence('version.not-saving')}</p>}
-        {list?.length === 0 && <p className="vs-muted">No versions yet.</p>}
+        {!available && <p>{t('versions.notSaving')}</p>}
+        {list?.length === 0 && <p className="vs-muted">{t('versions.none')}</p>}
         {list !== null && list.length > 0 && <ul>{list.map(row)}</ul>}
-        {list !== null && <p className="vs-muted">{versionsRoomText(list, room)}</p>}
+        {list !== null && <p className="vs-muted">{versionsRoomText(list, room, messages)}</p>}
         <p role="status">{message}</p>
         <div className="vs-dialog-actions">
           <button type="button" data-control="close" onClick={() => dialog.current?.close()}>
-            Close
+            {t('dialog.close')}
           </button>
         </div>
       </dialog>

@@ -30,6 +30,8 @@ import { useShortcutsDialog } from './v94-shortcuts';
 import { useCommandSearchDialog } from './v98-command-search';
 import { COLOUR_PICKER_CSS } from './v149-colour-picker-css';
 import { useFindReplace } from './v154-find-replace';
+import type { FileStatus } from './v66-stored-files';
+import { useStudioMessages } from './v162-locale';
 import { useShownPreferences } from './v162-preferences';
 import { usePreferencesDialog } from './v162-preferences-dialog';
 
@@ -97,8 +99,8 @@ export type StudioStatusProps = Readonly<{
   errors: readonly string[];
   /** The persistence status label and its discard control, when there is one. */
   persistence: ReactNode;
-  /** The last file action's status, or ''. */
-  file: string;
+  /** The last file action's status. */
+  file: FileStatus;
 }>;
 
 function StudioStatus({
@@ -116,6 +118,7 @@ function StudioStatus({
     onPreferences: (event: MouseEvent) => void;
     onOutlineOff: () => void;
   }>) {
+  const t = useStudioMessages();
   const count = useEditorSelector(
     (snapshot) =>
       snapshot.document.pages.find((value) => value.id === snapshot.activePage)?.children.length ??
@@ -132,15 +135,15 @@ function StudioStatus({
     <footer className="vs-status" data-testid="studio-status">
       <div className="vs-status-messages">
         <span>
-          {count} {count === 1 ? 'layer' : 'layers'}
-          {selected > 0 ? `, ${selected} selected` : ''}
+          {t(count === 1 ? 'status.layers.one' : 'status.layers.other', { count })}
+          {selected > 0 ? `, ${t('status.selected', { count: selected })}` : ''}
         </span>
-        {scopeName === null ? null : <span>Inside {scopeName} (Esc to leave)</span>}
+        {scopeName === null ? null : <span>{t('status.inside', { name: scopeName })}</span>}
         {persistence}
         {/* V-121: a status that is a whole sentence (a newer version's file) stands alone. */}
-        {file === '' ? null : (
+        {file.text === '' ? null : (
           <span data-testid="studio-file-status">
-            {/^[A-Z“]/u.test(file) ? file : `File ${file}`}
+            {file.whole ? file.text : t('fileStatus.line', { status: file.text })}
           </span>
         )}
         {[
@@ -156,20 +159,17 @@ function StudioStatus({
         <button
           type="button"
           data-testid="outline-view-status"
-          title={withShortcut(
-            'Turn the outline view off',
-            shortcutFor(keymap, 'toggleOutlineView'),
-          )}
+          title={withShortcut(t('status.outlineOff'), shortcutFor(keymap, 'toggleOutlineView'))}
           onClick={onOutlineOff}
         >
-          Outline view
+          {t('status.outline')}
         </button>
       )}
       <button type="button" data-testid="commands" aria-haspopup="dialog" onClick={onCommands}>
-        Commands
+        {t('status.commands')}
       </button>
       <button type="button" data-testid="shortcuts" aria-haspopup="dialog" onClick={onShortcuts}>
-        Shortcuts
+        {t('status.shortcuts')}
       </button>
       <button
         type="button"
@@ -177,7 +177,7 @@ function StudioStatus({
         aria-haspopup="dialog"
         onClick={onPreferences}
       >
-        Preferences
+        {t('preferences.title')}
       </button>
     </footer>
   );
@@ -259,6 +259,7 @@ export function StudioShell({
   // V101-L3: the Components section shows while the document has a symbol or a set.
   const hasComponents = useEditorSelector(({ document }) => holdsComponent(document));
   const { locale, theme } = useShownPreferences();
+  const t = useStudioMessages();
   return (
     <div ref={root} className="vs-studio" data-testid="studio" data-theme={theme} lang={locale}>
       <style>{STUDIO_CSS + COLOUR_PICKER_CSS}</style>
@@ -273,24 +274,24 @@ export function StudioShell({
           <ZoomMenu view />
         </div>
       </header>
-      <aside className="vs-left" aria-label="pages, artboards and layers">
+      <aside className="vs-left" aria-label={t('studio.left')}>
         {files}
         <section className="vs-pages">
-          <h2 className="vs-heading">Pages</h2>
+          <h2 className="vs-heading">{t('studio.pages')}</h2>
           <PageList />
         </section>
         <section className="vs-artboards">
-          <h2 className="vs-heading">Artboards</h2>
+          <h2 className="vs-heading">{t('studio.artboards')}</h2>
           <ArtboardList />
         </section>
         {hasComponents && (
           <section className="vs-components">
-            <h2 className="vs-heading">Components</h2>
+            <h2 className="vs-heading">{t('studio.components')}</h2>
             <ComponentList />
           </section>
         )}
         <section className="vs-layers">
-          <h2 className="vs-heading">Layers</h2>
+          <h2 className="vs-heading">{t('studio.layers')}</h2>
           <LayerTree height="100%" search rowMenu />
         </section>
       </aside>
@@ -300,7 +301,7 @@ export function StudioShell({
         {webGpuError === null ? null : <WebGpuGuidePanel error={webGpuError} />}
       </div>
       {findReplace}
-      <aside className="vs-right" aria-label="design">
+      <aside className="vs-right" aria-label={t('studio.right')}>
         <ArtboardPresets />
         <PropertyPanel />
         {nothingSelected && <StylesPanel />}
@@ -351,6 +352,8 @@ const STUDIO_CSS = `
 .vs-studio[data-theme='dark'] {
   ${themeCss('dark')}
 }
+/* A Korean line breaks between words, not inside one. */
+.vs-studio:lang(ko) { word-break: keep-all; }
 /* The light look keeps the browser's own colours for these two (V162-T3); on dark they are faint. */
 .vs-studio[data-theme='dark'] a { color: var(--vs-accent); }
 .vs-studio[data-theme='dark'] ::placeholder { color: var(--vs-muted); }
@@ -708,6 +711,7 @@ const STUDIO_CSS = `
 .vs-preferences-dialog input { margin: 0; }
 .vs-studio .vs-preferences-dialog input:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 1px; }
 .vs-preferences-dialog p { margin: 12px 0 0; color: var(--vs-muted); }
+.vs-preferences-dialog fieldset ~ fieldset { margin-top: 12px; }
 .vs-shortcuts-dialog { width: min(760px, calc(100vw - 32px)); }
 .vs-shortcuts-scroll { max-height: calc(100vh - 160px); overflow-y: auto; }
 .vs-shortcuts-scroll:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; }

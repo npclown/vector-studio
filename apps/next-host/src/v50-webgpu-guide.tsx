@@ -1,6 +1,7 @@
 import type { WebGpuUnavailableError } from '@vector-studio/webgpu-host';
 import { useEffect, useRef, useState } from 'react';
 import { webGpuGuide } from './v50-webgpu-guide-model';
+import { useStudioMessages, useStudioWords } from './v162-locale';
 
 // V-50 contract (docs/plans/viz-v50-webgpu-guide-contract.md): the panel the studio shows over the
 // canvas cell while WebGPU is unavailable.
@@ -10,6 +11,7 @@ const COPIED_MS = 2_000;
 
 /** The settings address, selected by a click, and the button that copies it. */
 function SettingsAddress({ address }: { address: string }) {
+  const t = useStudioMessages();
   const text = useRef<HTMLElement>(null);
   const [result, setResult] = useState<'copied' | 'refused' | null>(null);
   useEffect(() => {
@@ -27,14 +29,19 @@ function SettingsAddress({ address }: { address: string }) {
     }
   };
   const keys = navigator.userAgent.includes('Macintosh') ? '⌘C' : 'Ctrl+C';
-  const said = result === 'copied' ? 'Copied' : result === 'refused' ? `Press ${keys}` : '';
+  const said =
+    result === 'copied'
+      ? t('guide.copied')
+      : result === 'refused'
+        ? t('guide.press', { keys })
+        : '';
   return (
     <span className="vs-guide-address">
       <code ref={text} data-testid="webgpu-guide-address">
         {address}
       </code>
       <button type="button" data-testid="webgpu-guide-copy" onClick={() => void copy()}>
-        {said === '' ? 'Copy address' : said}
+        {said === '' ? t('guide.copy') : said}
       </button>
       {/* A live region inside a button is not announced, so the result is repeated here. */}
       <span role="status" className="vs-guide-said">
@@ -46,7 +53,8 @@ function SettingsAddress({ address }: { address: string }) {
 
 export function WebGpuGuidePanel({ error }: { error: WebGpuUnavailableError }) {
   const { code, message } = error.diagnostic;
-  const { title, text, setting } = webGpuGuide(code, navigator);
+  const { t, messages } = useStudioWords();
+  const { title, text, setting } = webGpuGuide(code, navigator, messages);
   return (
     <section
       className="vs-guide"
@@ -65,17 +73,13 @@ export function WebGpuGuidePanel({ error }: { error: WebGpuUnavailableError }) {
           <>
             <ol>
               <li>
-                Copy this address and paste it into the address bar of a new tab. Browsers do not
-                let a page open it for you.
+                {t('guide.copyStep')}
                 <SettingsAddress address={setting.address} />
               </li>
               <li>{setting.action}</li>
-              <li>Save your work, restart the browser, then open this page again.</li>
+              <li>{t('guide.restart')}</li>
             </ol>
-            <p>
-              Already on? Update the graphics driver, or open this page in another browser such as
-              Chrome or Edge.
-            </p>
+            <p>{t('guide.alreadyOn')}</p>
           </>
         )}
         <p className="vs-guide-detail">

@@ -1,3 +1,7 @@
+import { formatMessage } from '@vector-studio/ui';
+import { isLanguage } from './v162-preferences';
+import { STUDIO_EN, type StudioMessageKey, type StudioMessages } from './v162-studio-messages';
+
 // V-50 contract (docs/plans/viz-v50-webgpu-guide-contract.md), section 2: what the studio says
 // when WebGPU is unavailable. A page cannot open a browser's settings page, so the guide gives
 // the address to paste. Only a missing adapter is told to turn on graphics acceleration.
@@ -21,34 +25,49 @@ export type WebGpuGuide = Readonly<{
   setting: Readonly<{ address: string; action: string }> | null;
 }>;
 
-const CHROMIUM_SETTING = 'Turn on “Use graphics acceleration when available”';
-const SEARCH_SETTING =
-  'Search the settings for “acceleration” and turn on graphics (or hardware) acceleration.';
-const COMPUTER = 'Open this page in a current Chrome or Edge on a computer.';
+/** What a browser's own settings page says, in the browser's language as far as it is known. */
+const CHROMIUM_SETTING = '“Use graphics acceleration when available”';
+const SEARCH_TERM = '“acceleration”';
 
 const SETTINGS: Readonly<
   Record<
     Exclude<GuideBrowser, 'no-setting'>,
-    Readonly<{ address: string; action: string; korean?: string }>
+    Readonly<{
+      address: string;
+      action: Extract<StudioMessageKey, `guide.${'setting' | 'search' | 'firefox'}`>;
+      /** What the browser says, for the places of `action`. */
+      quoted: Readonly<Record<string, string>>;
+      korean?: string;
+    }>
   >
 > = {
   chrome: {
     address: 'chrome://settings/system',
-    action: CHROMIUM_SETTING,
+    action: 'guide.setting',
+    quoted: { setting: CHROMIUM_SETTING },
     korean: '가능한 경우 그래픽 가속 사용',
   },
   edge: {
     address: 'edge://settings/system/manageSystem',
-    action: CHROMIUM_SETTING,
+    action: 'guide.setting',
+    quoted: { setting: CHROMIUM_SETTING },
     korean: '사용 가능한 경우 그래픽 가속 사용',
   },
-  brave: { address: 'brave://settings/system', action: `${CHROMIUM_SETTING}.` },
-  whale: { address: 'whale://settings', action: SEARCH_SETTING },
-  opera: { address: 'opera://settings', action: SEARCH_SETTING },
+  brave: {
+    address: 'brave://settings/system',
+    action: 'guide.setting',
+    quoted: { setting: CHROMIUM_SETTING },
+  },
+  whale: { address: 'whale://settings', action: 'guide.search', quoted: { term: SEARCH_TERM } },
+  opera: { address: 'opera://settings', action: 'guide.search', quoted: { term: SEARCH_TERM } },
   firefox: {
     address: 'about:preferences',
-    action:
-      'Search the settings for “performance”, clear “Use recommended performance settings”, then check “Use hardware acceleration when available”.',
+    action: 'guide.firefox',
+    quoted: {
+      term: '“performance”',
+      recommended: '“Use recommended performance settings”',
+      setting: '“Use hardware acceleration when available”',
+    },
   },
 };
 
@@ -70,41 +89,48 @@ export function guideBrowser({
 }
 
 /** The guide for a `WebGpuUnavailableError`'s diagnostic code. */
-export function webGpuGuide(code: string, navigator: GuideNavigator): WebGpuGuide {
+export function webGpuGuide(
+  code: string,
+  navigator: GuideNavigator,
+  messages: StudioMessages = STUDIO_EN,
+): WebGpuGuide {
   if (code === 'capability.insecure-context') {
     return {
-      title: 'Open this page at a secure address',
-      text: 'The canvas needs WebGPU, which browsers allow only on a secure page. Open it over https://, or from http://localhost or http://127.0.0.1 on the same machine.',
+      title: messages['guide.insecureTitle'],
+      text: messages['guide.insecure'],
       setting: null,
     };
   }
   if (code === 'capability.api-unavailable') {
     return {
-      title: 'This browser cannot draw the canvas',
-      text: `The canvas needs WebGPU, which this browser does not offer. ${COMPUTER}`,
+      title: messages['guide.noCanvas'],
+      text: messages['guide.noApi'],
       setting: null,
     };
   }
   if (code !== 'capability.adapter-unavailable') {
     return {
-      title: 'The canvas could not start',
-      text: 'WebGPU did not start. Reload the page. If that does not help, update the browser and the graphics driver.',
+      title: messages['guide.noStartTitle'],
+      text: messages['guide.noStart'],
       setting: null,
     };
   }
   const browser = guideBrowser(navigator);
   if (browser === 'no-setting') {
     return {
-      title: 'This browser cannot draw the canvas',
-      text: `The canvas needs graphics acceleration, which is not available here. ${COMPUTER}`,
+      title: messages['guide.noCanvas'],
+      text: messages['guide.noAcceleration'],
       setting: null,
     };
   }
-  const { address, action, korean } = SETTINGS[browser];
-  const named = /^ko\b/i.test(navigator.language) ? `${action} (${korean}).` : `${action}.`;
+  const { address, action, quoted, korean } = SETTINGS[browser];
+  const named =
+    korean !== undefined && isLanguage(navigator.language, 'ko')
+      ? { setting: `${quoted.setting} (${korean})` }
+      : {};
   return {
-    title: 'Turn on graphics acceleration',
-    text: 'The canvas cannot draw because the browser gives it no graphics card. Graphics acceleration is probably off.',
-    setting: { address, action: korean === undefined ? action : named },
+    title: messages['guide.turnOnTitle'],
+    text: messages['guide.turnOn'],
+    setting: { address, action: formatMessage(messages[action], { ...quoted, ...named }) },
   };
 }

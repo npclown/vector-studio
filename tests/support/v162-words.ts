@@ -63,3 +63,7 @@ export function heard(html: string): string[] {
   const text = html.replace(/<style[^>]*>.*?<\/style>/gsu, '').split(/<[^>]*>/u);
   return [...text, ...[...spoken].map((match) => match[1]!)].filter((part) => part.trim() !== '');
 }
+
+/** A place, quotes or brackets that close after it, then a Korean particle (V162-L7). */
+export const PARTICLE =
+  /\}["'”’」』)\]]*(?:은|는|이|가|을|를|과|와|로|으로|의|에|에서|에게|에는|에서는|도|만|까지|부터|보다|처럼|이나|나|이라|라|이라는|라는|으로는|로는|와의|과의|까지는|에도)(?![가-힣(])/u;

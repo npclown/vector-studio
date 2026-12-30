@@ -36,6 +36,7 @@ export const ASIDE_BASIS = 300;
 export const M8_LIST_CSS = `
 [data-testid='pages'] ~ button, [role='toolbar'].vs-arrange button { min-height: 21px; padding-block: 0; }
 [data-testid='layers'] li { min-height: 37px; }
+button { word-break: keep-all; }
 `;
 
 /** The right column's style for a canvas row of `height` CSS px (M8-N3). */

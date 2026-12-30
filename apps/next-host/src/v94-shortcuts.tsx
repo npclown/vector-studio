@@ -2,6 +2,7 @@ import { useEditor } from '@vector-studio/react';
 import { ShortcutList, clearInstanceFocus } from '@vector-studio/ui';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ignoreRepeat } from './v51-new-file-button';
+import { useStudioMessages } from './v162-locale';
 
 /**
  * V-94 contract, V94-U3: the studio's shortcut list. Returns its dialog and what opens it; the
@@ -9,6 +10,7 @@ import { ignoreRepeat } from './v51-new-file-button';
  */
 export function useShortcutsDialog() {
   const editor = useEditor();
+  const t = useStudioMessages();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const title = useId();
@@ -38,14 +40,14 @@ export function useShortcutsDialog() {
         onKeyDown={ignoreRepeat}
         onClose={() => setOpen(false)}
       >
-        <h2 id={title}>Keyboard shortcuts</h2>
+        <h2 id={title}>{t('shortcuts.title')}</h2>
         {/* First in the dialog, it takes the focus, so the arrow keys scroll it. */}
         <div className="vs-shortcuts-scroll" tabIndex={0} role="group" aria-labelledby={title}>
           {open && <ShortcutList />}
         </div>
         <div className="vs-dialog-actions">
           <button type="button" onClick={() => dialog.current?.close()}>
-            Close
+            {t('dialog.close')}
           </button>
         </div>
       </dialog>

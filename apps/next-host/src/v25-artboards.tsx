@@ -9,6 +9,7 @@ import {
 } from '@vector-studio/react';
 import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { nodePageCorners } from './m2-geometry';
+import { useStudioMessages } from './v162-locale';
 
 // V-25 slice 2 (artboards): an artboard is a top-level frame of the active page, as in Figma; no
 // new node type or schema field (V-25 plan). The studio layout shows each artboard's name above
@@ -39,8 +40,15 @@ export function artboardsOf(document: DocumentV8, page: string): readonly Artboa
   return boards;
 }
 
-/** A frame size preset. */
-export type ArtboardPreset = Readonly<{ name: string; width: number; height: number }>;
+/**
+ * A frame size preset. Its name is stored as the frame's, in English, and names the preset in the
+ * code; the list shows it in the studio's language (V162-L3).
+ */
+export type ArtboardPreset = Readonly<{
+  name: 'Desktop' | 'Laptop' | 'Tablet' | 'Phone' | 'A4' | 'Letter' | 'Square';
+  width: number;
+  height: number;
+}>;
 
 /** The frame tool's size presets, in page units (CSS px for screens, points for paper). */
 export const ARTBOARD_PRESETS: readonly ArtboardPreset[] = Object.freeze([
@@ -144,6 +152,7 @@ function useArtboards(): readonly Artboard[] {
  * pointer events.
  */
 export function ArtboardLabels() {
+  const t = useStudioMessages();
   const execute = useEditorCommands();
   const document = useEditorSelector(documentOf);
   const boards = useArtboards();
@@ -191,7 +200,7 @@ export function ArtboardLabels() {
           return (
             <input
               key={board.id}
-              aria-label="artboard name"
+              aria-label={t('artboards.name')}
               className="vs-artboard-input"
               autoFocus
               value={renaming.value}
@@ -243,16 +252,15 @@ export function ArtboardLabels() {
 
 /** The left sidebar's artboard list: a click selects the artboard and zooms to it. */
 export function ArtboardList() {
+  const t = useStudioMessages();
   const execute = useEditorCommands();
   const boards = useArtboards();
   const selection = useSelection();
   if (boards.length === 0) {
-    return (
-      <p className="vs-empty">No artboards yet. Press F or pick a size with the frame tool.</p>
-    );
+    return <p className="vs-empty">{t('artboards.none')}</p>;
   }
   return (
-    <ul className="vs-artboard-list" aria-label="artboards">
+    <ul className="vs-artboard-list" aria-label={t('artboards.list')}>
       {boards.map((board) => (
         <li key={board.id}>
           <button
@@ -277,6 +285,7 @@ export function ArtboardList() {
 
 /** The frame tool's size presets, shown at the top of the right sidebar while it is active. */
 export function ArtboardPresets() {
+  const t = useStudioMessages();
   const execute = useEditorCommands();
   const tool = useTool();
   const boards = useArtboards();
@@ -288,9 +297,9 @@ export function ArtboardPresets() {
       ? null
       : { x: viewport.position.x, y: viewport.position.y, zoom: viewport.zoom, ...size };
   return (
-    <section className="vs-presets" aria-label="Frame presets" data-testid="artboard-presets">
-      <h2 className="vs-heading">Frame</h2>
-      <p className="vs-hint">Drag on the canvas, or pick a size:</p>
+    <section className="vs-presets" aria-label={t('presets.name')} data-testid="artboard-presets">
+      <h2 className="vs-heading">{t('presets.heading')}</h2>
+      <p className="vs-hint">{t('presets.hint')}</p>
       {ARTBOARD_PRESETS.map((preset) => (
         <button
           key={preset.name}
@@ -306,7 +315,7 @@ export function ArtboardPresets() {
             for (const command of after(result.ids[0]!)) execute(command);
           }}
         >
-          <span>{preset.name}</span>
+          <span>{t(`preset.${preset.name}`)}</span>
           <span className="vs-muted">
             {preset.width} × {preset.height}
           </span>
