@@ -128,6 +128,21 @@ describe('V114-A01 the star fields read numbers and calculations', () => {
     expect(node()).toEqual({ points: 12, innerRatio: 0.9999 });
     expect(target.getSnapshot().history.undoDepth).toBe(6);
   });
+
+  it('keeps the corner radius of a star (V170-T2)', () => {
+    const { target, star } = editor();
+    const node = () => panel.starData(target.query({ type: 'node', id: star }))!;
+    const data = { ...node(), cornerRadius: 6 };
+    target.execute({ type: 'setNodeProps', id: star, props: { data } });
+    for (const [field, text] of [
+      ['points', '7'],
+      ['innerRatio', '40'],
+    ] as const) {
+      const result = target.execute(panel.starFieldEdit(star, node(), field, text).command!);
+      expect(result).toMatchObject({ ok: true });
+    }
+    expect(node()).toEqual({ points: 7, innerRatio: 0.4, cornerRadius: 6 });
+  });
 });
 
 describe('V114-A02 the public number functions', () => {

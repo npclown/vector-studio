@@ -87,11 +87,11 @@ function fillPaint(value: FillPaint): Ordered {
   return 'kind' in value && value.kind === 'image' ? imagePaint(value) : paint(value);
 }
 
-/** V131-S1 key order: `kind`, `sides` or `start, sweep, ratio`, then the flips. */
+/** V131-S1, V170-P1 key order: `kind`, `sides` and `radius` or `start, sweep, ratio`, then the flips. */
 function shapeRecipe(value: ShapeRecipe): Ordered {
   const own =
     value.kind === 'polygon'
-      ? { sides: value.sides }
+      ? { sides: value.sides, ...(value.radius === undefined ? {} : { radius: value.radius }) }
       : { start: value.start, sweep: value.sweep, ratio: value.ratio };
   return { kind: value.kind, ...own, ...flips(value) };
 }

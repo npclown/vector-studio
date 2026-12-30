@@ -1,6 +1,5 @@
 import {
   validateNode,
-  validateShapeRecipe,
   type DocumentV8,
   type NodeV8,
   type PathData,
@@ -10,7 +9,7 @@ import { Draft, fail, type Failure } from './draft.js';
 import { nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
 import { boxOutline } from './box-outline.js';
 import { clampedRadii, ellipseOutline, rectangleOutline } from './projector.js';
-import { inStep, sameShape, shapePath, WHOLE_ELLIPSE } from './shape-recipe.js';
+import { commandShape, inStep, sameShape, shapePath, WHOLE_ELLIPSE } from './shape-recipe.js';
 import { documentTree, nodePath, pageOf } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
@@ -24,14 +23,13 @@ export function setNodeShape(
 ): EditResult {
   const node = nodeOf(document, command.id);
   if (node === undefined) return fail('editor.unknown-node');
-  const read = validateShapeRecipe(command.shape);
-  if (!read.ok) return fail('editor.invalid-command', '/shape');
-  const shape = read.value;
+  const shape = commandShape(command.shape);
+  if (shape === null) return fail('editor.invalid-command', '/shape');
   const unchanged: EditResult = { ok: true, document, touched: [], created: [] };
   let next: NodeV8;
   if (node.type === 'path' && node.shape?.kind === shape.kind) {
-    if (sameShape(node.shape, shape) && inStep(node.path, shape)) return unchanged;
-    next = { ...node, path: shapePath(shape), shape };
+    if (sameShape(node.shape, shape) && inStep(node.path, shape, node.frame)) return unchanged;
+    next = { ...node, path: shapePath(shape, node.frame), shape };
   } else if (node.type === 'ellipse' && shape.kind === 'arc') {
     if (sameShape(shape, WHOLE_ELLIPSE)) return unchanged;
     next = { ...node, type: 'path', path: shapePath(shape), shape };

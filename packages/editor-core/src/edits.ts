@@ -8,7 +8,6 @@ import {
   validatePageBackground,
   validatePageGrid,
   validateNode,
-  validateShapeRecipe,
   type BooleanOp,
   type Color,
   type DocumentV8,
@@ -87,7 +86,7 @@ import { setExportSettings } from './export-settings-command.js';
 import { flattenNodes } from './flatten-command.js';
 import { outlineStrokes } from './outline-command.js';
 import { convertToPath, setNodeShape } from './shape-command.js';
-import { shapePath } from './shape-recipe.js';
+import { commandShape, shapePath } from './shape-recipe.js';
 import { simplifyPaths } from './simplify-command.js';
 import type { BooleanResults } from './boolean-result.js';
 import { commandExpansions, expansionFailure, type ExpansionCache } from './expansion.js';
@@ -1161,9 +1160,8 @@ function create(
   }
   let shape: ShapeRecipe | null = null;
   if (command.type === 'createShape') {
-    const read = validateShapeRecipe(command.shape);
-    if (!read.ok) return fail('editor.invalid-command', '/shape');
-    shape = read.value;
+    shape = commandShape(command.shape);
+    if (shape === null) return fail('editor.invalid-command', '/shape');
   }
   if (command.type === 'createInstance' && typeof command.symbol !== 'string') {
     return fail('editor.invalid-command', '/symbol');

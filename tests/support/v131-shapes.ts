@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   validateShapeRecipe,
   type DocumentV8,
+  type Frame,
   type NodeV8,
   type PathNodeV8,
   type ShapeRecipe,
@@ -66,10 +67,10 @@ export function randomRecipe(next: () => number): ShapeRecipe {
 
 type Spec = Parameters<typeof documentWith>[0][string];
 
-/** A recipe path in step, green unless `more` says otherwise. */
+/** A recipe path in step with the frame in `more`, green unless `more` says otherwise. */
 export const shaped = (shape: ShapeRecipe, more: object = {}): Spec => ({
   type: 'path',
-  path: shapePath(shape),
+  path: shapePath(shape, (more as { frame?: Frame }).frame),
   shape,
   fills: [fill(0.5)],
   ...more,
@@ -172,7 +173,8 @@ export function expectInStep(document: DocumentV8, at = ''): number {
   const check = (node: NodeV8, where: string) => {
     if (node.type !== 'path' || node.shape === undefined) return;
     seen += 1;
-    if (!inStep(node.path, node.shape)) expect.fail(`${at}: ${where} ${node.id} is out of step`);
+    if (!inStep(node.path, node.shape, node.frame))
+      expect.fail(`${at}: ${where} ${node.id} is out of step`);
   };
   const cache = new ExpansionCache();
   for (const node of Object.values(document.nodes)) {
