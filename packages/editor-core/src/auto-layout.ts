@@ -372,6 +372,13 @@ function baselineParts(env: ReadEnv, node: NodeV8): readonly NodeV8[] {
   return standing.length > 0 ? standing : line.slice(0, 1);
 }
 
+/** `node` and every layer inside it that its baseline comes from (V169-B1). */
+export function* baselineSources(env: ReadEnv, node: NodeV8): Generator<NodeV8> {
+  yield node;
+  if (node.rotation !== 0) return;
+  for (const part of baselineParts(env, node)) yield* baselineSources(env, part);
+}
+
 /**
  * Whether the baseline of `node`, or one it comes from, lies outside the box of a frame that clips
  * its content. The layout leaves it there; a page keeps it at the edge of such a box (V169-C2).

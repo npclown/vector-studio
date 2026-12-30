@@ -30,6 +30,7 @@ import {
   autoLayoutOf,
   baselineLine,
   baselineOutside,
+  baselineSources,
   hugsInEffect,
   insetsOf,
   isAbsolute,
@@ -874,10 +875,19 @@ function writeBaseline(sheet: Sheet, parent: Layer, node: NodeV8, rule: Rule): v
   if (!node.visible || !isBaselineRow(parent.root)) return;
   if (!takesBaseline(parent.root, node)) {
     if (!rule.sets('align-self')) rule.set('align-self', 'flex-start');
-  } else if (node.type === 'line') rule.note('the baseline of a line');
-  else if (node.rotation !== 0) {
+    return;
+  }
+  const env = readEnv(sheet, parent);
+  const sources = [...baselineSources(env, node)];
+  // Until V169-U3 the layout stands an instance on its bottom edge.
+  const shows = (source: NodeV8) =>
+    source.type === 'instance' && autoLayoutOf(sheet.tree.node(source.symbol)) !== null;
+  if (sources.some(({ type }) => type === 'line')) rule.note('the baseline of a line');
+  else if (sources.some(({ rotation }) => rotation !== 0)) {
     rule.note('the baseline of a turned layer (a page keeps the unturned one)');
-  } else if (baselineOutside(readEnv(sheet, parent), node)) {
+  } else if (sources.some(shows)) {
+    rule.note('the baseline of an instance (a page takes that of its content)');
+  } else if (baselineOutside(env, node)) {
     rule.note('the baseline of content outside its box (a page keeps it at the edge)');
   }
 }

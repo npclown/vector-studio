@@ -9,18 +9,20 @@ Linux container, 4 cores, no GPU, Node 24.22.1, on main e35eca20.
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `tests/unit/v169-model.test.ts` | A01 | 28 passed |
-| `tests/unit/v169-baseline.test.ts`: the baselines and lines, 300 random rows against a second implementation, 200 random sequences of 6 edits | A02, A03 | 15 passed |
+| `tests/unit/v169-baseline.test.ts`: the baselines and lines, 300 random rows against a second implementation, 200 random sequences of 6 edits | A02, A03 | 17 passed |
 | `tests/unit/v169-stroke-room.test.ts` | A04 | 16 passed |
 | `tests/unit/v169-paint-order.test.ts` | A05 | 12 passed |
-| `tests/unit/v169-instances.test.ts`, with `tests/fixtures/v169/sources.json` | A06 | 20 passed |
-| `tests/unit/v169-copied-css.test.ts`; the CSS of a holder without the three has the hash it has at e35eca20 | A08 | 14 passed |
+| `tests/unit/v169-instances.test.ts`, with `tests/fixtures/v169/sources.json` | A06 | 21 passed |
+| `tests/unit/v169-copied-css.test.ts`; the CSS of a holder without the three has the hash it has at e35eca20 | A08 | 16 passed |
 | `test:v160-copy-as-css`, headless: 243 of 400 seeded holders (those whose CSS has no note) lie within 0.5 px of the editor's layout, 149 with a baseline row, 125 with stroke room, 132 with first on top, each setting alone in at least 40; 599 overlapping pairs stack in the editor's paint order | A08 | 7 passed |
-| `vitest run`, the whole unit suite | A09 | 13,185 passed, 20 skipped, 7 failed; see below |
+| `vitest run`, the whole unit suite | A09 | 13,198 passed, 20 skipped, none failed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
 
-The seven failures were tests that hold every earlier fixture below an older format revision; they now leave out `tests/fixtures/v169`, as they leave out later items' fixtures, and those seven files passed (361 tests).
+With either seed of B5 taken out of the draft, the random sequences of A03 fail. Two in five of their edits run as a gesture, checked after its update (where it changes no component) and after its commit.
 
-With either seed of B5 taken out of the draft, the random sequences of A03 fail.
+### Review r1
+
+The independent review at 0d7d730f was NOT READY; the findings and what was done are in section 15 of the contract. Each new test was run against the code without its fix and failed: the row around a participant that loses its auto layout, the row around a dragged layer, the row inside an instance, the gap of "space between" with stroke room.
 
 ### Cost (A09)
 

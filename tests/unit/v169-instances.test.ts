@@ -8,10 +8,21 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { Command, Editor } from '../../packages/editor-core/src/index.js';
 import { ExpansionCache } from '../../packages/editor-core/src/expansion.js';
-import { documentOf, nodeOf, ok } from '../support/v122-nested.js';
+import { documentOf, nodeOf, ok, symbol } from '../support/v122-nested.js';
 import { expansionOf, loaded, withNodes } from '../support/v124-layout.js';
 import { fresh, freshCache, onStage, settled as oracleHolds } from '../support/v147-instances.js';
-import { box, editorOf, frameOf, HUG, row, settled, stroke } from '../support/v169-layout.js';
+import {
+  BASELINE,
+  box,
+  editorOf,
+  frameOf,
+  HUG,
+  laidOut,
+  row,
+  settled,
+  stroke,
+  words,
+} from '../support/v169-layout.js';
 import { SOURCES, sources, sourcesFile, sourcesText } from '../support/v169-sources.js';
 
 // V-169 contract (docs/plans/viz-v169-layout-baseline-strokes-stacking-contract.md), section 7: the
@@ -170,6 +181,37 @@ describe('V169-A06 an instance equals its component edited in place (X1, X2)', (
     });
     expect(cache.levels(document, 'i')).toBeDefined();
     expect(cache.expand(document, 'i')).toMatchObject({ ok: true });
+  });
+});
+
+describe('V169-A06 a baseline row around a frame that keeps its box (X2)', () => {
+  it('is laid out when an override moves only the line of that frame', () => {
+    const fixed = (id: string, size: number, height: number) =>
+      words(id, size, { sizing: 'fixed', frame: box(0, 0, 40, height) });
+    const document = loaded(
+      laidOut({
+        c: symbol(
+          {
+            line: row(BASELINE, {
+              big: fixed('b', 20, 30),
+              held: row({}, { small: fixed('s', 10, 30) }, { frame: box(0, 0, 50, 40) }),
+            }),
+          },
+          { frame: box(0, 0, 400, 100) },
+        ),
+        i: {
+          ...{ type: 'instance', symbol: 'c', textOverrides: {} },
+          frame: box(0, 200, 400, 100),
+        },
+      }),
+    );
+    const top = (id: string) => (shown(documentOf(editor), 'i')[id] as number[])[1];
+    const editor = editorOf(document);
+    // The lines lie at 16 and 8.
+    expect([top('big'), top('held')]).toEqual([0, 8]);
+    ok(editor, override({ at: ['small'], text: 's', size: 30 }));
+    expect([top('big'), top('held')]).toEqual([8, 0]);
+    fresh(onStage(editor), 'line');
   });
 });
 

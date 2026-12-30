@@ -240,12 +240,12 @@ describe('V169-A04 the spacing handles (K4)', () => {
 
   it('the gap of "space between" is in use when a maximum holds a holder at its content', () => {
     const children = { a: shape(40, 90), b: shape(50, 90) };
-    const gaps = (maxWidth: number, layout: Partial<AutoLayout>) =>
+    const gaps = (maxWidth: number, layout: Partial<AutoLayout>, minWidth = 0) =>
       spacing(
         editorWith(
           children,
           { gap: 30, padding: [0, 0, 0, 0], primaryAlign: 'spaceBetween', ...layout },
-          { ...HUG, layoutLimits: { maxWidth } },
+          { ...HUG, layoutLimits: { ...(minWidth > 0 ? { minWidth } : {}), maxWidth } },
         ),
       )!.gaps.length;
     // 40 + 30 + 50 = 120, and 14 of room.
@@ -253,5 +253,8 @@ describe('V169-A04 the spacing handles (K4)', () => {
     expect(gaps(110, {})).toBe(0);
     expect(gaps(135, ROOM)).toBe(1);
     expect(gaps(125, ROOM)).toBe(0);
+    // A minimum between the content without the room and with it changes nothing.
+    expect(gaps(200, ROOM, 130)).toBe(1);
+    expect(gaps(200, {}, 130)).toBe(0);
   });
 });

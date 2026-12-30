@@ -1,7 +1,7 @@
 import type { AutoLayout, DocumentV8, NodeV8 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import { linesOf } from '../../packages/editor-core/src/auto-layout.js';
-import type { Command, Editor } from '../../packages/editor-core/src/index.js';
+import type { Command, DocumentCommand, Editor } from '../../packages/editor-core/src/index.js';
 import { documentOf, instance, ok, symbol } from '../support/v122-nested.js';
 import {
   BASELINE,
@@ -257,6 +257,55 @@ describe('V169-A03 a baseline row is laid out again (B5)', () => {
     settled(documentOf(editor), 'visibility');
   });
 
+  it('after a participant that keeps its box loses its auto layout', () => {
+    const one = laidOut({
+      f: row(BASELINE, {
+        title: words('t', 30),
+        b: row({}, { small: words('s', 12) }, { frame: box(0, 0, 80, 60) }),
+      }),
+    });
+    for (const command of [
+      { type: 'removeAutoLayout', ids: ['b'] },
+      { type: 'setLayout', ids: ['b'], autoLayout: null },
+    ] as Command[]) {
+      const editor = editorOf(one);
+      expect(topOf(documentOf(editor), 'b')).toBeCloseTo(14.4, 9);
+      ok(editor, command);
+      expect(topOf(documentOf(editor), 'title')).toBe(36);
+      expect(topOf(documentOf(editor), 'b')).toBe(0);
+      // Further in, below a column that keeps its box too.
+      const deep = editorOf(nested());
+      ok(deep, { ...command, ids: ['inner'] } as Command);
+      expect(topOf(documentOf(deep), 'col')).toBe(32 - frameOf(documentOf(deep), 'inner')[3]);
+      settled(documentOf(deep), 'inner');
+    }
+  });
+
+  it('not while a layer that gives the line is dragged, but at the drop', () => {
+    const editor = editorOf(
+      laidOut({
+        f: row(BASELINE, {
+          big: words('B', 40),
+          col: row(
+            { direction: 'vertical' },
+            { p: words('p', 10), q: words('q', 20) },
+            { frame: box(0, 0, 90, 60) },
+          ),
+        }),
+      }),
+    );
+    expect(topOf(documentOf(editor), 'col')).toBe(32 - 8);
+    const gesture = editor.beginGesture()!;
+    const { p } = documentOf(editor).nodes;
+    const frame = { ...p!.frame, y: p!.frame.y + 40 };
+    expect(gesture.update({ type: 'setFrames', frames: [{ id: 'p', frame }] }).ok).toBe(true);
+    // Without `p`, which floats, the line would be that of `q`.
+    expect(topOf(documentOf(editor), 'col')).toBe(32 - 8);
+    gesture.commit();
+    expect(topOf(documentOf(editor), 'col')).toBe(32 - 16);
+    settled(documentOf(editor), 'drop');
+  });
+
   it('fails without a text layout, and changes nothing', () => {
     const editor = editorOf(nested(), false);
     const before = documentOf(editor);
@@ -305,8 +354,11 @@ describe('V169-A03 a baseline row is laid out again (B5)', () => {
   const lengthOf = (node: NodeV8) =>
     node.type === 'text' ? node.runs.reduce((sum, run) => sum + run.text.length, 0) : 0;
 
-  /** One random edit; a refused one changes nothing. */
-  function edit(editor: Editor, next: () => number): string {
+  /**
+   * One random edit; a refused one changes nothing. Two in five are the last update of a gesture
+   * of two, in which no layer floats, and its commit.
+   */
+  function edit(editor: Editor, next: () => number, check: (what: string) => void): string {
     const { nodes } = documentOf(editor);
     const all = Object.values(nodes);
     const some = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
@@ -314,13 +366,30 @@ describe('V169-A03 a baseline row is laid out again (B5)', () => {
     const holders = all.filter((node) => 'autoLayout' in node);
     const inside = all.filter(({ parent }) => Object.hasOwn(nodes, parent));
     const node = some(inside);
+    const inComponent = (id: string): boolean =>
+      nodes[id]?.type === 'symbol' || (nodes[id] !== undefined && inComponent(nodes[id].parent));
     const run = (command: object) => {
-      const result = editor.execute(command as Command);
-      return `${JSON.stringify(command)} ${result.ok ? '' : result.code}`;
+      const json = JSON.stringify(command);
+      const gesture = next() < 0.4 ? editor.beginGesture() : null;
+      if (gesture === null) {
+        const result = editor.execute(command as Command);
+        return `${json} ${result.ok ? '' : result.code}`;
+      }
+      const other = { type: 'setLayout', ids: [holder.id], autoLayout: { gap: next() * 9 } };
+      gesture.update(other as DocumentCommand);
+      const result = gesture.update(command as DocumentCommand);
+      // The instances of a component that a gesture changes wait for the commit.
+      const waits = [text.id, holder.id, node.id].some(inComponent);
+      if (result.ok && !waits) {
+        updates += 1;
+        check(`update ${json}`);
+      }
+      gesture.commit();
+      return `${json} in a gesture ${result.ok ? '' : result.code}`;
     };
     const text = some(texts);
     const holder = some(holders);
-    switch (Math.floor(next() * 9)) {
+    switch (Math.floor(next() * 10)) {
       case 0:
         return run({
           ...{ type: 'setTextStyle', id: text.id, start: 0, end: lengthOf(text) },
@@ -361,6 +430,13 @@ describe('V169-A03 a baseline row is laid out again (B5)', () => {
           ...{ type: 'setStroke', ids: [holder.id], index: 0 },
           patch: { width: Math.floor(next() * 9) },
         });
+      case 8:
+        return run(
+          some([
+            { type: 'removeAutoLayout', ids: [holder.id] },
+            { type: 'setLayout', ids: [holder.id], autoLayout: null },
+          ]),
+        );
       default:
         return run({
           ...{ type: 'setLayout', ids: [node.id] },
@@ -369,6 +445,7 @@ describe('V169-A03 a baseline row is laid out again (B5)', () => {
     }
   }
 
+  let updates = 0;
   it('leaves what a fresh layout gives over 200 random sequences of edits', () => {
     const refused = new Map<string, number>();
     let done = 0;
@@ -377,7 +454,9 @@ describe('V169-A03 a baseline row is laid out again (B5)', () => {
       const editor = editorOf(laidOut(page(seed)));
       const steps: string[] = [];
       for (let i = 0; i < 6; i += 1) {
-        const step = edit(editor, next);
+        const step = edit(editor, next, (what) =>
+          settled(documentOf(editor), `seed ${seed}\n${[...steps, what].join('\n')}`),
+        );
         steps.push(step);
         const kind = /"type":"(\w+)"/u.exec(step)![1]!;
         if (step.endsWith(' ')) done += 1;
@@ -386,5 +465,6 @@ describe('V169-A03 a baseline row is laid out again (B5)', () => {
       }
     }
     expect(done, JSON.stringify([...refused])).toBeGreaterThan(900);
+    expect(updates).toBeGreaterThan(150);
   });
 });

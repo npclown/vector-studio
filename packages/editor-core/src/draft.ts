@@ -1304,7 +1304,7 @@ export class Draft implements WritableTree {
       }
       if (old !== undefined && !wasFree && old.parent !== now?.parent) seed(old.parent);
     }
-    this.seedBaselineRows(floating, seed);
+    this.seedBaselineRows(before, floating, seed);
     for (const [owner, ids] of candidates) this.dropOrder(owner, ids, fresh, before);
     const laidOut = new Set<string>();
     const hugs = (node: InstanceNodeV8) => hugsInEffect(node, this.nodes.get(node.symbol));
@@ -1376,34 +1376,28 @@ export class Draft implements WritableTree {
   }
 
   /**
-   * V169-B5: seeds the baseline rows whose line can have moved: those of a touched text, and those
-   * with a touched node in an auto-layout frame that is their participant. A floating layer and
-   * what is inside it seed none.
+   * V169-B5: seeds the baseline rows whose line can have moved: those of a touched node that has or
+   * had a baseline of its own (a text, an auto-layout frame), and those with a touched node in an
+   * auto-layout frame that is their participant. A floating layer is no participant, so neither
+   * it nor what is inside it seeds a row that holds it.
    */
   private seedBaselineRows(
+    before: (id: string) => NodeV8 | undefined,
     floating: ReadonlySet<string>,
     seed: (owner: string | undefined) => void,
   ): void {
-    // Whether a node visited before is a floating layer or inside one.
-    const floats = new Map<string, boolean>();
+    const lined = (node: NodeV8 | undefined) =>
+      node?.type === 'text' || autoLayoutOf(node) !== null;
+    const seen = new Set<string>();
     for (const id of this.touched) {
-      const path: string[] = [];
-      const rows: string[] = [];
-      let inside = false;
       for (let node = this.nodes.get(id); node !== undefined; node = this.nodes.get(node.parent)) {
-        const known = floats.get(node.id) ?? (floating.has(node.id) ? true : undefined);
-        if (known !== undefined) {
-          inside = known;
-          break;
-        }
-        path.push(node.id);
-        if (node.type !== 'text' && autoLayoutOf(node) === null) continue;
-        if (this.stands(node, floating) && isBaselineRow(this.nodes.get(node.parent))) {
-          rows.push(node.parent);
+        if (floating.has(node.id) || seen.has(node.id)) break;
+        seen.add(node.id);
+        const own = lined(node) || (this.touched.has(node.id) && lined(before(node.id)));
+        if (own && this.stands(node, floating) && isBaselineRow(this.nodes.get(node.parent))) {
+          seed(node.parent);
         }
       }
-      for (const visited of path) floats.set(visited, inside);
-      if (!inside) for (const row of rows) seed(row);
     }
   }
 

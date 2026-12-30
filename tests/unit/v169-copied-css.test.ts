@@ -119,6 +119,39 @@ describe('V169-A08 a baseline row (C2)', () => {
     expect(rule(nodes, 'p').notes).toEqual([]);
     expect(rule(nodes, 'h').notes).toEqual([]);
   });
+
+  it('notes a nested frame whose line comes from a turned layer or a line', () => {
+    const nodes = (x: Nodes[string], y = item()): Nodes => ({
+      ...holder(base, { n: frameOf(box(0, 0, 60, 40), ['x', 'y'], layout()), z: item() }),
+      ...{ x, y },
+    });
+    const turn = { rotation: Math.PI };
+    expect(rule(nodes(item(turn)), 'n').notes).toEqual([
+      'the baseline of a turned layer (a page keeps the unturned one)',
+    ]);
+    expect(rule(nodes(line(box(0, 0, 30, 0), [0, 0, 1, 0])), 'n').notes).toEqual([
+      'the baseline of a line',
+    ]);
+    // Its second layer gives no line.
+    expect(rule(nodes(item(), item(turn)), 'n').notes).toEqual([]);
+  });
+
+  it('notes an instance of a component with auto layout, until U3', () => {
+    const NOTE = 'the baseline of an instance (a page takes that of its content)';
+    const nodes = (own: Values): Nodes => ({
+      ...holder(base, {
+        i: instance(box(0, 0, 40, 20), 'c'),
+        n: frameOf(box(0, 0, 60, 40), ['j'], layout()),
+        z: item(),
+      }),
+      j: instance(box(0, 0, 40, 20), 'c'),
+      c: container('symbol', box(300, 0, 40, 20), ['w'], own),
+      w: item(),
+    });
+    expect(rule(nodes(layout()), 'i').notes).toEqual([NOTE]);
+    expect(rule(nodes(layout()), 'n').notes).toEqual([NOTE]);
+    expect(rule(nodes({}), 'i').notes).toEqual([]);
+  });
 });
 
 describe('V169-A08 a baseline outside a box that clips (C2)', () => {

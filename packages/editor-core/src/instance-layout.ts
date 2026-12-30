@@ -151,15 +151,13 @@ function seeds(old: NodeV8, now: NodeV8): boolean {
 
 /**
  * The baseline rows above node `id` that it can move the line of (V169-B5, X2): those with a
- * participant that is the node or holds it. With `reached` only through frames with auto layout,
- * each in the flow of the next, as a layout of the node moves them.
+ * participant that is the node or holds it. A layout moves the lines of no other row: what it
+ * changes lies below a node that the instance changed, and the deepest frame is laid out first.
  */
-function* baselineRows(tree: WritableTree, id: string, reached: boolean): Generator<string> {
+function* baselineRows(tree: WritableTree, id: string): Generator<string> {
   for (let node = tree.node(id); node !== undefined;) {
     const parent = tree.node(node.parent);
-    const stands = node.visible && !isAbsolute(node);
-    if (reached && (!stands || autoLayoutOf(parent) === null)) return;
-    if (stands && isBaselineRow(parent)) yield node.parent;
+    if (node.visible && !isAbsolute(node) && isBaselineRow(parent)) yield node.parent;
     node = parent;
   }
 }
@@ -268,7 +266,7 @@ export function layoutStep(
     if (autoLayoutOf(now) !== null && !sameRoom(strokeRoom(old), strokeRoom(now))) {
       pending.add(old.id);
     }
-    for (const row of baselineRows(tree, old.id, false)) if (row !== root?.id) pending.add(row);
+    for (const row of baselineRows(tree, old.id)) if (row !== root?.id) pending.add(row);
     const parent = tree.node(old.parent);
     if (isGroup(parent)) {
       if (!samePlacement(old, now)) pending.add(old.parent);
@@ -291,7 +289,6 @@ export function layoutStep(
       const before = tree.node(id)!;
       if (autoLayoutOf(before) !== null) {
         layoutFrame(env, id);
-        for (const row of baselineRows(tree, id, true)) if (row !== root?.id) pending.add(row);
       } else refitGroup(tree, id);
       const after = tree.node(id)!;
       if (samePlacement(before, after) || after.parent === root?.id) continue;
