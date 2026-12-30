@@ -803,6 +803,13 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'property.layerValue': '레이어 속성 {name}',
   'property.reset': '속성 {name} 초기화',
   'property.layerReset': '레이어 속성 {name} 초기화',
+  // V-171: the switch on a nested instance, and the section an exposed one has on an instance.
+  'property.expose': '속성 노출',
+  'exposed.legend': '속성: {layer}',
+  'exposed.component': '컴포넌트: {layer}',
+  'exposed.variant': '배리언트 {name}: {layer}',
+  'exposed.value': '속성 {name}: {layer}',
+  'exposed.reset': '속성 {name} 초기화: {layer}',
 
   // Variants, instances and the layers of an instance.
   'variant.propertyName': '속성 {n} 이름',

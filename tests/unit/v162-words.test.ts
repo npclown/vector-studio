@@ -73,7 +73,7 @@ import {
   layerTypeName,
 } from '../../packages/ui/src/layer-model.js';
 import { refusalText } from '../../packages/ui/src/property-model.js';
-import { instanceLayers } from '../../packages/ui/src/variant-model.js';
+import { instanceLayers, overrideCommand } from '../../packages/ui/src/variant-model.js';
 import {
   batchButtonLabel,
   exportButtonLabel,
@@ -575,6 +575,9 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     const components = editorOn(withDigits(base()));
     // A value of a nested instance, which its own Reset clears.
     ok(components, propertyValueCommand('big', 'btn', 'b', false));
+    // V-171: the sections of an exposed button, and of an icon that shows a variant.
+    ok(components, { type: 'setInstanceExposed', ids: ['btn', 'ico'], exposed: true });
+    ok(components, overrideCommand('two', 'ico', { symbol: 'chipL' }));
     for (const [name, editor] of [
       ['components', components],
       ['shapes', layered()],
@@ -655,7 +658,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     ];
     const NOTICES = /^(?:import\.(?!button)|export\.svgWithoutBlur|boolean\.(?:failed|tooLarge))/u;
     const PARTS =
-      /^(?:panel|field|gaps|transform|fontSize|layer|mode|arc|line|constraint|boolean|path|autoLayout|placement|sizing|property|variant|instance|effects|layoutGrid|canvas|import|export)\./u;
+      /^(?:panel|field|gaps|transform|fontSize|layer|mode|arc|line|constraint|boolean|path|autoLayout|placement|sizing|property|exposed|variant|instance|effects|layoutGrid|canvas|import|export)\./u;
     const unread = Object.keys(EN_MESSAGES).filter(
       (key) => PARTS.test(key) && !NOTICES.test(key) && !read.has(key),
     );

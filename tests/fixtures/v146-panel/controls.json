@@ -2616,7 +2616,8 @@
       "legend": "Component properties",
       "controls": [
         "combobox \"Visible property\" = \"id:b\"",
-        "combobox \"Swap property\" = \"id:s\""
+        "combobox \"Swap property\" = \"id:s\"",
+        "checkbox \"Expose properties\" #expose-properties = false"
       ]
     },
     {
