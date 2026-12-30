@@ -9,7 +9,12 @@ import {
   type NodeV8,
 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
-import type { Command, Editor } from '../../packages/editor-core/src/index.js';
+import {
+  createEditor,
+  starExtension,
+  type Command,
+  type Editor,
+} from '../../packages/editor-core/src/index.js';
 import { REVISION_RULES, requiredRevision } from '../../packages/model/src/format-revision.js';
 import { parseDocumentAt } from '../../packages/model/src/parse.js';
 import {
@@ -152,7 +157,16 @@ describe('V165-A01 the key `exportSettings`', () => {
     for (const scale of [0, -1, 16.5, '2', null, Number.NaN]) {
       at([{ format: 'png' }, { format: 'png', scale }], '/1/scale');
     }
-    for (const suffix of ['x'.repeat(65), 'a\u0007', '\u007f', 'a\ud83d', '\ude00b', 2, null]) {
+    for (const suffix of [
+      'x'.repeat(65),
+      'a\u0007',
+      '\u001f',
+      '\u007f',
+      'a\ud83d',
+      '\ude00b',
+      2,
+      null,
+    ]) {
       at([{ format: 'png', suffix }], '/0/suffix');
     }
   });
@@ -250,6 +264,20 @@ describe('V165-A02 setExportSettings', () => {
       oneStep(editor, set(['r'], other));
       expect(rowsOf(editor, 'r')).toEqual(other);
     }
+  });
+
+  it('asks a custom node’s extension about the changed node', () => {
+    let accepts = true;
+    const { nodeTypes } = starExtension;
+    const type = { ...nodeTypes![0]!, validate: () => accepts };
+    const editor = createEditor({ extensions: [{ id: 'ext.star', nodeTypes: [type] }] });
+    const create = { type: 'createCustomNode', customType: 'ext.star' } as const;
+    const [k] = ok(editor, { ...create, frame: box(0, 0, 20, 20) }) as [string];
+    const [r] = ok(editor, { type: 'createRectangle', frame: box(0, 0, 9, 9) }) as [string];
+    oneStep(editor, set([k], OTHER));
+    expect(rowsOf(editor, k)).toEqual(OTHER);
+    accepts = false;
+    fails(editor, set([r, k], ROWS), 'document.invalid-custom-data', `/nodes/${k}/data`);
   });
 
   it('refuses what is no list of rows and no layer of the page, and changes nothing', () => {
@@ -423,7 +451,7 @@ describe('V165-A03 instances', () => {
   const document = docOf({
     icon: symbol({ dot: { fills: RED, ...rows() } }, rows()),
     button: symbol(
-      { ico: instance('icon', rows()), lab: rows() },
+      { ico: instance('icon', rows()), lab: { ...rows(), locked: true } },
       { frame: box(20, 0, 30, 30), ...rows() },
     ),
     card: symbol({ btn: instance('button', rows()) }, { frame: box(60, 0, 40, 40), ...rows() }),
