@@ -1,13 +1,18 @@
-import { overridePath, type DocumentV8 } from '@vector-studio/model';
+import { MAX_PREFERRED_VALUES, overridePath, type DocumentV8 } from '@vector-studio/model';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Editor } from '../../packages/editor-core/src/index.js';
 import { expandInstance, type Expansion } from '../../packages/editor-core/src/expansion.js';
+import { componentRows } from '../../packages/ui/src/component-model.js';
 import {
   exposeCommand,
+  MAX_PREFERRED,
+  preferCommand,
+  preferredRows,
   propertyControls,
   propertyValueCommand,
+  selectedComponent,
 } from '../../packages/ui/src/component-property-model.js';
 import { setInstanceFocus } from '../../packages/ui/src/instance-focus.js';
 import { EditorProvider, PropertySections, UiLocaleProvider } from '../../packages/ui/src/index.js';
@@ -25,12 +30,12 @@ import {
   oneStep,
 } from '../support/v122-nested.js';
 import { symbol } from '../support/v122-nested.js';
-import { base } from '../support/v122-properties.js';
+import { base, BUTTON } from '../support/v122-properties.js';
 import { variables } from '../support/v147-numbers.js';
 
 // V-171 contract (docs/plans/viz-v171-exposed-properties-preferred-values-contract.md), unit U2:
-// V171-A09 and A10, the switch "Expose properties" and the sections of exposed instances. Presses
-// are in tests/v171-exposed-preferred.
+// V171-A09 and A10, the switch "Expose properties" and the sections of exposed instances, and unit
+// U3: V171-A12 and A13, the preferred values. Presses are in tests/v171-exposed-preferred.
 
 const key = (...ids: string[]) => overridePath(ids);
 const EXPOSED = { exposed: true };
@@ -413,4 +418,155 @@ describe('V171-A10 the sections in the panel', () => {
       expect(names.filter((line, at) => names.indexOf(line) !== at)).toEqual([]);
     },
   );
+});
+
+/** The button's swap property with the preferred entries `preferred`. */
+const prefers = (preferred: readonly string[] | undefined, more: Parameters<typeof base>[0] = {}) =>
+  base({
+    ...more,
+    button: {
+      properties: BUTTON.map((entry) =>
+        entry.id === 's' && preferred !== undefined ? { ...entry, preferred } : entry,
+      ),
+    },
+  });
+const listOf = (document: DocumentV8, id = 'button') =>
+  document.nodes[id]?.type === 'symbol'
+    ? document.nodes[id].properties?.find((entry) => entry.id === 's')?.preferred
+    : undefined;
+
+describe('V171-A12 the list of a property', () => {
+  const rows = (document: DocumentV8) => componentRows(document, document.pages[0]!.id);
+  const shown = (document: DocumentV8) => {
+    const { preferred, other } = preferredRows(document, rows(document), listOf(document));
+    return [preferred.map(({ id }) => id), other.map(({ id }) => id)];
+  };
+
+  it('the preferred ones in their order, then the others in the order of the list', () => {
+    const all = rows(base()).map(({ id }) => id);
+    expect(all).toEqual(['chips', 'card', 'button', 'star', 'icon']);
+    expect(shown(prefers(undefined))).toEqual([[], all]);
+    expect(shown(prefers(['icon', 'chips']))).toEqual([
+      ['icon', 'chips'],
+      ['card', 'button', 'star'],
+    ]);
+    // A variant stands for its set, and the first of two entries counts.
+    expect(shown(prefers(['chipL', 'star', 'chips', 'chipS']))).toEqual([
+      ['chips', 'star'],
+      ['card', 'button', 'icon'],
+    ]);
+    // Entries without effect: no node, a layer and an instance.
+    expect(shown(prefers(['gone', 'label', 'one']))).toEqual([[], all]);
+    expect(shown(prefers([...all].reverse()))).toEqual([[...all].reverse(), []]);
+  });
+
+  it('a press appends or removes, and drops an entry without effect', () => {
+    const editor = editorOn(prefers(['gone', 'chipL', 'icon', 'chips']));
+    const press = (id: string) => {
+      const document = documentOf(editor);
+      const { preferred } = preferredRows(document, rows(document), listOf(document));
+      const component = selectedComponent(document, ['button'])!;
+      oneStep(editor, preferCommand(component, 's', preferred, id));
+      return listOf(documentOf(editor));
+    };
+    expect(press('star')).toEqual(['chips', 'icon', 'star']);
+    expect(press('icon')).toEqual(['chips', 'star']);
+    // A component can prefer itself.
+    expect(press('button')).toEqual(['chips', 'star', 'button']);
+    for (const id of ['chips', 'star']) press(id);
+    expect(press('button')).toBeUndefined();
+  });
+
+  it('the menu shows with a swap property alone, and holds as many as the document', () => {
+    expect(MAX_PREFERRED).toBe(MAX_PREFERRED_VALUES);
+    const editor = editorOn(prefers(['star']));
+    for (const [selection, count] of [
+      [['button'], 1],
+      [['chips'], 0],
+      [['chipS'], 0],
+      [['card'], 0],
+      [['one'], 0],
+      [['button', 'card'], 0],
+    ] as const) {
+      const found = markup(editor, selection).split('data-testid="component-property-preferred"');
+      expect(found.length - 1, selection.join()).toBe(count);
+    }
+    const menu = (locale: 'en' | 'ko') =>
+      menuOf(
+        markup(editor, ['button'], undefined, locale),
+        locale === 'en' ? 'Preferred values' : '선호 값',
+      );
+    expect(menu('en')).toEqual(['*None', 'Kind']);
+    expect(menu('ko')).toEqual(['*없음', 'Kind']);
+  });
+});
+
+/** The options of the menu `name`, a group as `[label, ...options]`, the chosen one with a star. */
+function menuOf(html: string, name: string) {
+  const select = new RegExp(`<select[^>]* aria-label="${name}".*?</select>`, 'u').exec(html)?.[0];
+  if (select === undefined) return null;
+  const items = (text: string) =>
+    [...text.matchAll(/<option([^>]*)>([^<]*)/gu)].map(
+      ([, state, label]) => `${state!.includes('selected') ? '*' : ''}${label!}`,
+    );
+  const [flat, ...groups] = select.split('<optgroup');
+  return [
+    ...items(flat!),
+    ...groups.map((group) => [/label="([^"]*)"/u.exec(group)![1]!, ...items(group)]),
+  ];
+}
+
+describe('V171-A13 the menu of a value', () => {
+  /** The property's menu in "Properties", in an exposed section and in "Layer properties". */
+  const menus = (document: DocumentV8, locale: 'en' | 'ko' = 'en') => {
+    const editor = editorOn(document);
+    ok(editor, { type: 'setInstanceExposed', ids: ['btn'], exposed: true });
+    const own = markup(editor, ['one'], undefined, locale);
+    const inner = markup(editor, ['big'], ['big', 'btn'], locale);
+    return locale === 'en'
+      ? [
+          menuOf(own, 'Property Kind'),
+          menuOf(inner, 'Property Kind of btn'),
+          menuOf(inner, 'Layer property Kind'),
+        ]
+      : [
+          menuOf(own, '속성 Kind'),
+          menuOf(inner, '속성 Kind: btn'),
+          menuOf(inner, '레이어 속성 Kind'),
+        ];
+  };
+  const three = (menu: unknown) => [menu, menu, menu];
+
+  it('is flat without a list, and with entries that have no effect', () => {
+    const today = ['chips', 'card', 'button', 'star', '*icon'];
+    expect(menus(prefers(undefined))).toEqual(three(today));
+    expect(menus(prefers(['gone', 'label']))).toEqual(three(today));
+  });
+
+  it('has the two groups, with the chosen component in its own', () => {
+    expect(menus(prefers(['star', 'chipL', 'gone', 'chips']))).toEqual(
+      three([
+        ['Preferred', 'star', 'chips'],
+        ['Other components', 'card', 'button', '*icon'],
+      ]),
+    );
+    expect(menus(prefers(['star', 'icon']), 'ko')).toEqual(
+      three([
+        ['선호', 'star', '*icon'],
+        ['다른 컴포넌트', 'chips', 'card', 'button'],
+      ]),
+    );
+    expect(menus(prefers(['icon', 'star', 'button', 'card', 'chips']))).toEqual(
+      three([['Preferred', '*icon', 'star', 'button', 'card', 'chips']]),
+    );
+  });
+
+  it('keeps "None" first where no layer follows the property', () => {
+    const document = prefers(['star'], { ico: { propertyRefs: { visible: 'b' } } });
+    expect(menuOf(markup(editorOn(document), ['one']), 'Property Kind')).toEqual([
+      '*None',
+      ['Preferred', 'star'],
+      ['Other components', 'chips', 'card', 'button', 'icon'],
+    ]);
+  });
 });

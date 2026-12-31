@@ -1,12 +1,20 @@
-import { useActivePage, type Command, type DocumentV8 } from '@vector-studio/react';
-import { useMemo, useRef } from 'react';
+import {
+  useActivePage,
+  type Command,
+  type ComponentProperty,
+  type DocumentV8,
+} from '@vector-studio/react';
+import { useMemo, useRef, useState } from 'react';
 import { componentRows } from './component-model.js';
 import {
   addDefinitionCommand,
   exposeCommand,
   layerReferences,
+  MAX_PREFERRED,
   moveDefinitionCommand,
   newReferenceCommand,
+  preferCommand,
+  preferredRows,
   PROPERTY_TYPES,
   propertyControls,
   propertyValueCommand,
@@ -30,7 +38,8 @@ import {
 } from './page-drag.js';
 import { usePageDrag, type PageDragView } from './use-page-drag.js';
 
-// V-122 contract, V122-U3 to U5 (U6): the component property sections of the property panel.
+// V-122 contract, V122-U3 to U5 (U6): the component property sections of the property panel. V-171
+// contract, section 7: the preferred values of an instance swap property.
 
 type Run = (command: Command) => boolean;
 /** One row of the list: the words and the button stand on the line of the name's text. */
@@ -74,6 +83,12 @@ function dragMarks(view: PageDragView | null, id: string, index: number, count: 
   };
 }
 
+/** The components of every page, as the component list names them (V101-L1). */
+function useComponentRows(document: DocumentV8) {
+  const activePage = useActivePage();
+  return useMemo(() => componentRows(document, activePage), [document, activePage]);
+}
+
 /** V122-U3: the properties of a selected component, set or variant. */
 export function DefinitionsSection({ document, selection, run }: Props) {
   const component = selectedComponent(document, selection);
@@ -83,18 +98,17 @@ export function DefinitionsSection({ document, selection, run }: Props) {
   );
 }
 
+type Component = NonNullable<ReturnType<typeof selectedComponent>>;
+
 function Definitions({
   document,
   component,
   run,
-}: Readonly<{
-  document: DocumentV8;
-  component: NonNullable<ReturnType<typeof selectedComponent>>;
-  run: Run;
-}>) {
+}: Readonly<{ document: DocumentV8; component: Component; run: Run }>) {
   const t = useMessages();
   const types = optionNames(useMessageTable(), 'property.type', PROPERTY_TYPES);
   const properties = component.properties ?? [];
+  const swaps = properties.filter((property) => property.type === 'instanceSwap');
   const movable = properties.length > 1;
   const rows = useRef<HTMLDivElement | null>(null);
   const move = (id: string, index: number | null) => {
@@ -162,6 +176,9 @@ function Definitions({
           );
         })}
       </div>
+      {swaps.length > 0 && (
+        <PreferredValues document={document} component={component} swaps={swaps} run={run} />
+      )}
       <Row>
         <Captioned caption={t('property.add')}>
           <select
@@ -188,10 +205,85 @@ function Definitions({
   );
 }
 
-// The values of a reference menu, apart from the property IDs, which are any text.
+// The values of a property menu, apart from the property IDs, which are any text.
 const NO_PROPERTY = 'none';
 const NEW_PROPERTY = 'new';
 const optionOf = (property: string) => `id:${property}`;
+
+/** V171-V1: eight rows of one line show, and the list scrolls to the others. */
+const PREFERRED_ROW_PX = 22;
+const PREFERRED_LIST_STYLE = {
+  maxHeight: 8 * PREFERRED_ROW_PX,
+  overflowY: 'auto',
+  marginBottom: 8,
+} as const;
+const PREFERRED_ROW_STYLE = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 4,
+  minHeight: PREFERRED_ROW_PX,
+} as const;
+
+/** V171-V1: a menu of the instance swap properties, and the components the chosen one prefers. */
+function PreferredValues({
+  document,
+  component,
+  swaps,
+  run,
+}: Readonly<{
+  document: DocumentV8;
+  component: Component;
+  swaps: readonly ComponentProperty[];
+  run: Run;
+}>) {
+  const t = useMessages();
+  const components = useComponentRows(document);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const property = swaps.find(({ id }) => id === chosen);
+  // An undo of the property's removal does not bring the choice back.
+  if (chosen !== null && property === undefined) setChosen(null);
+  const { preferred, other } = preferredRows(document, components, property?.preferred);
+  return (
+    <>
+      <Row>
+        <Choice
+          label={t('property.preferred')}
+          caption={t('property.preferred')}
+          testId="component-property-preferred"
+          value={property === undefined ? NO_PROPERTY : optionOf(property.id)}
+          options={[NO_PROPERTY, ...swaps.map(({ id }) => optionOf(id))]}
+          names={{
+            [NO_PROPERTY]: t('field.none'),
+            ...Object.fromEntries(swaps.map(({ id, name }) => [optionOf(id), name])),
+          }}
+          onChange={(option) =>
+            setChosen(swaps.find(({ id }) => optionOf(id) === option)?.id ?? null)
+          }
+        />
+      </Row>
+      {property !== undefined && (
+        <div data-testid="component-property-preferred-list" style={PREFERRED_LIST_STYLE}>
+          {[...preferred, ...other].map(({ id, label }, index) => {
+            const checked = index < preferred.length;
+            return (
+              <label key={id} style={PREFERRED_ROW_STYLE}>
+                <input
+                  type="checkbox"
+                  aria-label={t('property.prefer', { component: label, name: property.name })}
+                  checked={checked}
+                  disabled={!checked && preferred.length >= MAX_PREFERRED}
+                  style={{ flex: 'none' }}
+                  onChange={() => void run(preferCommand(component, property.id, preferred, id))}
+                />
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{label}</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
 
 /** V122-U4: the properties that a selected layer of a component follows. */
 export function ReferencesSection({ document, selection, run }: Props) {
@@ -335,8 +427,7 @@ function ValueControl({
   set: (value: string | boolean | { symbol: string }) => boolean;
 }) {
   const t = useMessages();
-  const activePage = useActivePage();
-  const components = useMemo(() => componentRows(document, activePage), [document, activePage]);
+  const components = useComponentRows(document);
   if (control.type === 'text') {
     return (
       <TextField
@@ -363,13 +454,20 @@ function ValueControl({
       </label>
     );
   }
+  // V171-V2: a list without a component of the document leaves the menu flat.
+  const { preferred, other } = preferredRows(document, components, control.preferred);
+  const idsOf = (rows: typeof components) => rows.map((row) => row.id);
+  const groups = [
+    { label: t('property.group.preferred'), options: idsOf(preferred) },
+    { label: t('property.group.others'), options: idsOf(other) },
+  ];
   return (
     <Choice
       label={label}
       caption={control.name}
       value={control.value}
       none={t('field.none')}
-      options={components.map((row) => row.id)}
+      {...(preferred.length === 0 ? { options: idsOf(other) } : { options: [], groups })}
       names={Object.fromEntries(components.map((row) => [row.id, row.label]))}
       onChange={(symbol) => void set({ symbol })}
     />

@@ -808,6 +808,11 @@ export const EN_WORDS = {
   'exposed.variant': 'Variant {name} of {layer}',
   'exposed.value': 'Property {name} of {layer}',
   'exposed.reset': 'Reset property {name} of {layer}',
+  // V-171: the components that suit an instance swap property.
+  'property.preferred': 'Preferred values',
+  'property.prefer': 'Prefer {component} for {name}',
+  'property.group.preferred': 'Preferred',
+  'property.group.others': 'Other components',
 
   // Variants, instances and the layers of an instance.
   'variant.propertyName': 'Property {n} name',
