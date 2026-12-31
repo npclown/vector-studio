@@ -1483,7 +1483,11 @@ function pastedNodes(
   };
   const written = (id: string) => (Object.hasOwn(fragment.nodes, id) ? shown(id) : undefined);
   const at = variableModes(written, documentModes(document)(target) ?? variables.mode);
-  return { nodeAt: Object.assign(shown, { modes: { variables, at } }), placed, modeOf };
+  const copies = {
+    has: (source: string) => Object.hasOwn(fragment.nodes, source),
+    original: nodeAt,
+  };
+  return { nodeAt: Object.assign(shown, { modes: { variables, at }, copies }), placed, modeOf };
 }
 
 /**

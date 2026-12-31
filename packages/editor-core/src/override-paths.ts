@@ -84,6 +84,11 @@ export type NodeAt = ((id: string, source?: string) => NodeV8 | undefined) &
       variables: VariableSet;
       at(id: string): string | undefined;
     }>;
+    /**
+     * For a paste: whether it copies component `source`, and the nodes of the document's own, which
+     * a component that is not copied keeps showing (V122-C5).
+     */
+    copies?: Readonly<{ has(source: string): boolean; original: NodeAt }>;
   }>;
 
 const NONE: ReadonlyMap<string, OverrideMaps> = new Map();
@@ -293,12 +298,17 @@ export function layerAt(
   const variables = nodeAt.modes?.variables;
   let holder = instance;
   let place = nodeAt.modes?.at(instance.id);
+  const { copies } = nodeAt;
+  // The instances on the way as stored, and whether the copy of the component of each is shown.
+  const holders = [instance];
+  const copied = [copies?.has(instance.symbol) === true];
   for (const [index, id] of ids.entries()) {
-    const stored = nodeAt(id, holder.symbol);
-    if (stored === undefined || !holds(nodeAt, holder.symbol, id)) return null;
+    const from = copies?.has(holder.symbol) === true && !copied[index] ? copies.original : nodeAt;
+    const stored = from(id, holder.symbol);
+    if (stored === undefined || !holds(from, holder.symbol, id)) return null;
     if (variables !== undefined) {
-      const root = rootMode(holder, nodeAt(holder.symbol), place);
-      place = layerMode(nodeAt, holder.symbol, stored, root);
+      const root = rootMode(holder, from(holder.symbol), place);
+      place = layerMode(from, holder.symbol, stored, root);
     }
     const mode = place;
     const node = shownLayer(stored, variables, mode);
@@ -313,6 +323,12 @@ export function layerAt(
     }
     if (node.type !== 'instance') return null;
     const props = shownProps(bound, own(holder.overrides, id));
+    if (copies !== undefined && stored.type === 'instance') {
+      const by = storerOf(holders, ids.slice(0, index + 1), node, bound);
+      holders.push(stored);
+      const named = by === 0 || copied[by - 1]!;
+      copied.push(named && copies.has(props?.symbol ?? node.symbol));
+    }
     holder = foldInto(node, props, mapsBelow(holder).get(id), nodeAt);
   }
   return null;
@@ -708,15 +724,28 @@ function referrer(nodeAt: NodeAt, instance: InstanceNodeV8, ids: readonly string
     if (holder?.type !== 'instance') return ids.length;
     holders.push(holder);
   }
+  const layer = layerAt(nodeAt, instance, ids);
+  return storerOf(holders, ids, layer?.node, layer?.bound ?? null);
+}
+
+/**
+ * `referrer` of the nested instance `node`, on which `bound` is set: `holders` are the instances
+ * on the way to it as stored, the outermost first.
+ */
+function storerOf(
+  holders: readonly InstanceNodeV8[],
+  ids: readonly string[],
+  node: NodeV8 | undefined,
+  bound: BoundFields | null,
+): number {
   const overriding = holders.findIndex(
     (holder, above) => own(holder.overrides, overridePath(ids.slice(above)))?.symbol !== undefined,
   );
   if (overriding >= 0) return overriding;
   // V122-P4: without an override, the property value of the instance directly above, which the
   // outermost instance that stores one gives.
-  const layer = layerAt(nodeAt, instance, ids);
-  if (layer?.bound?.props.symbol === undefined || layer.node.type !== 'instance') return ids.length;
-  const property = layer.node.propertyRefs!.symbol!;
+  if (bound?.props.symbol === undefined || node?.type !== 'instance') return ids.length;
+  const property = node.propertyRefs!.symbol!;
   return holders.findIndex((holder, above) =>
     Object.hasOwn(valuesAt(holder, ids.slice(above, -1)) ?? {}, property),
   );
@@ -791,5 +820,6 @@ export function nodesOf(document: DocumentV8): NodeAt {
 export function inMode(nodeAt: NodeAt, mode: string | undefined): NodeAt {
   if (nodeAt.modes === undefined) return nodeAt;
   const placed = (id: string, source?: string) => nodeAt(id, source);
-  return Object.assign(placed, { modes: { ...nodeAt.modes, at: () => mode } });
+  const { modes, copies } = nodeAt;
+  return Object.assign(placed, { modes: { ...modes, at: () => mode }, ...(copies && { copies }) });
 }

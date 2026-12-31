@@ -596,6 +596,111 @@ describe('V172-A08 K1 under a variable mode', () => {
     }
   });
 
+  it('a linked component keeps its own nested one, also beside a copy of that', () => {
+    const given = (size: number): Loose[] => [
+      ...nodes(size, true),
+      symbol('case', box(500, 0, 100, 80), ['nest']),
+      instance('nest', 'case', 'card', box(0, 0, 100, 80)),
+      instance('three', 'in', 'case', box(0, 0, 100, 80), {
+        overrides: {
+          [overridePath(['nest', 'btn'])]: { symbol: 'other' },
+          [overridePath(['nest', 'btn', 'text2'])]: { typography: { size } },
+        },
+      }),
+    ];
+    const both = (size: number) =>
+      given(size).map((node) =>
+        node.id === 'in' ? { ...node, children: ['two', 'three'] } : node,
+      );
+    const far = overridePath(['nest', 'btn', 'label']);
+    for (const size of [10, 20, 30]) {
+      const source = editorOn(loaded(both(size), [], TOKENS));
+      ok(source, { type: 'copy', ids: ['button', 'two', 'three'] });
+      const text = source.query({ type: 'clipboard' }) as string;
+      const target = editorOn(loaded(both(31), [], type(10, 30)));
+      step(target, { type: 'deleteNodes', ids: ['other'] });
+      ok(target, { type: 'setSelection', ids: ['in'] });
+      const made = step(target, { type: 'paste', text }).map((id) => at(target, id));
+      const now = (symbol: string) =>
+        (made.find((node) => node.type === 'instance' && node.symbol === symbol) as InstanceNodeV8)
+          .overrides;
+      // The document's button is shown, where the label is 30.
+      expect(now('card')).toEqual(size === 30 ? undefined : kept(size));
+      expect(now('case')).toEqual(size === 30 ? undefined : records({ [far]: { size } }).overrides);
+      saves(target);
+    }
+  });
+
+  it('a component that the copied instance names itself is the copy', () => {
+    // `two` shows a copied button in place of `plain`, and in it the missing one.
+    for (const size of [10, 20, 30]) {
+      const given = [
+        ...nodes(size, true).filter(({ id }) => id !== 'btn' && id !== 'card' && id !== 'two'),
+        symbol('mid', box(500, 0, 100, 40), ['slot']),
+        instance('slot', 'mid', 'button', box(0, 0, 100, 40)),
+        symbol('plain', box(700, 0, 100, 40), []),
+        symbol('card', box(200, 0, 100, 80), ['btn']),
+        instance('btn', 'card', 'plain', box(0, 40, 100, 40)),
+        instance('two', 'in', 'card', box(0, 0, 100, 80), {
+          overrides: {
+            btn: { symbol: 'mid' },
+            [overridePath(['btn', 'slot'])]: { symbol: 'other' },
+            [overridePath(['btn', 'slot', 'text2'])]: { typography: { size } },
+          },
+        }),
+      ];
+      const source = editorOn(loaded(given, [], TOKENS));
+      ok(source, { type: 'copy', ids: ['button', 'mid', 'two'] });
+      const text = source.query({ type: 'clipboard' }) as string;
+      const target = editorOn(loaded(given, [], type(10, 30)));
+      step(target, { type: 'deleteNodes', ids: ['other'] });
+      ok(target, { type: 'setSelection', ids: ['in'] });
+      const made = step(target, { type: 'paste', text }).map((id) => at(target, id));
+      const two = made.find((node) => node.type === 'instance')!;
+      const records2 = Object.values(overridesOf(target, two.id)!).filter((one) => one.typography);
+      // The copies bring their own variable, which is 20 here.
+      expect(records2).toEqual(size === 20 ? [] : [{ typography: { size } }]);
+      saves(target);
+    }
+  });
+
+  it('an instance detached inside a detached one leaves the mode around it', () => {
+    const modes = [...TOKENS.modes, { id: 'large', name: 'Large' }];
+    const values = { compact: 10, comfy: 20, large: 40 };
+    for (const size of [10, 20]) {
+      const base = nodes(size, true).filter(({ id }) => id !== 'in' && id !== 'two');
+      const source = editorOn(
+        loaded(
+          [
+            ...base,
+            symbol('wrap', box(500, 0, 100, 80), ['nest']),
+            instance('nest', 'wrap', 'card', box(0, 0, 100, 80), { variableMode: 'large' }),
+            symbol('outer', box(700, 0, 100, 80), ['mid'], comfy),
+            instance('mid', 'outer', 'wrap', box(0, 0, 100, 80), { variableMode: 'large' }),
+            instance('two', 'p1', 'outer', box(200, 100, 100, 80), {
+              overrides: {
+                [overridePath(['mid', 'nest', 'btn'])]: { symbol: 'other' },
+                [overridePath(['mid', 'nest', 'btn', 'text2'])]: { typography: { size } },
+              },
+            }),
+          ],
+          [],
+          { ...TOKENS, modes, items: [{ ...numberOf('type', 10, 20), values }] },
+        ),
+      );
+      ok(source, { type: 'copy', ids: ['two'] });
+      const text = source.query({ type: 'clipboard' }) as string;
+      const known = base.filter(({ id }) => id !== 'other' && id !== 'text2');
+      const target = editorOn(loaded(known, [], type(10, 20)));
+      const before = doc(target).nodes;
+      step(target, { type: 'paste', text });
+      const added = Object.values(doc(target).nodes).filter(({ id }) => !(id in before));
+      const inner = added.find((node) => node.type === 'instance')!;
+      expect(overridesOf(target, inner.id)).toEqual(left(size));
+      saves(target);
+    }
+  });
+
   it('a mode that the target lacks goes, and the place decides', () => {
     const named = (mode: string) => ({
       ...TOKENS,
