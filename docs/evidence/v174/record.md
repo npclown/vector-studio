@@ -13,16 +13,17 @@ Linux container, 4 cores, no GPU. Written on main at 61158d12 and synced with 93
 | `tests/unit/v174-picking.test.ts` | A04, A05, E1 | 36 passed |
 | `tests/unit/v174-readers.test.ts` | A06 | 17 passed (head) |
 | `tests/unit/v174-exports.test.ts` | A07 | 10 passed |
-| `tests/unit/v174-commands.test.ts` | A09, the half of U1 | 60 passed (head) |
+| `tests/unit/v174-commands.test.ts` | A09, the half of U1 | 63 passed (head) |
 | `tests/unit/v174-random.test.ts` (4,000 random commands on nested sections; after each one the document parses and its drawing is the oracle's) | A09, K2 | 2 passed |
 | `tests/v30-export/v174-sections.spec.ts`, headless, page and section at 1x and 2x | A07, PNG | 2 passed, no pixel differs (head) |
 | 22 faults put into the engine one at a time, before one line of `marqueeHits` was simplified | A01 to A09 | 21 make tests fail, the parser's parent check with a build of `model`; the other showed a condition of `marqueeHits` that did nothing, now removed |
-| `pnpm test:unit`, Node 24.22.1 (head) | A16, A19 | 13,865 passed, 20 skipped |
+| `pnpm test:unit`, Node 24.22.1 (head) | A16, A19 | 13,865 passed, 20 skipped; the three clipboard tests added since pass alone |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build`, Node 24.22.1 (head) | A16, A19 | passed |
 | `/mnt/project-files/v174/a18-old-build.mjs`, this build against main at 61158d12, headless | A18 | passed: the old build names a newer version, offers no discard and leaves the stored text untouched; without the sections the stamp is gone and it opens the file |
-| headless on the software renderer: `test:m8-next-host`, `test:v39-styles`, `test:v48-layer-drag`, `test:v165-export-settings`, `test:v155-outline-view`, `test:v84-clip-content`, `test:v121-newer-documents`, `test:v95-drag-inside-selected`, `test:v37-next-host` | A16 | 18, 14, 11 (1 skipped), 11, 8, 5, 4, 2 and 1 passed |
+| headless on the software renderer, before one line of `marqueeHits` was simplified and before the change of zoom to fit: `test:m8-next-host`, `test:v39-styles`, `test:v48-layer-drag`, `test:v165-export-settings`, `test:v155-outline-view`, `test:v84-clip-content`, `test:v121-newer-documents`, `test:v95-drag-inside-selected`, `test:v37-next-host` | A16 | 18, 14, 11 (1 skipped), 11, 8, 5, 4, 2 and 1 passed |
 | `test:v30-export`, headless, the files of V-71, V-72 and V-174 | A16 | 60 passed. A run of all 133 tests was cut off by a time limit at the 77th. Six blur tests of `v45-effects` failed in it: the software canvas is over their limits, and the base commit fails the same six with the same numbers |
 | `pnpm test:headed --tier 2` and the headed suites of the areas touched, main PC | A16 | NOT RUN yet: the cloud has no GPU; ordered for the main PC |
+| the clipboard tests of `m2` and `m6b`, `test:v122-nested-instances`, `test:v156-layer-commands`, `test:v157-paste-tables`, `test:v104-copy-as`, V160-A6 | A16 | NOT RUN: they use the system clipboard and wait for the user's yes. The reading of copied sections is covered by unit tests |
 
 ### Readers of a page's children (V174-T1)
 
@@ -65,3 +66,5 @@ Every place in `editor-core` that asks for a page by a node's parent, or reads t
 ### Review
 
 The independent code review at dd4db3c was READY WITH FOLLOW-UPS, with no blocking finding. It compared layers in sections with the same layers on the page over about 1,500 pointer positions and 14 commands, a section with an open frame over 38 commands on 70 documents, and ran random pointer sessions of 40 steps; none crashed or stored an invalid document. Applied: zoom to fit counts what hangs out of a section; this record names revisions, the headed run and the right reader (`distributeNodes`); tests for a refused binding, the path of K1's refusal and an instance made in a section. The refusal orders, K3's wording and U2's two commands are disclosed above.
+
+A second review looked at the change of zoom to fit and at the clipboard's reading (before the last commit of tests): READY WITH FOLLOW-UPS, no defect in the code. It showed by faults that no test held the page place of a copy out of a section, nor zoom to fit in a section in a section; both are tested now.

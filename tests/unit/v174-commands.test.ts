@@ -1,11 +1,16 @@
-import { serializeDocument, validateDocument, type DocumentV8 } from '@vector-studio/model';
+import {
+  serializeDocument,
+  validateDocument,
+  type DocumentV8,
+  type SectionNode,
+} from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import type { Command, Editor } from '../../packages/editor-core/src/index.js';
 import { boundsOf } from '../../packages/editor-core/src/hit-test.js';
 import { documentOf, fails, nodeOf, ok, oneStep, symbol } from '../support/v122-nested.js';
 import { box, fill, pathSpec, shadow, stroke } from '../support/v129-documents.js';
 import { press, select } from '../support/v145-input.js';
-import { BLUE, documentWith, frame, rect } from '../support/v153-colours.js';
+import { BLUE, documentWith, frame, RED, rect } from '../support/v153-colours.js';
 import { drawing } from '../support/v129-oracle.js';
 import {
   expectOracle,
@@ -268,6 +273,82 @@ describe('V174-A09 the clipboard (C4, C5)', () => {
     expect(nodeOf(editor, root!)).toMatchObject({ type: 'section', parent: 'page-1' });
     expect(sections(editor)).toBe(4);
     expectOracle(documentOf(editor));
+  });
+
+  it('into another file it brings the styles and variables it is bound to (V-157)', () => {
+    const red = [{ ...fill(0), paint: RED }];
+    const from = studioEditor(
+      documentWith({
+        area: section(
+          {
+            in: section({ dot: rect() }, { fills: red, bindings: { fill: { variable: 'ink' } } }),
+          },
+          { fills: red, bindings: { fill: { style: 'brand' } }, locked: true },
+        ),
+      }),
+    );
+    ok(from, { type: 'copy', ids: ['area'] });
+    const text = from.query({ type: 'clipboard' })!;
+    const empty = {
+      ...{ schemaVersion: 8, id: 'other', nodes: {} },
+      pages: [{ id: 'page-1', name: 'Page 1', children: [] }],
+    } as unknown as DocumentV8;
+    const into = studioEditor(empty);
+    const [root] = oneStep(into, { type: 'paste', text });
+    const pasted = documentOf(into);
+    expect(validateDocument(JSON.parse(serializeDocument(pasted))).ok).toBe(true);
+    const [style] = pasted.colorStyles!;
+    const [variable] = pasted.variables!.items;
+    expect([style!.name, variable!.name]).toEqual(['Brand', 'Ink']);
+    const outer = nodeOf(into, root!);
+    expect(outer).toMatchObject({ type: 'section', bindings: { fill: { style: style!.id } } });
+    const inner = nodeOf(into, (outer as SectionNode).children[0]!);
+    expect(inner).toMatchObject({
+      ...{ type: 'section', parent: root, bindings: { fill: { variable: variable!.id } } },
+    });
+    expectOracle(pasted);
+  });
+
+  it('a pasted text with a section that has a wrong value is refused whole', () => {
+    const editor = copied('outer');
+    const text = editor.query({ type: 'clipboard' })!;
+    const cut = text.indexOf('\n');
+    const wrong: Record<string, unknown> = {
+      ...{ opacity: 0.5, rotation: 1, blendMode: 'normal', clipContent: true, layout: {} },
+      ...{ effects: [shadow()], bindings: { opacity: { variable: 'see' } } },
+    };
+    for (const [key, value] of Object.entries(wrong)) {
+      const held = JSON.parse(text.slice(cut)) as { nodes: Record<string, { type: string }> };
+      for (const node of Object.values(held.nodes)) {
+        if (node.type === 'section') Object.assign(node, { [key]: value });
+      }
+      const before = documentOf(editor);
+      const result = editor.execute({
+        type: 'paste',
+        text: `${text.slice(0, cut)}\n${JSON.stringify(held)}`,
+      });
+      expect(result, key).toMatchObject({ ok: false, code: 'document.invalid-field' });
+      expect(result.ok ? '' : result.path, key).toMatch(new RegExp(`^/nodes/[^/]+/${key}`, 'u'));
+      expect(documentOf(editor)).toBe(before);
+    }
+  });
+
+  it('a copy out of a section lands at its page place, in this file and in another', () => {
+    const other = () => studioEditor(documentWith({ alone: rect() }));
+    for (const id of ['inner', 'dot', 'card']) {
+      const from = copied(id);
+      const source = documentOf(from);
+      const text = from.query({ type: 'clipboard' })!;
+      for (const into of [from, other()]) {
+        const [root] = ok(into, { type: 'paste', text });
+        expect(nodeOf(into, root!).parent).toBe('page-1');
+        expect(boundsOf(documentOf(into), [root!]), id).toEqual(boundsOf(source, [id]));
+        const held = nodeOf(into, root!);
+        if (held.type !== 'section') continue;
+        const [leaf] = held.children;
+        expect(boundsOf(documentOf(into), [leaf!])).toEqual(boundsOf(source, ['leaf']));
+      }
+    }
   });
 
   it('no paste gives a section a frame as its parent', () => {

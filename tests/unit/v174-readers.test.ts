@@ -155,6 +155,16 @@ describe('V174-A06 the walks (D4)', () => {
     };
     expect(right({})).toBe(740);
     expect(right({ dot: { visible: false } })).toBe(700);
+    // From a section in a section, and nothing of a hidden one.
+    const far = { leaf: box(400, 10, 50, 50) };
+    expect(right(far)).toBe(950);
+    expect(right({ ...far, inner: { visible: false } })).toBe(740);
+    expect(right({ ...far, outer: { visible: false } })).toBe(50);
+    const empty = studioEditor(documentWith({ area: section({}, { visible: false }) }));
+    ok(empty, { type: 'setViewportSize', width: 1000, height: 800 });
+    const before = empty.query({ type: 'viewport' });
+    ok(empty, { type: 'zoomTo', target: 'fit' });
+    expect(empty.query({ type: 'viewport' })).toEqual(before);
   });
 
   it('is on its page, and so is its content', () => {
