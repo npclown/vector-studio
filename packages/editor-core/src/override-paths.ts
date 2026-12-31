@@ -85,8 +85,9 @@ export type NodeAt = ((id: string, source?: string) => NodeV8 | undefined) &
       at(id: string): string | undefined;
     }>;
     /**
-     * For a paste: whether it copies component `source`, and the nodes of the document's own, which
-     * a component that is not copied keeps showing (V122-C5).
+     * For a paste: whether it copies component `source`, and the nodes as the clipboard has them,
+     * which stand for the document's own: a component that is not copied keeps showing those
+     * (V122-C5).
      */
     copies?: Readonly<{ has(source: string): boolean; original: NodeAt }>;
   }>;
@@ -531,13 +532,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * has anyway, is dropped, and of a typography what V172-C2 does not store. A key further down moves
  * when its first layer below `at` moves to an instance that shows the same component, and is
  * dropped otherwise. The property values stored for the instance at `at`, and for each nested
- * instance whose key moves, go to the properties of the component shown now (V122-P7).
+ * instance whose key moves, go to the properties of the component shown now (V122-P7). In a
+ * component of `gone`, which a later turn removes, no value is compared: the copy never shows it.
  */
 export function carryKeys(
   nodeAt: NodeAt,
   before: InstanceNodeV8,
   after: InstanceNodeV8,
   at: readonly string[],
+  gone: (source: string) => boolean = () => false,
 ): InstanceNodeV8 {
   const from = shownSource(nodeAt, before, at);
   // What `after` stores below `at` does not say which component `at` shows.
@@ -579,12 +582,16 @@ export function carryKeys(
     }
     const moved = [...place, ...tail];
     const layer = layerAt(nodeAt, current(), moved);
+    const passing = layer !== null && gone(layer.holder.symbol);
     const name = overridePath(moved);
     const runs = own(textOverrides, key);
     // A longer key that names nothing stays one that names nothing (V122-K3).
     if (runs !== undefined) {
       const shown = layer === null ? undefined : layerRuns(layer);
-      if (shown === undefined || (shown !== null && !sameRuns(shown, layer!.followed(runs.runs)))) {
+      if (
+        shown === undefined ||
+        (shown !== null && (passing || !sameRuns(shown, layer!.followed(runs.runs))))
+      ) {
         text.set(name, runs);
       }
     }
@@ -595,7 +602,7 @@ export function carryKeys(
       if (!Object.hasOwn(override, field)) continue;
       if (
         layer !== null &&
-        (!applies(field, layer) || same(override[field], layerValue(layer, field)))
+        (!applies(field, layer) || (!passing && same(override[field], layerValue(layer, field))))
       ) {
         continue;
       }
@@ -615,7 +622,10 @@ export function carryKeys(
     if (typography !== undefined) {
       // V172-K1: over the words this key carries, which are in place by now.
       const shown = layer && typographyAt(layerAt(nodeAt, current(), moved)!);
-      const next = layer === null ? typography : shown && storedTypography(typography, shown);
+      const next =
+        layer === null || (passing && shown !== null)
+          ? typography
+          : shown && storedTypography(typography, shown);
       if (next) kept.typography = next;
     }
     if (Object.keys(kept).length > 0) props.set(name, kept);
@@ -632,6 +642,7 @@ export function carryShown(
   nodeAt: NodeAt,
   before: InstanceNodeV8,
   after: InstanceNodeV8,
+  gone?: (source: string) => boolean,
 ): InstanceNodeV8 {
   const places = new Map<string, readonly string[]>();
   const { textOverrides, overrides = {} } = after;
@@ -648,7 +659,7 @@ export function carryShown(
     }
   }
   let next = after;
-  for (const at of places.values()) next = carryKeys(nodeAt, before, next, at);
+  for (const at of places.values()) next = carryKeys(nodeAt, before, next, at, gone);
   return next;
 }
 
@@ -700,7 +711,7 @@ export function withoutReferences(
       const values = Object.entries(valuesAt(next, at)!).filter(([id]) => id !== property);
       without = withValuesAt(next, at, sortedValues(values));
     }
-    next = carryShown(nodeAt, next, without);
+    next = carryShown(nodeAt, next, without, gone);
   }
   return next;
 }

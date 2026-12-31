@@ -701,6 +701,70 @@ describe('V172-A08 K1 under a variable mode', () => {
     }
   });
 
+  it('two missing components, one shown in the other', () => {
+    const label = (id: string, parent: string, more: object): Loose => ({
+      ...text(id, parent, box(10, 10, 50, 20), 'Label', {
+        ...{ opacity: 0.5, runs: [run('Label', { size: 10 })] },
+        ...more,
+      }),
+      name: 'label',
+    });
+    const nested = (id: string, parent: string, of: string): Loose => ({
+      ...instance(id, parent, of, box(0, 0, 100, 40)),
+      name: 'inner',
+    });
+    const given = (opacity: number, size: number, words: boolean): Loose[] => [
+      symbol('plain', box(0, 0, 100, 40), ['tp']),
+      label('tp', 'plain', {}),
+      symbol('lost0', box(150, 0, 100, 40), ['tl']),
+      label('tl', 'lost0', boundBy({ fontSize: 'type', opacity: 'dim' })),
+      symbol('card', box(300, 0, 100, 40), ['sc']),
+      nested('sc', 'card', 'plain'),
+      symbol('lost1', box(450, 0, 100, 40), ['sl']),
+      nested('sl', 'lost1', 'plain'),
+      symbol('case', box(600, 0, 100, 40), ['sk']),
+      instance('sk', 'case', 'card', box(0, 0, 100, 40)),
+      frame('in', 'p1', box(0, 300, 200, 200), [], comfy),
+      instance('two', 'p1', 'case', box(0, 100, 100, 40), {
+        overrides: {
+          sk: { symbol: 'lost1' },
+          [overridePath(['sk', 'sl'])]: { symbol: 'lost0' },
+          [overridePath(['sk', 'sl', 'tl'])]: { opacity, typography: { size } },
+        },
+        textOverrides: words
+          ? { [overridePath(['sk', 'sl', 'tl'])]: { runs: [run('Label', { size: 20 })] } }
+          : {},
+      }),
+    ];
+    const tokens = variables([numberOf('type', 10, 20), numberOf('dim', 0.5, 0.6)]);
+    // 0.6 and 20 are what `lost0` shows in the frame, 0.5 what `plain` does.
+    for (const [opacity, size, words] of [
+      [0.6, 31, true],
+      [0.5, 31, true],
+      [0.65, 20, true],
+      [0.6, 10, true],
+      [0.6, 20, false],
+      [0.6, 10, false],
+    ] as const) {
+      const editor = editorOn(loaded(given(opacity, size, words), [], tokens));
+      ok(editor, { type: 'copy', ids: ['two'] });
+      step(editor, { type: 'deleteNodes', ids: ['lost1', 'lost0'] });
+      ok(editor, { type: 'setSelection', ids: ['in'] });
+      const [copy] = step(editor, { type: 'paste' });
+      const key = overridePath(['sk', 'sc', 'tp']);
+      const copied = at(editor, copy!) as InstanceNodeV8;
+      // The words of size 20 are kept too, so a record of 20 says nothing over them.
+      const runs = { runs: [run('Label', { size: 20 })] };
+      expect(copied.textOverrides).toEqual(words ? { [key]: runs } : {});
+      const over = {
+        ...(opacity === 0.5 ? {} : { opacity }),
+        ...(size === (words ? 20 : 10) ? {} : { typography: { size } }),
+      };
+      expect(copied.overrides).toEqual({ [key]: over });
+      saves(editor);
+    }
+  });
+
   it('a mode that the target lacks goes, and the place decides', () => {
     const named = (mode: string) => ({
       ...TOKENS,
