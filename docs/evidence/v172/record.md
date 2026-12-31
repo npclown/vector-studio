@@ -123,7 +123,7 @@ Screenshots of the new browser test: [size and weight](u3-size-and-weight.png), 
 
 What differs from the contract as approved is in its section 12: a locked instance keeps the group in use, two of W1's words and the source of a third, and the reset button's `aria-disabled`. `FontField` no longer needs a text being edited around it, so its handler for leaving that edit is optional.
 
-Headed Chrome and Edge: NOT RUN, since the cloud has no headed browser or GPU; they run on the main PC through the coordinator.
+Headed Chrome and Edge do not run in the cloud; their results are under "Main PC" below.
 
 ### Review
 
@@ -132,3 +132,30 @@ The independent code review at 1ccb297 was READY WITH FOLLOW-UPS, with no blocki
 ### Hand check
 
 The steps are in Korean in the project's files (`v172/hand-checks-ko.md`, A14). They were followed once from an empty canvas in the cloud's headless browser, except the start of a new file. The person's own check is open.
+
+### Main PC
+
+Headed Chrome and Edge at 2a21da87, fresh clone, 2026-12-31 13:11 to 13:35 KST: 556 of 556 passed, with no failure and no repeat.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v172-instance-typography` | 4 | 4 |
+| `test:v146-panel-layout` | 14 | 14 |
+| `test:v162-theme`, "Korean fits" among them | 122 | 122 |
+| `test:v62-panel-names` | 5 | 5 |
+| `test:v150-label-drag` | 27 | 27 |
+| `test:v164-field-keys` | 42 | 42 |
+| `test:v69-font-list` | 17 | 17 |
+| `test:v152-spacing-units` | 6 | 6 |
+| `test:v37-next-host` | 1 | 1 |
+| `test:v122-component-properties` | 2 | 2 |
+| `test:v124-instance-layout` | 2 | 2 |
+| `test:v39-styles` | 14 | 14 |
+| `test:v121-newer-documents` | 4 | 4 |
+| `test:m8-next-host`, with the baseline | 18 | 18 |
+
+Differences from the committed setup: port 4196 (V-162, V-37 and V-121 on their own ports), `--trace off`, and the geometry WASM copied from the main checkout. The PC was locked.
+
+After the merge with main at 84652ba8 (V-174 U1, which changed `ui` too), again at d17ffb94, 13:37 to 13:48 KST, under the same conditions: 284 of 284 passed, with no failure and no repeat: `test:v172-instance-typography` 4, `test:v146-panel-layout` 14, `test:v162-theme` 122 and `test:v124-instance-layout` 2 in each browser. In the cloud, at the same head, 848 unit tests (V-172, V-174, V-162, V-146, M8), `test:v172-instance-typography` 4 and `test:v146-panel-layout` 28 passed.
+
+NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits for the user's yes.
