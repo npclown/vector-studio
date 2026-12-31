@@ -50,3 +50,41 @@ NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits
 ### Not covered by a browser
 
 No browser test opens a document that holds the key; U3 adds the controls and their spec. Nothing on screen changes in this unit, so there is no hand check.
+
+## U2 (command, carrying, paste), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.24.0 where not said otherwise. Written on main at e8770460, synced with 930bd214.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v172-command.test.ts` | A05, A07 | 43 passed |
+| `tests/unit/v172-carry.test.ts` | A08 | 54 passed |
+| 12 faults put into the engine one at a time (the styles listed as used, as unnamed and as chosen, those of detached copies, the renaming, the words in place, the record in `setInstanceOverride`, the px line height, a style beside other keys, the letter spacing, a path key that names nothing) | A07, A08 | tests fail each time, one of them after its test was rewritten |
+| `vitest run`, the whole unit suite at 1a917123, Node 22 | A09 | 13,757 passed, 20 skipped, 2 failed: `p3-b0r-identity` and `v168-baseline` compare hashes that differ under Node 22.24 on the unchanged base too; both pass under Node 24 |
+| `vitest run`, the whole unit suite in two shards at 7d939620, after the merge of 930bd214 | A09 | 13,792 passed, 20 skipped |
+| the 251 unit files that name instances, modes, copying or detaching, at da400a76 | A08, A09 | 7,994 passed, 16 skipped |
+| `prettier --check .`, `lint`, `tsc --build`, `check:boundaries`, `build` at da400a76 | A09 | passed |
+| `test:v37-next-host`, `test:v122-nested-instances`, `test:v122-component-properties`, `test:v124-instance-layout`, `test:v39-styles`, `test:v121-newer-documents`, `test:m8-next-host`, `test:v157-paste-tables` at da400a76, headless on SwiftShader with the geometry kernel built | A09 | 1, 2, 2, 2, 14, 4, 18 and 3 passed |
+
+What differs from the contract is in its section 12: a paste into a document with a full table of text styles is refused, and a paste compares every override it carries with what the place shows.
+
+Limits, unchanged from before, for every field of an override and so for a record:
+
+- For a component that a paste links to, the carry reads the layers as they were copied, so a component edited between the copy and the paste is compared by its older values.
+- When a component goes away and both an instance and a nested instance store a value for the same layer, an equal value of the outer one can be left out. Section 12 of the contract names the two cases; a test in `v172-carry.test.ts` pins them.
+
+### Review
+
+The code review at 1a917123 was READY WITH FOLLOW-UPS, with no blocking finding. It ran 160 random sequences of 30 commands without a failure. Its first finding was that a paste compared a carried record with the stored font size and not with that of the variable mode of the place. The answers to it were reviewed one by one, each time with random pastes against main, and five were NOT READY:
+
+| Reviewed | Blocking finding | Closed by |
+| --- | --- | --- |
+| 68d32017 | compared with the variables as they were copied | 4c4635b8 |
+| 4c4635b8 | a copied component keeps its old value when the variable changed | afff6b91 |
+| afff6b91 | an inner component both copied and held by a linked one | 58e36baf |
+| 58e36baf | two missing components, one shown in the other | 3590f364 |
+| 3590f364 | a component that stays, inside a missing one | da400a76 |
+
+The review at da400a76, with about 14,000 random runs, found that last case closed, no crash, no invalid document and no opacity, visibility or own words lost that main keeps. It found the second limit above, in which a record goes as main already lets an opacity go. It called this NOT READY by the definition it had been given (no record may be lost at all), and READY WITH FOLLOW-UPS if a record may go where the other fields go. K1 says the latter, so the limit was written into the contract and pinned by a test, and its repair left to an item of its own. After that review only a comment, that test and documents changed, with no further review.
+
+NOT RUN: every suite headed on the main PC.

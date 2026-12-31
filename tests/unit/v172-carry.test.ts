@@ -823,6 +823,59 @@ describe('V172-A08 K1 under a variable mode', () => {
     }
   });
 
+  it('goes where the other fields go when a nested instance has values of its own there', () => {
+    // A limit of the carry of V-122: the outer instance is compared before the nested one is carried,
+    // or with keys that a copied component does not take. V172-K1 gives the record the same way.
+    const nested = (id: string, parent: string, of: string, more: object = {}): Loose =>
+      instance(id, parent, of, box(0, 0, 100, 40), more);
+    const label = (id: string, parent: string): Loose => ({
+      ...text(id, parent, box(10, 10, 50, 20), 'Label', { runs: [run('Label', { size: 20 })] }),
+      name: 'label',
+    });
+    const value = (opacity: number, size: number) => ({ opacity, typography: { size } });
+    const base = [
+      symbol('plain', box(0, 0, 100, 40), ['tp']),
+      label('tp', 'plain'),
+      symbol('lost', box(0, 0, 100, 40), ['tl']),
+      label('tl', 'lost'),
+      symbol('mid', box(0, 0, 100, 40), ['m']),
+      { ...nested('m', 'mid', 'plain'), name: 'inner' },
+      symbol('card', box(0, 0, 100, 40), ['c']),
+    ];
+    const deleted = editorOf([
+      ...base,
+      symbol('lost2', box(0, 0, 100, 40), ['l']),
+      { ...nested('l', 'lost2', 'plain'), name: 'inner' },
+      nested('c', 'card', 'mid', {
+        overrides: { m: { symbol: 'lost' }, [overridePath(['m', 'tl'])]: value(0.3, 9) },
+      }),
+      nested('two', 'p1', 'card', {
+        overrides: { c: { symbol: 'lost2' }, [overridePath(['c', 'l', 'tp'])]: value(1, 20) },
+      }),
+    ]);
+    step(deleted, { type: 'deleteNodes', ids: ['lost', 'lost2'] });
+    expect(overridesOf(deleted, 'c')).toEqual({ [overridePath(['m', 'tp'])]: value(0.3, 9) });
+    expect(overridesOf(deleted, 'two')).toBeUndefined();
+
+    const pasted = editorOf([
+      ...base,
+      nested('c', 'card', 'mid', { overrides: { [overridePath(['m', 'tp'])]: value(0.5, 9) } }),
+      nested('two', 'p1', 'card', {
+        overrides: {
+          c: { symbol: 'mid' },
+          [overridePath(['c', 'm'])]: { symbol: 'lost' },
+          [overridePath(['c', 'm', 'tl'])]: value(0.5, 9),
+        },
+      }),
+    ]);
+    ok(pasted, { type: 'copy', ids: ['mid', 'two'] });
+    step(pasted, { type: 'deleteNodes', ids: ['lost'] });
+    const two = step(pasted, { type: 'paste' }).find((id) => at(pasted, id).type === 'instance')!;
+    const left = Object.values(overridesOf(pasted, two)!);
+    expect(left.map((one) => Object.keys(one))).toEqual([['symbol']]);
+    saves(pasted);
+  });
+
   it('a mode that the target lacks goes, and the place decides', () => {
     const named = (mode: string) => ({
       ...TOKENS,

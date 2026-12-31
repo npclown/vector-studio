@@ -533,7 +533,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * when its first layer below `at` moves to an instance that shows the same component, and is
  * dropped otherwise. The property values stored for the instance at `at`, and for each nested
  * instance whose key moves, go to the properties of the component shown now (V122-P7). In a
- * component of `gone`, at any depth, which a later turn removes, no value is compared: the copy never shows it.
+ * component of `gone`, at any depth, which a later turn removes, no value is compared: the copy
+ * never shows it.
  */
 export function carryKeys(
   nodeAt: NodeAt,
