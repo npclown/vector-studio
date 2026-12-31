@@ -23,8 +23,18 @@ Linux container, 4 cores, no GPU. Written on main at 61158d12 and synced with 93
 | `/mnt/project-files/v174/a18-old-build.mjs`, this build against main at 61158d12, headless | A18 | passed: the old build names a newer version, offers no discard and leaves the stored text untouched; without the sections the stamp is gone and it opens the file |
 | headless on the software renderer, before one line of `marqueeHits` was simplified and before the change of zoom to fit: `test:m8-next-host`, `test:v39-styles`, `test:v48-layer-drag`, `test:v165-export-settings`, `test:v155-outline-view`, `test:v84-clip-content`, `test:v121-newer-documents`, `test:v95-drag-inside-selected`, `test:v37-next-host` | A16 | 18, 14, 11 (1 skipped), 11, 8, 5, 4, 2 and 1 passed |
 | `test:v30-export`, headless, the files of V-71, V-72 and V-174 | A16 | 60 passed. A run of all 133 tests was cut off by a time limit at the 77th. Six blur tests of `v45-effects` failed in it: the software canvas is over their limits, and the base commit fails the same six with the same numbers |
-| `pnpm test:headed --tier 2` and the headed suites of the areas touched, main PC | A16 | NOT RUN yet: the cloud has no GPU; ordered for the main PC |
+| the suites of tier 2 and 13 headed suites of the areas touched, main PC, Chrome and Edge, at ccc8ef7b | A16 | 854 of 855 passed the first time; one flaky test of `v48-layer-drag` failed, see [the headed run](#headed-run-main-pc) |
 | the clipboard tests of `m2` and `m6b`, `test:v122-nested-instances`, `test:v156-layer-commands`, `test:v157-paste-tables`, `test:v104-copy-as`, V160-A6 | A16 | NOT RUN: they use the system clipboard and wait for the user's yes. The reading of copied sections is covered by unit tests |
+
+### Headed run, main PC
+
+Run on 2026-12-31 KST at ccc8ef7bc32b49b31edea18cf77c3792bf8a7a5b, in a fresh clone, with `--trace off`, port 4196 where a suite uses 4194, the geometry WASM copied from the main checkout and the screen locked. The stages of tier 2 ran one by one with tier 2's settings, not through the runner. Another build overlapped the last minute of the GPU stage. The counts are the PC session's report; its logs are not in the repository.
+
+- Tier 2 (Chrome + Edge): gpu 153 (Chrome only), p5 2+2, m1 1+1, m2 5+5, m3 1+1, m4 5+5, m5 5+5, m6a 13+13, m6b 17+17, m6c 50+50 and its typing 4+4, m7 2+2, m8 18+18.
+- Other suites: v30-export 133+133 (with `v174-sections`), v37 1+1, v39 14+14, v48 11+12, v84 5+5, v93 4+4, v95 2+2, v121 4+4, v129 6+6, v153 17+17, v155 8+8, v165 11+11, v166 5+5, v169 6+6.
+- The one failure: "V48-A04 ends the scope only when a moved node leaves it" in Chrome. After a drop the test opens group G and waits for the row of `b`, which never appears. The whole suite passed when repeated, 24 of 24. That test alone, 24 times in each browser, failed 1 of 48 times on this branch and 5 of 48 on its parent 930bd214, always in the same way, so it is flaky without this change too. The cause is not known: the click may come too soon after the drop and be lost, in the test or in the product. Left for the backlog.
+- NOT RUN: M2-A13, M6b-A13 with real keys and the M6b-A13 test that writes rich text, one each in both browsers. They use the system clipboard.
+- The head that merges has had no headed run. After ccc8ef7b it took in main up to 0fa5947 (V-172 U2, V-173, the V-175 contract) without a change by hand to product code; the unit suite covers the combination.
 
 ### Readers of a page's children (V174-T1)
 
