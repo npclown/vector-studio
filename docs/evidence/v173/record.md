@@ -2,7 +2,7 @@
 
 Contract: [V-173](../../plans/viz-v173-panel-undo-keys-contract.md).
 
-## Cloud, 2026-12-31 KST
+## Cloud, 2026-12-31 KST, before the merge of main 930bd21
 
 Linux container without a GPU, Node 24.24.0, headless Chromium 1243 (the `smoke` projects), on main fbeb0643 plus this change. Keys were sent to the page; a held key is a repeated key-down of the same page.
 
@@ -14,6 +14,20 @@ Linux container without a GPU, Node 24.24.0, headless Chromium 1243 (the `smoke`
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A10 | passed |
 | `v146-panel-layout` 28, `v57-canvas-focus` 21, `v161-text` 21 (2 skipped), `v165-export-settings` 11, `v39-styles` 14, `v62-panel-names` 6, `v159-reorder-properties` 4, `v33-svg-import` 3, `v92-number-fields` 10, `v69-font-list` 16 (1 skipped), `m8-next-host` 18 | A10 | passed |
 | `v149-colour-picker` 39 of 40, `v150-label-drag` 25 of 26, `v151-tidy-up` 9 of 10, `v153-selection-colours` 16 of 17, `m4-next-host` 4 of 5, `v162-theme` 105 of 122 | A10 | the same tests fail on the build of fbeb0643: they read the drawn canvas or need the main PC's fonts |
-| `v110-star-tool`, `v122-component-properties`, `v170-corners`, `v171-exposed-preferred`, `v30-export` | A10 | not judged here: tests in them wait for the WebGPU renderer or read the canvas. The first four stop on fbeb0643 too. Left to the main PC |
+| `v110-star-tool`, `v122-component-properties`, `v170-corners`, `v171-exposed-preferred`, `v30-export` | A10 | not judged here: tests in them wait for the WebGPU renderer or read the canvas. The first four stop on fbeb0643 too. Of `v30-export`, six of the first 73 tests fail, the same six on fbeb0643 (pixel comparisons); the rest was not judged. Left to the main PC |
+
+## Cloud, after the merge of main 930bd21 (V-171 U3, V-172 U1) and the review's fixes
+
+The independent review of d282301a found nothing blocking: two should-fix on this record and eight nits. All are applied. In the code, a repeat of a held key now counts only on the control it began on, and the keys do nothing while a pointer holds any slider, also after Tab. The tests of A1, A2 and A7 check more: the tool, redo, and the M8 layout. The same container ran these on the fixed code.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:v164-field-keys` | A1 to A7, and V-164 | 41 of 42 passed; the slider test expected a wrong step count after Tab, was corrected and passed alone. 20 are new |
+| `pnpm test:unit` | A9, A10 | 13,701 passed, 20 skipped, 0 failed |
+| `build`, `typecheck`, and `eslint` and `prettier` on the changed files | A10 | passed |
+| `v146-panel-layout` 28, `v57-canvas-focus` 21, `v161-text` 21 (2 skipped), `v165-export-settings` 11, `v39-styles` 14, `v159-reorder-properties` 5 | A10 | passed |
+| `v149-colour-picker` 39 of 40, `v150-label-drag` 25 of 26, `v151-tidy-up` 9 of 10, `v153-selection-colours` 16 of 17, `v162-theme` 105 of 122 | A10 | the failures are those of the first table, and of fbeb0643 |
+
+The other suites of A10 were not repeated here after the merge. No test covers K4's "unless the host or the panel moved it to another control".
 
 NOT RUN here: headed Chrome and Edge, the browser's own list of an open menu, a real input method, and real keys of a person.

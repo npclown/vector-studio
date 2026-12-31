@@ -8,6 +8,7 @@ import {
   state,
   steps,
   type,
+  type Key,
 } from '../support/field-keys-page.js';
 import { open, run, setup } from '../support/text-style-page.js';
 
@@ -62,7 +63,9 @@ async function instance(page: Page) {
 test('V173-A1 undo and redo from the Component menu', async ({ page }) => {
   const { errors, symbols, menu } = await instance(page);
   await expect(menu).toHaveValue(symbols[0]!);
+  await run(page, { type: 'setTool', tool: 'rectangle' });
   const before = await state(page);
+  expect(before.tool).toBe('rectangle');
   await menu.focus();
   await menu.selectOption(symbols[1]!);
   await expect(menu).toHaveValue(symbols[1]!);
@@ -150,12 +153,12 @@ test('V173-A2 every kind of control of the panels', async ({ page }) => {
   await importButton.focus();
   await expectUndo(page, importButton);
 
-  // Nothing selected: the Canvas section and the local styles.
+  // Nothing selected: the Canvas section's colour well and the local styles.
   await run(page, { type: 'setSelection', ids: [] });
   await enter(page, field(page, 'Canvas background'), '#112233');
-  const grid = page.getByTestId('canvas-background-picker');
-  await grid.focus();
-  await expectUndo(page, grid);
+  const canvasWell = page.getByTestId('canvas-background-picker');
+  await canvasWell.focus();
+  await expectUndo(page, canvasWell);
   const add = page.getByTestId('add-style');
   await add.focus();
   await page.keyboard.press('Enter');
@@ -169,6 +172,10 @@ test('V173-A2 the plain Appearance panel', async ({ page }) => {
   await run(page, { type: 'setSelection', ids: [id] });
   const blend = page.locator('aside').getByRole('combobox').first();
   await blend.focus();
+  await blend.selectOption('multiply');
+  await expectUndo(page, blend);
+  // Then the step that made the rectangle.
+  await expectUndoOnly(page);
   await expectUndoOnly(page);
   await expect(page.locator('aside').getByRole('combobox')).toHaveCount(0);
 });
@@ -187,10 +194,27 @@ test('V173-A2 a slider that the mouse holds', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, y, { steps: 4 });
   const held = await slider.inputValue();
-  expect(await send(page, UNDO)).toBe(true);
-  await page.keyboard.press('Control+z');
-  expect(await state(page)).toEqual(before);
-  await expect(slider).toHaveValue(held);
+  const nothing = async (expected: typeof before) => {
+    for (const key of [
+      UNDO,
+      { ...UNDO, shiftKey: true },
+      { key: 'y', code: 'KeyY', ctrlKey: true },
+    ]) {
+      expect(await send(page, key as Key)).toBe(true);
+    }
+    await page.keyboard.press('Control+z');
+    expect(await state(page)).toEqual(expected);
+    await expect(slider).toHaveValue(held);
+  };
+  await nothing(before);
+  // Tab moves the focus on, which commits the value, while the mouse still holds the slider.
+  await page.keyboard.press('Tab');
+  await expect(slider).not.toBeFocused();
+  expect(await focused(page)).not.toBe('canvas');
+  await page.getByTestId('layer-blend').focus();
+  const left = await state(page);
+  expect(left.steps).toBe(before.steps + 1);
+  await nothing(left);
   await page.mouse.up();
   expect(await steps(page)).toBe(before.steps + 1);
   await page.keyboard.press('Control+z');
@@ -381,34 +405,37 @@ for (const layout of ['studio', '']) {
   });
 }
 
-test('V173-A7 typed and refused text of a star field', async ({ page }) => {
-  const input = await star(page, 'studio');
-  const points = input('Points');
-  await enter(page, points, '8');
-  const before = await state(page);
-  await type(page, points, '9');
-  expect(await send(page, UNDO)).toBe(false);
-  await page.keyboard.press('Escape');
-  await expectClean(points, '8');
-  await expect(points).toBeFocused();
+for (const layout of ['studio', '']) {
+  const where = layout === '' ? ' in the M8 layout' : '';
+  test(`V173-A7 typed and refused text of a star field${where}`, async ({ page }) => {
+    const input = await star(page, layout);
+    const points = input('Points');
+    await enter(page, points, '8');
+    const before = await state(page);
+    await type(page, points, '9');
+    expect(await send(page, UNDO)).toBe(false);
+    await page.keyboard.press('Escape');
+    await expectClean(points, '8');
+    await expect(points).toBeFocused();
 
-  await enter(page, points, '2');
-  await expect(points).toHaveAttribute('aria-invalid', 'true');
-  expect(await send(page, UNDO)).toBe(false);
-  expect(await state(page)).toEqual(before);
-  await page.keyboard.press('Escape');
-  await expectClean(points, '8');
-  // The document's own text typed again is no typed text.
-  await enter(page, points, '2');
-  await type(page, points, '8');
-  await page.keyboard.press('Control+z');
-  await expectClean(points, '5');
-  await page.keyboard.press('Control+y');
+    await enter(page, points, '2');
+    await expect(points).toHaveAttribute('aria-invalid', 'true');
+    expect(await send(page, UNDO)).toBe(false);
+    expect(await state(page)).toEqual(before);
+    await page.keyboard.press('Escape');
+    await expectClean(points, '8');
+    // The document's own text typed again is no typed text.
+    await enter(page, points, '2');
+    await type(page, points, '8');
+    await page.keyboard.press('Control+z');
+    await expectClean(points, '5');
+    await page.keyboard.press('Control+y');
 
-  await page.keyboard.press('Escape');
-  expect(await focused(page)).toBe('canvas');
-  expect(await state(page)).toEqual(before);
-});
+    await page.keyboard.press('Escape');
+    expect(await focused(page)).toBe('canvas');
+    expect(await state(page)).toEqual(before);
+  });
+}
 
 test('V173-A7 an undo that takes the star away', async ({ page }) => {
   const input = await star(page, 'studio');

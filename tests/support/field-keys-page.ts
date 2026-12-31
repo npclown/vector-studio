@@ -8,11 +8,12 @@ export const field = (page: Page, name: string) => page.getByRole('textbox', { n
 export const state = (page: Page) =>
   page.evaluate(() => {
     const { editor } = (window as unknown as { __p5Host: { editor: Editor } }).__p5Host;
-    const { document: content, history, selection, textEdit } = editor.getSnapshot();
+    const { document: content, history, selection, textEdit, tool } = editor.getSnapshot();
     return {
       steps: history.undoDepth,
       nodes: Object.keys(content.nodes).length,
       selection: [...selection],
+      tool,
       range: textEdit === null ? null : [textEdit.anchor, textEdit.focus],
       document: JSON.stringify(content),
     };

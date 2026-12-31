@@ -188,8 +188,8 @@ export function useControlKeys(): Readonly<{
 }> {
   const editor = useEditor();
   return useMemo(() => {
-    /** The `code` of the key that went down as an undo key on the control that has the focus. */
-    let taken: string | null = null;
+    /** The undo key that is down and the control it went down on, which may be gone since. */
+    let taken: Readonly<{ code: string; control: HTMLElement }> | null = null;
     return {
       onKeyDown: (event) => {
         if (!event.repeat) taken = null;
@@ -197,11 +197,12 @@ export function useControlKeys(): Readonly<{
         if (event.defaultPrevented || composes(event) || !(control instanceof HTMLElement)) return;
         const key = historyKey(event);
         if (key === null || control.matches(TEXT) || control.closest(OWN_KEYS) !== null) return;
-        if (!event.repeat) taken = event.code;
-        if (taken !== event.code) return;
+        if (!event.repeat) taken = { code: event.code, control };
+        if (taken?.code !== event.code || taken.control !== control) return;
         event.preventDefault();
-        // The pointer has the thumb, whose release would commit over the redo.
-        if (control.matches('input[type="range"]:active')) return;
+        // A pointer has a slider's thumb, whose release would commit over the redo. The focus may
+        // have left that slider by Tab.
+        if (control.ownerDocument.querySelector('input[type="range"]:active') !== null) return;
         runFrom(control, () => void editor.execute({ type: key }));
       },
       onBlur: () => {
