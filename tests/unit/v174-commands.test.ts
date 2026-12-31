@@ -111,6 +111,13 @@ describe('V174-A09 what refuses a section', () => {
     expect(answer('area').ok).toBe(false);
   });
 
+  it('a binding of a key outside its four (K3)', () => {
+    for (const key of ['opacity', 'cornerRadius', 'width', 'gap']) {
+      const command = { type: 'bindProperty', ids: ['area'], key, ref: { variable: 'see' } };
+      refuses(command, 'editor.invalid-command', '/key');
+    }
+  });
+
   it('a move into what is no ground (C4)', () => {
     for (const parent of ['late', 'button']) {
       for (const ids of [['area'], ['one', 'area']]) {
@@ -130,7 +137,9 @@ describe('V174-A09 what refuses a section', () => {
       const editor = studioEditor(beside());
       const before = documentOf(editor);
       const result = editor.execute({ type: 'rotateNodes', ids, angle: 1 });
-      expect(result.ok).toBe(false);
+      expect(result).toEqual({
+        ...{ ok: false, code: 'document.invalid-field', path: '/nodes/area/rotation' },
+      });
       expect(documentOf(editor)).toBe(before);
     }
   });
@@ -178,6 +187,20 @@ describe('V174-A09 what takes a section as it takes a frame', () => {
     expect(pages[0]!.children).toEqual(['free', 'outer', copy]);
     expect(nodes[copy!]).toMatchObject({ type: 'section', frame: { x: 305, y: 206 } });
     expect(Object.keys(nodes)).toHaveLength(7 + 6);
+  });
+
+  it('an instance made in it has the page place that was asked for', () => {
+    const editor = studioEditor(
+      documentWith({ ...PLACES(), button: symbol({}, { fills: [], stroke: null }) }),
+    );
+    const { frame: asked } = box(520, 370, 10, 10);
+    const made = { type: 'createInstance', symbol: 'button', parent: 'inner', frame: asked };
+    const [id] = oneStep(editor, made as Command);
+    expect(nodeOf(editor, id!)).toMatchObject({
+      parent: 'inner',
+      frame: box(20, 20, 10, 10).frame,
+    });
+    expect(boundsOf(documentOf(editor), [id!])).toEqual(asked);
   });
 
   it('a pasted style gives it the fills and the strokes alone', () => {

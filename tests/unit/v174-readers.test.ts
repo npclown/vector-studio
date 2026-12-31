@@ -144,6 +144,19 @@ describe('V174-A06 the walks (D4)', () => {
     ]);
   });
 
+  it('zoom to fit counts what hangs out of a section and is not hidden', () => {
+    const right = (more: Parameters<typeof placesDocument>[0]) => {
+      const editor = studioEditor(placesDocument(more));
+      ok(editor, { type: 'setViewportSize', width: 1000, height: 800 });
+      ok(editor, { type: 'zoomTo', target: 'fit' });
+      const { position, zoom } = editor.query({ type: 'viewport' });
+      // The page spans from 0, so the middle of the view is half of its width.
+      return Math.round(2 * (position.x + 500 / zoom));
+    };
+    expect(right({})).toBe(740);
+    expect(right({ dot: { visible: false } })).toBe(700);
+  });
+
   it('is on its page, and so is its content', () => {
     const document = placesDocument();
     const tree = documentTree(document);

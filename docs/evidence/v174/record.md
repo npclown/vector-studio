@@ -4,23 +4,25 @@ Contract: [V-174](../../plans/viz-v174-sections-contract.md).
 
 ## U1 (model, drawing, picking, exports, refusals), cloud, 2026-12-31 KST
 
-Linux container, 4 cores, no GPU, Node 22.24.0 (the repository asks for 24.22.1; CI runs that one). Written on main at 61158d12 and synced with 930bd21.
+Linux container, 4 cores, no GPU. Written on main at 61158d12 and synced with 930bd21 (V-171 U3) before any check below. The revision is dd4db3c, and **head** where a row says so: dd4db3c with the changes after the review, which touch zoom to fit, tests and documents.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `tests/unit/v174-model.test.ts` | A01, A02 | 10 passed |
 | `tests/unit/v174-scene.test.ts` (200 random documents against the oracle, 18 edits with undo and redo, 25 random documents moved and hidden) | A03 | 29 passed |
 | `tests/unit/v174-picking.test.ts` | A04, A05, E1 | 36 passed |
-| `tests/unit/v174-readers.test.ts` | A06 | 16 passed |
+| `tests/unit/v174-readers.test.ts` | A06 | 17 passed (head) |
 | `tests/unit/v174-exports.test.ts` | A07 | 10 passed |
-| `tests/unit/v174-commands.test.ts` | A09, the half of U1 | 58 passed |
+| `tests/unit/v174-commands.test.ts` | A09, the half of U1 | 60 passed (head) |
 | `tests/unit/v174-random.test.ts` (4,000 random commands on nested sections; after each one the document parses and its drawing is the oracle's) | A09, K2 | 2 passed |
-| `tests/v30-export/v174-sections.spec.ts`, headless, page and section at 1x and 2x | A07, PNG | 2 passed, no pixel differs |
-| 22 faults put into the engine one at a time | A01 to A09 | 20 make tests fail; one showed a condition of `marqueeHits` that did nothing, now removed; the parser's parent check needs a build of `model` and failed A01 when repeated with one |
-| the whole unit suite, 13,882 tests | A16, A19 | 13,860 passed, 20 skipped, 2 failed: the pinned SHA-256 of `p3-b0r-identity` and `v168-baseline` depend on the Node version; both files pass with Node 24.22.1 and fail alike on the base commit with Node 22 |
-| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16, A19 | passed |
+| `tests/v30-export/v174-sections.spec.ts`, headless, page and section at 1x and 2x | A07, PNG | 2 passed, no pixel differs (head) |
+| 22 faults put into the engine one at a time, before one line of `marqueeHits` was simplified | A01 to A09 | 21 make tests fail, the parser's parent check with a build of `model`; the other showed a condition of `marqueeHits` that did nothing, now removed |
+| `pnpm test:unit`, Node 24.22.1 (head) | A16, A19 | 13,865 passed, 20 skipped |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build`, Node 24.22.1 (head) | A16, A19 | passed |
 | `/mnt/project-files/v174/a18-old-build.mjs`, this build against main at 61158d12, headless | A18 | passed: the old build names a newer version, offers no discard and leaves the stored text untouched; without the sections the stamp is gone and it opens the file |
-| headless suites on the software renderer | A16 | running |
+| headless on the software renderer: `test:m8-next-host`, `test:v39-styles`, `test:v48-layer-drag`, `test:v165-export-settings`, `test:v155-outline-view`, `test:v84-clip-content`, `test:v121-newer-documents`, `test:v95-drag-inside-selected`, `test:v37-next-host` | A16 | 18, 14, 11 (1 skipped), 11, 8, 5, 4, 2 and 1 passed |
+| `test:v30-export`, headless, the files of V-71, V-72 and V-174 | A16 | 60 passed. A run of all 133 tests was cut off by a time limit at the 77th. Six blur tests of `v45-effects` failed in it: the software canvas is over their limits, and the base commit fails the same six with the same numbers |
+| `pnpm test:headed --tier 2` and the headed suites of the areas touched, main PC | A16 | NOT RUN yet: the cloud has no GPU; ordered for the main PC |
 
 ### Readers of a page's children (V174-T1)
 
@@ -37,14 +39,15 @@ Every place in `editor-core` that asks for a page by a node's parent, or reads t
 | `dropAdoption`, the guard of a page child (`adopt.ts`) | artboard rule | unchanged but for a section, which never enters a frame; E5 is U2's |
 | `scopeAfterSetRemoval` (`editor.ts`) | artboard rule | a section counts as the page |
 | `selectParent` (`editor.ts`) | neither: "has a parent layer" | right as it is: the parent of a section's child is the section |
-| `alignNodes`, `spaceNodes` (`arrange.ts`), the exact place of a page child | page-space reader | unchanged |
+| `alignNodes`, `distributeNodes` (`arrange.ts`), the exact place of a page child | page-space reader | unchanged |
 | `rotateNodes`, the ends of a line, the parent of `createInstance` (`edits.ts`) | page-space reader | unchanged |
 | the parent of `insertImages` (`image-commands.ts`) | page-space reader | unchanged |
 | the exact path cases (`path-edit.ts`, `paths.ts`) | page-space reader | unchanged |
 | the origin of `scaleNodes` (`scale-command.ts`) | page-space reader | unchanged |
 | the roots of a copy, `placedIn` (`clipboard.ts`) | page-space reader | unchanged |
 | the place of a rule, `writePlace` (`export-css.ts`) | page-space reader | unchanged |
-| zoom to fit (`editor.ts`), the roots of an export (`export.ts`) | list of roots | unchanged; a section is one root |
+| zoom to fit (`editor.ts`) | list of roots | also what is in a section, which can hang out of its box (D4) |
+| the roots of an export (`export.ts`) | list of roots | unchanged; a section is one root |
 | hits, the outline scene, the projector, clip and isolation limits, `pageOf`, `childrenOf` (`tree.ts`), `duplicatePage`, `removePage`, the order of a copy and of `outlineStrokes` | walks from the page's children | unchanged; they pass through containers, and a section is one |
 | the target page of `moveNodes` (`edits.ts`) | page of a parent | unchanged |
 | the tree views of `draft.ts` and `auto-layout.ts` | plumbing | unchanged |
@@ -55,3 +58,10 @@ Every place in `editor-core` that asks for a page by a node's parent, or reads t
 - The PNG criterion compares with a real group of a frame without children and the children, because a studio cannot hold the oracle's tree, whose groups need not fit. The unit test compares the export scenes with the oracle itself.
 - `booleanNodes` and `combineAsVariants` with a single section answer that they need two layers, which is a check of their own arguments (C4).
 - A paste of a section with a frame selected is refused until U2 gives C5's target.
+- The order of two refusals: `combineAsVariants` names a section before it finds that the layers are not siblings, where `groupNodes`, `createSymbol` and `booleanNodes` find that first. With a section in the list, `setEffect` with an unknown `kind` and `setStyle` with both `fill` and `fills` name the section. The checks they skip come after checks of the listed layers today, and moving them would change answers for documents without a section.
+- K3 lists effects among the keys of `setStyle`, which has no such key: `/style/effects` is refused for every layer, as before.
+- Until U2, `flipNodes` and `scaleNodes` take a section, as they take a frame; the keys leave it out. The document stays valid.
+
+### Review
+
+The independent code review at dd4db3c was READY WITH FOLLOW-UPS, with no blocking finding. It compared layers in sections with the same layers on the page over about 1,500 pointer positions and 14 commands, a section with an open frame over 38 commands on 70 documents, and ran random pointer sessions of 40 steps; none crashed or stored an invalid document. Applied: zoom to fit counts what hangs out of a section; this record names revisions, the headed run and the right reader (`distributeNodes`); tests for a refused binding, the path of K1's refusal and an instance made in a section. The refusal orders, K3's wording and U2's two commands are disclosed above.

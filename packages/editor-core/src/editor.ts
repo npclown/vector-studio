@@ -3452,7 +3452,14 @@ class EditorCore implements Editor {
     let ids: readonly string[] = this.selection;
     if (target === 'fit') {
       const page = this.document.pages.find((entry) => entry.id === this.activePage)!;
-      ids = page.children.filter((id) => this.document.nodes[id]?.visible !== false);
+      // V174-D4: what hangs out of a section counts, as what a group holds does.
+      const shown = (children: readonly string[]): readonly string[] =>
+        children.flatMap((id) => {
+          const node = this.document.nodes[id];
+          if (node?.visible === false) return [];
+          return isSection(node) ? [id, ...shown(node.children)] : [id];
+        });
+      ids = shown(page.children);
     }
     const b = boundsOf(this.document, ids, this.booleans);
     if (b === null) return { ok: true, ids: [] };
