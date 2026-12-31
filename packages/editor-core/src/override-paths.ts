@@ -27,7 +27,7 @@ import {
   sortedValues,
   type BoundFields,
 } from './component-properties.js';
-import { mergedTypography, withTypography } from './instance-typography.js';
+import { mergedTypography, storedTypography, withTypography } from './instance-typography.js';
 import {
   documentModes,
   followedRuns,
@@ -54,7 +54,8 @@ export type OverrideMaps = Readonly<{
 
 /**
  * The fields of an override that `setInstanceOverride` writes, in the serializer's order (V37-S3,
- * V86-S3, V122-K2). A nested instance's property values follow them, by property ID.
+ * V86-S3, V122-K2). A nested instance's property values follow them, by property ID, and a text's
+ * typography, which `setInstanceTypography` writes (V172-C1).
  */
 export const OVERRIDE_FIELDS = [
   'fills',
@@ -83,6 +84,12 @@ export type NodeAt = ((id: string, source?: string) => NodeV8 | undefined) &
       variables: VariableSet;
       at(id: string): string | undefined;
     }>;
+    /**
+     * For a paste: whether it copies component `source`, and the nodes as the clipboard has them,
+     * which stand for the document's own: a component that is not copied keeps showing those
+     * (V122-C5).
+     */
+    copies?: Readonly<{ has(source: string): boolean; original: NodeAt }>;
   }>;
 
 const NONE: ReadonlyMap<string, OverrideMaps> = new Map();
@@ -292,12 +299,17 @@ export function layerAt(
   const variables = nodeAt.modes?.variables;
   let holder = instance;
   let place = nodeAt.modes?.at(instance.id);
+  const { copies } = nodeAt;
+  // The instances on the way as stored, and whether the copy of the component of each is shown.
+  const holders = [instance];
+  const copied = [copies?.has(instance.symbol) === true];
   for (const [index, id] of ids.entries()) {
-    const stored = nodeAt(id, holder.symbol);
-    if (stored === undefined || !holds(nodeAt, holder.symbol, id)) return null;
+    const from = copies?.has(holder.symbol) === true && !copied[index] ? copies.original : nodeAt;
+    const stored = from(id, holder.symbol);
+    if (stored === undefined || !holds(from, holder.symbol, id)) return null;
     if (variables !== undefined) {
-      const root = rootMode(holder, nodeAt(holder.symbol), place);
-      place = layerMode(nodeAt, holder.symbol, stored, root);
+      const root = rootMode(holder, from(holder.symbol), place);
+      place = layerMode(from, holder.symbol, stored, root);
     }
     const mode = place;
     const node = shownLayer(stored, variables, mode);
@@ -312,6 +324,12 @@ export function layerAt(
     }
     if (node.type !== 'instance') return null;
     const props = shownProps(bound, own(holder.overrides, id));
+    if (copies !== undefined && stored.type === 'instance') {
+      const by = storerOf(holders, ids.slice(0, index + 1), node, bound);
+      holders.push(stored);
+      const named = by === 0 || copied[by - 1]!;
+      copied.push(named && copies.has(props?.symbol ?? node.symbol));
+    }
     holder = foldInto(node, props, mapsBelow(holder).get(id), nodeAt);
   }
   return null;
@@ -369,7 +387,12 @@ export function layerTypography(
   const instance = nodeAt(id);
   if (instance?.type !== 'instance') return null;
   const layer = layerAt(nodeAt, instance, splitOverridePath(key));
-  if (layer?.node.type !== 'text') return null;
+  return layer === null ? null : typographyAt(layer);
+}
+
+/** The look of `layer`, or null when it is no text. */
+export function typographyAt(layer: Layer): LayerTypography | null {
+  if (layer.node.type !== 'text') return null;
   const shown = withRuns(layer.node, layerRuns(layer)!);
   const record = own(layer.holder.overrides, layer.node.id)?.typography;
   const text = record === undefined ? shown : withTypography(shown, record);
@@ -506,16 +529,19 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * the nested instance that key names), with the keys below `at` carried from the component shown
  * before to the one shown now by layer path (V37-Q3, V122-K4): a key moves to the layer at the
  * same path and is dropped when there is none; a field that layer cannot take, or whose value it
- * has anyway, is dropped. A key further down moves when its first layer below `at` moves to an
- * instance that shows the same component, and is dropped otherwise. The property values stored
- * for the instance at `at`, and for each nested instance whose key moves, go to the properties of
- * the component shown now (V122-P7).
+ * has anyway, is dropped, and of a typography what V172-C2 does not store. A key further down moves
+ * when its first layer below `at` moves to an instance that shows the same component, and is
+ * dropped otherwise. The property values stored for the instance at `at`, and for each nested
+ * instance whose key moves, go to the properties of the component shown now (V122-P7). In a
+ * component of `gone`, at any depth, which a later turn removes, no value is compared: the copy
+ * never shows it.
  */
 export function carryKeys(
   nodeAt: NodeAt,
   before: InstanceNodeV8,
   after: InstanceNodeV8,
   at: readonly string[],
+  gone?: (source: string) => boolean,
 ): InstanceNodeV8 {
   const from = shownSource(nodeAt, before, at);
   // What `after` stores below `at` does not say which component `at` shows.
@@ -557,12 +583,21 @@ export function carryKeys(
     }
     const moved = [...place, ...tail];
     const layer = layerAt(nodeAt, current(), moved);
+    const passing =
+      gone !== undefined &&
+      moved.some((_, index) => {
+        const source = shownSource(nodeAt, current(), moved.slice(0, index));
+        return source !== null && gone(source);
+      });
     const name = overridePath(moved);
     const runs = own(textOverrides, key);
     // A longer key that names nothing stays one that names nothing (V122-K3).
     if (runs !== undefined) {
       const shown = layer === null ? undefined : layerRuns(layer);
-      if (shown === undefined || (shown !== null && !sameRuns(shown, layer!.followed(runs.runs)))) {
+      if (
+        shown === undefined ||
+        (shown !== null && (passing || !sameRuns(shown, layer!.followed(runs.runs))))
+      ) {
         text.set(name, runs);
       }
     }
@@ -573,7 +608,7 @@ export function carryKeys(
       if (!Object.hasOwn(override, field)) continue;
       if (
         layer !== null &&
-        (!applies(field, layer) || same(override[field], layerValue(layer, field)))
+        (!applies(field, layer) || (!passing && same(override[field], layerValue(layer, field))))
       ) {
         continue;
       }
@@ -589,6 +624,16 @@ export function carryKeys(
           : valuesFor(nodeAt, shownSource(nodeAt, before, [...at, first!]), shown, values);
       if (next !== undefined) kept.properties = next;
     }
+    const typography = override.typography as OverrideTypography | undefined;
+    if (typography !== undefined) {
+      // V172-K1: over the words this key carries, which are in place by now.
+      const shown = layer && typographyAt(layerAt(nodeAt, current(), moved)!);
+      const next =
+        layer === null || (passing && shown !== null)
+          ? typography
+          : shown && storedTypography(typography, shown);
+      if (next) kept.typography = next;
+    }
     if (Object.keys(kept).length > 0) props.set(name, kept);
   }
   return current();
@@ -603,6 +648,7 @@ export function carryShown(
   nodeAt: NodeAt,
   before: InstanceNodeV8,
   after: InstanceNodeV8,
+  gone?: (source: string) => boolean,
 ): InstanceNodeV8 {
   const places = new Map<string, readonly string[]>();
   const { textOverrides, overrides = {} } = after;
@@ -619,7 +665,7 @@ export function carryShown(
     }
   }
   let next = after;
-  for (const at of places.values()) next = carryKeys(nodeAt, before, next, at);
+  for (const at of places.values()) next = carryKeys(nodeAt, before, next, at, gone);
   return next;
 }
 
@@ -671,7 +717,7 @@ export function withoutReferences(
       const values = Object.entries(valuesAt(next, at)!).filter(([id]) => id !== property);
       without = withValuesAt(next, at, sortedValues(values));
     }
-    next = carryShown(nodeAt, next, without);
+    next = carryShown(nodeAt, next, without, gone);
   }
   return next;
 }
@@ -695,15 +741,28 @@ function referrer(nodeAt: NodeAt, instance: InstanceNodeV8, ids: readonly string
     if (holder?.type !== 'instance') return ids.length;
     holders.push(holder);
   }
+  const layer = layerAt(nodeAt, instance, ids);
+  return storerOf(holders, ids, layer?.node, layer?.bound ?? null);
+}
+
+/**
+ * `referrer` of the nested instance `node`, on which `bound` is set: `holders` are the instances
+ * on the way to it as stored, the outermost first.
+ */
+function storerOf(
+  holders: readonly InstanceNodeV8[],
+  ids: readonly string[],
+  node: NodeV8 | undefined,
+  bound: BoundFields | null,
+): number {
   const overriding = holders.findIndex(
     (holder, above) => own(holder.overrides, overridePath(ids.slice(above)))?.symbol !== undefined,
   );
   if (overriding >= 0) return overriding;
   // V122-P4: without an override, the property value of the instance directly above, which the
   // outermost instance that stores one gives.
-  const layer = layerAt(nodeAt, instance, ids);
-  if (layer?.bound?.props.symbol === undefined || layer.node.type !== 'instance') return ids.length;
-  const property = layer.node.propertyRefs!.symbol!;
+  if (bound?.props.symbol === undefined || node?.type !== 'instance') return ids.length;
+  const property = node.propertyRefs!.symbol!;
   return holders.findIndex((holder, above) =>
     Object.hasOwn(valuesAt(holder, ids.slice(above, -1)) ?? {}, property),
   );
@@ -778,5 +837,6 @@ export function nodesOf(document: DocumentV8): NodeAt {
 export function inMode(nodeAt: NodeAt, mode: string | undefined): NodeAt {
   if (nodeAt.modes === undefined) return nodeAt;
   const placed = (id: string, source?: string) => nodeAt(id, source);
-  return Object.assign(placed, { modes: { ...nodeAt.modes, at: () => mode } });
+  const { modes, copies } = nodeAt;
+  return Object.assign(placed, { modes: { ...modes, at: () => mode }, ...(copies && { copies }) });
 }

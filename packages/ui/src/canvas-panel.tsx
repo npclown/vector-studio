@@ -7,6 +7,7 @@ import {
   gridSizeCommand,
 } from './canvas-model.js';
 import { ColorWell } from './color-controls.js';
+import { useControlKeys } from './field-keys.js';
 import { Row, TextField } from './fields.js';
 import { usePanelCommands } from './label-drag.js';
 import { useMessages } from './locale.js';
@@ -28,6 +29,7 @@ export function CanvasSection() {
 }
 
 function CanvasFields() {
+  const keys = useControlKeys();
   const t = useMessages();
   const execute = usePanelCommands();
   const selection = useSelection();
@@ -39,7 +41,7 @@ function CanvasFields() {
   const fields = canvasFields(page);
   const run = (command: Command | null) => command !== null && execute(command).ok;
   return (
-    <fieldset data-testid="canvas-panel">
+    <fieldset data-testid="canvas-panel" {...keys}>
       <legend>{t('panel.canvas')}</legend>
       <Row end>
         <TextField

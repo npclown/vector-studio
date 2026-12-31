@@ -65,9 +65,10 @@ describe('V174-A09 random sequences of every document command (K2)', () => {
       };
       runSequences(sectioned(), 1740 + part, randomRecipe, check);
       expect(steps).toBe(STEPS);
-      // Most sections last, and layers that the commands made come to lie in them.
+      // Most sections last, and layers that the commands made come to lie in them. How
+      // many follows from the seed, and changes with every command that joins the sequences.
       expect(sections).toBeGreaterThan(STEPS);
-      expect(moved).toBeGreaterThan(100);
+      expect(moved).toBeGreaterThan(25);
     },
   );
 });

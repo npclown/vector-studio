@@ -3,6 +3,7 @@ import {
   readNumberText,
   stepNumber,
   useEditorCommands,
+  useFieldKeys,
   useNode,
   useSelection,
   type Command,
@@ -168,7 +169,14 @@ function StarFieldInput({
     setInvalid(false);
     if (edit.command !== null) onResult(execute(edit.command));
   };
+  // V173-E2: the undo keys and Escape, as in the property panel's fields.
+  const keys = useFieldKeys();
+  const drop = () => {
+    setDraft(null);
+    setInvalid(false);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (keys.keyDown(event, { unaccepted: draft !== null, drop })) return;
     if (event.key === 'Enter') commit();
     // V-110: the arrow keys step the value and apply it at once; Shift alone changes the step.
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -187,11 +195,15 @@ function StarFieldInput({
         size={6}
         value={draft ?? shown}
         onChange={(event) => {
-          setDraft(event.target.value);
+          const { value } = event.target;
+          setDraft(value === shown ? null : value);
           setInvalid(false);
         }}
         onKeyDown={onKeyDown}
-        onBlur={() => commit()}
+        onBlur={() => {
+          keys.blur();
+          commit();
+        }}
       />
       {field === 'innerRatio' ? <span aria-hidden="true">%</span> : null}
     </label>

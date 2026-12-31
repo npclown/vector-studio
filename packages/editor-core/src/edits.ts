@@ -153,6 +153,7 @@ import {
   combineAsVariants,
   resetInstanceOverrides,
   setInstanceOverride,
+  setInstanceTypography,
   setInstanceVariant,
   swapInstance,
   setVariantProperties,
@@ -730,6 +731,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return swapInstance(document, command, context, finish);
     case 'setInstanceOverride':
       return setInstanceOverride(document, command, context, finish);
+    case 'setInstanceTypography':
+      return setInstanceTypography(document, command, context, finish);
     case 'resetInstanceOverrides':
       return resetInstanceOverrides(document, command, context, finish);
     case 'addComponentProperty':

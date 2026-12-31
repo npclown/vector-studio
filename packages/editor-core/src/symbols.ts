@@ -99,6 +99,25 @@ export function detachment(
 }
 
 /**
+ * `planned` with the place modes of a document that calls a mode what `modeOf` answers, undefined
+ * for one it lacks; `place` is the mode of the place where the frame goes.
+ */
+export function withPlaceModes(
+  planned: Detachment,
+  modeOf: (mode: string | undefined) => string | undefined,
+  place: string | undefined,
+): Detachment {
+  const { instance, source, expansion } = planned;
+  const root = modeOf(instance.variableMode ?? ownMode(source)) ?? place;
+  const modes = contentModes(expansion.nodes, root, (node) => modeOf(ownMode(node)));
+  const nested = new Map<string, Detachment>();
+  for (const [id, inner] of planned.nested) {
+    nested.set(id, withPlaceModes(inner, modeOf, modes.get(id)));
+  }
+  return { ...planned, modes, nested };
+}
+
+/**
  * The source node of each copy of `planned`, in ID order: the source's pre-order, the copies of an
  * instance detached in turn directly after it (the pre-order of the finished tree).
  */
@@ -112,13 +131,13 @@ export function detachedOriginals(planned: Detachment): string[] {
   return out;
 }
 
-/** The references of the bindings of the frame and the copies of `planned` (V157-R2). */
+/** The references of the frame and the copies of `planned` (V157-R2). */
 export function detachedRefs(planned: Detachment): BindingRef[] {
   const { instance, source, expansion, nested } = planned;
-  const out = refsOf(detachedBindings(source, instance).bindings);
+  const out = refsOf(detachedBindings(source, instance));
   for (const [id, node] of expansion.nodes) {
     const inner = nested.get(id);
-    out.push(...(inner === undefined ? refsOf(node.bindings) : detachedRefs(inner)));
+    out.push(...(inner === undefined ? refsOf(node) : detachedRefs(inner)));
   }
   return out;
 }
