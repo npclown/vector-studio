@@ -14,6 +14,7 @@ import {
   type Editor,
 } from '../../packages/editor-core/src/index.js';
 import { mulberry32 } from '../support/boolean-oracle.js';
+import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { editorOn, fresh, onStage } from '../support/v147-instances.js';
 import {
   bound as boundBy,
@@ -874,6 +875,67 @@ describe('V172-A08 K1 under a variable mode', () => {
     const left = Object.values(overridesOf(pasted, two)!);
     expect(left.map((one) => Object.keys(one))).toEqual([['symbol']]);
     saves(pasted);
+  });
+
+  it('is compared with a linked component as it was copied', () => {
+    // A limit of the carry of V-122 for every field, as the test above. Only an editor that draws
+    // its own IDs links a component edited since the copy.
+    const label = (id: string, parent: string, size: number): Loose => ({
+      ...text(id, parent, box(10, 10, 50, 20), 'Label', { runs: [run('Label', { size })] }),
+      name: 'label',
+    });
+    const value = { opacity: 0.5, typography: { size: 22 } };
+    const given = [
+      symbol('plain', box(0, 0, 100, 40), ['tp']),
+      { ...label('tp', 'plain', 22), opacity: 0.5 },
+      symbol('lost', box(0, 0, 100, 40), ['tl']),
+      label('tl', 'lost', 10),
+      symbol('card', box(0, 0, 100, 40), ['c']),
+      instance('c', 'card', 'plain', box(0, 0, 100, 40)),
+      instance('two', 'p1', 'card', box(0, 100, 100, 40), {
+        overrides: { c: { symbol: 'lost' }, [overridePath(['c', 'tl'])]: value },
+      }),
+    ];
+    const editor = createEditor({ document: loaded(given), textLayout: createFakeTextLayout() });
+    ok(editor, { type: 'copy', ids: ['two'] });
+    step(editor, { type: 'setTextStyle', id: 'tp', start: 0, end: 5, style: { size: 20 } });
+    step(editor, { type: 'setNodeProps', id: 'tp', props: { opacity: 1 } });
+    step(editor, { type: 'deleteNodes', ids: ['lost'] });
+    const [copy] = step(editor, { type: 'paste' });
+    expect(overridesOf(editor, 'two')).toEqual({ [overridePath(['c', 'tp'])]: value });
+    expect((at(editor, copy!) as InstanceNodeV8).symbol).toBe('card');
+    expect(overridesOf(editor, copy!)).toBeUndefined();
+    saves(editor);
+  });
+
+  it('stays under a key that names nothing where a nested instance named the missing one', () => {
+    // The last limit of the contract's section 12, for every field.
+    const label = (id: string, parent: string): Loose => ({
+      ...text(id, parent, box(10, 10, 50, 20), 'Label'),
+      name: 'label',
+    });
+    const value = { opacity: 0.7, typography: { size: 13 } };
+    const editor = editorOf([
+      ...['A', 'B', 'C'].flatMap((id) => [
+        symbol(id, box(0, 0, 100, 40), [`t${id}`]),
+        label(`t${id}`, id),
+      ]),
+      symbol('mid', box(0, 0, 100, 40), ['i']),
+      instance('i', 'mid', 'A', box(0, 0, 100, 40)),
+      symbol('card', box(0, 0, 100, 40), ['b']),
+      instance('b', 'card', 'mid', box(0, 0, 100, 40), { overrides: { i: { symbol: 'B' } } }),
+      instance('two', 'p1', 'card', box(0, 100, 100, 40), {
+        overrides: {
+          [overridePath(['b', 'i'])]: { symbol: 'C' },
+          [overridePath(['b', 'i', 'tC'])]: value,
+        },
+      }),
+    ]);
+    step(editor, { type: 'deleteNodes', ids: ['B', 'C'] });
+    expect(overridesOf(editor, 'two')).toEqual({ [overridePath(['b', 'i', 'tB'])]: value });
+    const shown = layerTypography(doc(editor), 'two', overridePath(['b', 'i', 'tA']))!;
+    expect(shown.record).toBeNull();
+    saves(editor);
   });
 
   it('a mode that the target lacks goes, and the place decides', () => {

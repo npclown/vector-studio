@@ -58,8 +58,8 @@ Linux container, 4 cores, no GPU, Node 24.24.0 where not said otherwise. Written
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `tests/unit/v172-command.test.ts` | A05, A07 | 43 passed |
-| `tests/unit/v172-carry.test.ts` | A08 | 54 passed |
-| 12 faults put into the engine one at a time (the styles listed as used, as unnamed and as chosen, those of detached copies, the renaming, the words in place, the record in `setInstanceOverride`, the px line height, a style beside other keys, the letter spacing, a path key that names nothing) | A07, A08 | tests fail each time, one of them after its test was rewritten |
+| `tests/unit/v172-carry.test.ts` | A08 | 56 passed |
+| 12 faults put into the engine one at a time (among them the styles listed as used, as unnamed and as chosen, those of detached copies, the renaming, the words in place, the record in `setInstanceOverride`, the px line height, a style beside other keys, the letter spacing, a path key that names nothing) | A07, A08 | tests fail each time, one of them after its test was rewritten |
 | `vitest run`, the whole unit suite at 1a917123, Node 22 | A09 | 13,757 passed, 20 skipped, 2 failed: `p3-b0r-identity` and `v168-baseline` compare hashes that differ under Node 22.24 on the unchanged base too; both pass under Node 24 |
 | `vitest run`, the whole unit suite in two shards at 7d939620, after the merge of 930bd214 | A09 | 13,792 passed, 20 skipped |
 | the 251 unit files that name instances, modes, copying or detaching, at da400a76 | A08, A09 | 7,994 passed, 16 skipped |
@@ -68,10 +68,7 @@ Linux container, 4 cores, no GPU, Node 24.24.0 where not said otherwise. Written
 
 What differs from the contract is in its section 12: a paste into a document with a full table of text styles is refused, and a paste compares every override it carries with what the place shows.
 
-Limits, unchanged from before, for every field of an override and so for a record:
-
-- For a component that a paste links to, the carry reads the layers as they were copied, so a component edited between the copy and the paste is compared by its older values.
-- When a component goes away and both an instance and a nested instance store a value for the same layer, an equal value of the outer one can be left out. Section 12 of the contract names the two cases; a test in `v172-carry.test.ts` pins them.
+Four limits of the carry of V-122, unchanged from before for every field of an override and so for a record, are in section 12 of the contract, and tests in `v172-carry.test.ts` pin them.
 
 ### Review
 
@@ -85,6 +82,8 @@ The code review at 1a917123 was READY WITH FOLLOW-UPS, with no blocking finding.
 | 58e36baf | two missing components, one shown in the other | 3590f364 |
 | 3590f364 | a component that stays, inside a missing one | da400a76 |
 
-The review at da400a76, with about 14,000 random runs, found that last case closed, no crash, no invalid document and no opacity, visibility or own words lost that main keeps. It found the second limit above, in which a record goes as main already lets an opacity go. It called this NOT READY by the definition it had been given (no record may be lost at all), and READY WITH FOLLOW-UPS if a record may go where the other fields go. K1 says the latter, so the limit was written into the contract and pinned by a test, and its repair left to an item of its own. After that review only a comment, that test and documents changed, with no further review.
+The review at da400a76, with about 14,000 random runs, found that last case closed, no crash, no invalid document and no opacity, visibility or own words lost that main keeps. It found the limits (a) and (b), in which a record goes as main already lets an opacity go. It called this NOT READY by the definition it had been given (no record may be lost at all), and READY WITH FOLLOW-UPS if a record may go where the other fields go. The first sentence of K1 allows the latter, so the limits were written into section 12 and pinned by a test.
+
+A last review of the whole unit at 388e211c found no code defect that needs a change, and in 25,000 random documents an opacity and a record lost or kept together every time. It was NOT READY for the text alone: K1's sentence about a paste contradicted the limits, and two more of them, (c) and (d), were missing from the contract. K1 now names the exception, section 12 lists all four, and (c) and (d) have a test each.
 
 NOT RUN: every suite headed on the main PC.
