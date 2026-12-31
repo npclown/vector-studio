@@ -180,9 +180,16 @@ export function nestedLayer(document: DocumentV8, id: string, key: string): Nest
     const at = ids.slice(0, index + 1);
     const override = shownOverride(document, instance, source, at);
     const shows: string | null = node.type === 'instance' ? (override.symbol ?? node.symbol) : null;
-    const { symbol: _symbol, properties: _properties, ...props } = override;
+    // The typography of a text is `layerTypography`'s to fold (V172-X1).
+    const {
+      symbol: _symbol,
+      properties: _properties,
+      typography: _typography,
+      ...props
+    } = override;
     void _symbol;
     void _properties;
+    void _typography;
     const values = node.type === 'instance' ? shownValues(document, instance, at) : {};
     const properties = Object.keys(values).length === 0 ? {} : { properties: values };
     const seen = { ...node, ...props, ...properties } as NodeV8;

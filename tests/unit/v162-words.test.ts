@@ -173,6 +173,8 @@ const CONVERTED = [
   'label-drag.tsx',
   'layer-command-model.ts',
   'layer-model.ts',
+  'layer-typography-model.ts',
+  'layer-typography.tsx',
   'layers.tsx',
   'layout-grid-fields.tsx',
   'layout-grid-model.ts',

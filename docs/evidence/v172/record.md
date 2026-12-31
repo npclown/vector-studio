@@ -103,3 +103,24 @@ Headed Chrome and Edge at 388e211c (the later commits changed tests and document
 Differences from the committed setup: port 4196 (V-37 and V-121 on their own ports), `--trace off`, and the geometry WASM copied from the main checkout (570,676 bytes). The PC was locked.
 
 NOT RUN, since they use the system clipboard and wait for the user's yes: `test:v122-nested-instances`, and "Ctrl+C and Ctrl+V take the styles and variables to another tab" of `test:v157-paste-tables`.
+
+## U3 (panel), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, on main at f989555b.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v172-panel.test.ts` | A10, A11 | 18 passed: which selections show the group, the value of each control, mixed runs, the command of each control and of the style menu, the reset, the names in both languages |
+| `test:v172-instance-typography`, headless on SwiftShader | A10, A12, A13 | 4 passed: the studio path of A12 with canvas pixels, undo and a reload; each control on a button and on one inside a card, with calculations, arrow keys, a dragged name and refused sizes; no cut control at 239 px in English and in Korean |
+| `vitest run`, the whole unit suite in four shards | A09 | 13,820 passed, 20 skipped, 0 failed |
+| `test:v37-next-host`, `test:v122-nested-instances`, `test:v122-component-properties`, `test:v124-instance-layout`, `test:v39-styles`, `test:v121-newer-documents`, `test:m8-next-host`, the same way | A09 | 1, 2, 2, 2, 14, 4 and 18 passed |
+| `test:v146-panel-layout`, `test:v62-panel-names`, the same way | A09, A13 | 28 and 6 passed; the base heights are the committed ones. V-146's control list gained the 11 controls in its one selection that focuses a text layer |
+| `test:v150-label-drag`, `test:v164-field-keys`, `test:v152-spacing-units`, `test:v69-font-list`, `test:v171-exposed-preferred`, `test:v68-instance-image`, `test:v77-no-colour`, the same way | A10 | 27, 42, 6, 16 (1 skipped), 9, 1 and 3 passed; V-150's list of dragged names gained a focused text layer |
+| `test:v162-theme`, the same way | words on screen | 114 passed, 8 failed: the 8 tests "Korean fits", which fail with this container's fonts on main too, as the V-171 record says |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
+
+Screenshots of the new browser test: [size and weight](u3-size-and-weight.png), [a text style](u3-text-style.png), the group at 239 px [in English](u3-narrow-en.png) and [in Korean](u3-narrow-ko.png). The black canvas is the headless browser's screenshot; the test reads the canvas pixels themselves.
+
+What differs from the contract as approved is in its section 12: a locked instance keeps the group in use, two of W1's words and the source of a third, and the reset button's `aria-disabled`. `FontField` no longer needs a text being edited around it, so its handler for leaving that edit is optional.
+
+Headed Chrome and Edge: NOT RUN, since the cloud has no headed browser or GPU; they run on the main PC through the coordinator.
