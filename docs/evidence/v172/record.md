@@ -86,4 +86,20 @@ The review at da400a76, with about 14,000 random runs, found that last case clos
 
 A last review of the whole unit at 388e211c found no code defect that needs a change, and an opacity and a record lost or kept together in every case that its 25,000 random seeds gave to compare (about 4,500, estimated; without variable modes, own words, bound styles, other documents and detached copies). It was NOT READY for the text alone: K1's sentence about a paste contradicted the limits, and two more of them, (c) and (d), were missing from the contract. K1 now names the exception, section 12 lists all four, and (c) and (d) have a test each. The same reviewer read those changes at f353827c and gave the verdict for the unit: READY WITH FOLLOW-UPS. The follow-ups are wording, applied, the whole unit suite and the headed runs in the tables here, and an item of its own for the repair of the four limits, which the coordinator keeps in the backlog.
 
-NOT RUN: every suite headed on the main PC.
+### Main PC
+
+Headed Chrome and Edge at 388e211c (the later commits changed tests and documents only, before the sync with main), fresh clone, 2026-12-31 10:57 to 11:04 KST: 86 of 86 passed, with no failure and no repeat.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v37-next-host` | 1 | 1 |
+| `test:v122-component-properties` | 2 | 2 |
+| `test:v124-instance-layout` | 2 | 2 |
+| `test:v39-styles` | 14 | 14 |
+| `test:v121-newer-documents` | 4 | 4 |
+| `test:m8-next-host`, with the baseline | 18 | 18 |
+| `test:v157-paste-tables`, without its system clipboard test | 2 | 2 |
+
+Differences from the committed setup: port 4196 (V-37 and V-121 on their own ports), `--trace off`, and the geometry WASM copied from the main checkout (570,676 bytes). The PC was locked.
+
+NOT RUN, since they use the system clipboard and wait for the user's yes: `test:v122-nested-instances`, and "Ctrl+C and Ctrl+V take the styles and variables to another tab" of `test:v157-paste-tables`.
