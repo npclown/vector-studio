@@ -51,11 +51,31 @@ export function boundTo(style: NamedTextStyle): OverrideTypography {
   };
 }
 
+/** `record` without its style. */
+export const freed = ({ style: _style, ...values }: OverrideTypography): OverrideTypography => (
+  void _style,
+  values
+);
+
 export const grey = { r: 0.5, g: 0.5, b: 0.5, a: 1 };
 export const run = (words: string, more: Partial<TextRun> = {}): TextRun => ({
   ...{ text: words, family: 'Inter', size: 20, color: grey },
   ...more,
 });
+
+/** The fields of a text of `words` that is bound to `style`. */
+export function inStyle(style: NamedTextStyle, words = 'Label') {
+  const { id, name: _name, family, size, weight, italic, ...fields } = style;
+  void _name;
+  const traits = {
+    ...(weight === undefined ? {} : { weight }),
+    ...(italic === true ? { italic } : {}),
+  };
+  return {
+    ...{ runs: [run(words, { family, size, ...traits })], ...fields },
+    bindings: { textStyle: { style: id } },
+  };
+}
 
 /** The keys of `overrides` with a record each. */
 export const records = (of: Record<string, object>) => ({

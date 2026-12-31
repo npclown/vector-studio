@@ -94,7 +94,8 @@ export {
   /**
    * `overridePath` joins the node IDs of an override key, and `splitOverridePath` gives them back
    * (V-122 contract, V122-K1): the key names a layer inside nested instances, for `node` of
-   * `setInstanceOverride`, `resetInstanceOverrides`, `setInstanceText` and `clearInstanceText`.
+   * `setInstanceOverride`, `setInstanceTypography`, `resetInstanceOverrides`, `setInstanceText`
+   * and `clearInstanceText`.
    */
   overridePath,
   splitOverridePath,
@@ -301,6 +302,7 @@ export type {
   NodeLayoutGrids,
   NodeOverride,
   OverrideTypography,
+  OverrideTypographyInput,
   NodePropertyRefs,
   NodeSizing,
   NodeProps,

@@ -36,6 +36,7 @@ import type {
   ModelErrorCode,
   NodeOverride,
   NodeV8,
+  OverrideTypography,
   PageV2,
   Paint,
   PropertyRefs,
@@ -408,6 +409,11 @@ export type TextStylePatch = Readonly<
     letterSpacing?: number | null;
   }
 >;
+
+/** What `setInstanceTypography` changes (V172-C1): one or more keys, `null` removing one. */
+export type OverrideTypographyInput = Readonly<{
+  [Key in keyof OverrideTypography]?: OverrideTypography[Key] | null;
+}>;
 
 /**
  * A typography as a command takes it (V81-E1): `weight` 400 and `italic` `false` are dropped, and a
@@ -953,8 +959,21 @@ export type DocumentCommand =
       type: 'setInstanceOverride';
       id: string;
       node: string;
-      props: NodeOverride;
+      props: Omit<NodeOverride, 'typography'>;
       assets?: readonly ImageAssetInput[];
+    }>
+  /**
+   * Sets the look of the text layer `node` inside instance `id`, apart from its words (V-172
+   * contract, section 5). `null` removes all of it. `style` stands alone: the ID of a text style
+   * binds the text to that style, `null` lets go of it and keeps the values. Any other key sets a
+   * value in the component's space, or with `null` lets the text follow what is beneath again;
+   * either lets go of a style. A value equal to what is beneath is not stored. Returns empty `ids`.
+   */
+  | Readonly<{
+      type: 'setInstanceTypography';
+      id: string;
+      node: string;
+      typography: OverrideTypographyInput | null;
     }>
   /** Removes the property and text overrides of `node` in instance `id`, or every one. */
   | Readonly<{ type: 'resetInstanceOverrides'; id: string; node?: string }>

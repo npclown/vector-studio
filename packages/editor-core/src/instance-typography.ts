@@ -3,6 +3,7 @@ import {
   followsTextStyle,
   mapRuns,
   textStyleOf,
+  TYPOGRAPHY_KEYS,
   withoutLetterSpacing,
   type InstanceNodeV8,
   type NamedTextStyle,
@@ -64,6 +65,63 @@ export function withTypography(node: TextNodeV8, record: OverrideTypography): Te
   };
 }
 
+/** The keys of `record` that change `text`, line height and its px value judged as one (V172-C2). */
+function changingKeys(record: OverrideTypography, text: TextNodeV8): OverrideTypography {
+  const { family, size, weight, italic, letterSpacing, lineHeight } = record;
+  const { runs } = text;
+  const px = record.lineHeightPx ?? (lineHeight === undefined ? text.lineHeightPx : undefined);
+  const tall =
+    (lineHeight !== undefined && lineHeight !== text.lineHeight) || px !== text.lineHeightPx;
+  const changes: Record<(typeof TYPOGRAPHY_KEYS)[number], boolean> = {
+    family: runs.some((run) => run.family !== family),
+    size: runs.some((run) => run.size !== size),
+    weight: runs.some((run) => (run.weight ?? 400) !== weight),
+    italic: runs.some((run) => (run.italic === true) !== italic),
+    letterSpacing:
+      letterSpacing !== text.letterSpacing || runs.some((run) => run.letterSpacing !== undefined),
+    lineHeight: tall,
+    lineHeightPx: tall,
+  };
+  return Object.fromEntries(
+    TYPOGRAPHY_KEYS.flatMap((key) =>
+      record[key] !== undefined && changes[key] ? [[key, record[key]] as const] : [],
+    ),
+  );
+}
+
+/**
+ * What an instance stores of `record` over the layer `beneath` (V172-C2), or undefined for
+ * nothing: a free record without the keys that change nothing; one bound to a style whole, unless
+ * the layer has that style and its look anyway.
+ */
+export function storedTypography(
+  record: OverrideTypography,
+  beneath: Readonly<{ text: TextNodeV8; style: string | null }>,
+): OverrideTypography | undefined {
+  const changing = changingKeys(record, beneath.text);
+  const none = Object.keys(changing).length === 0;
+  if (record.style !== undefined) {
+    return none && record.style === beneath.style ? undefined : record;
+  }
+  return none ? undefined : changing;
+}
+
+/** The IDs of the text styles that the records of `node` name (V172-K4). */
+export function recordStyles(node: Pick<InstanceNodeV8, 'overrides'>): string[] {
+  return Object.values(node.overrides ?? {}).flatMap(({ typography }) =>
+    typography?.style === undefined ? [] : [typography.style],
+  );
+}
+
+/** V172-K4: `node` with the text style of each record renamed. */
+export function withRecordStyles(node: NodeV8, nameOf: (style: string) => string): NodeV8 {
+  if (node.type !== 'instance') return node;
+  return mapBound(node, (record, of) => {
+    const style = nameOf(of);
+    return style === of ? record : { ...record, style };
+  });
+}
+
 /**
  * `instance` with each record that names a text style given by `change`, which answers the same
  * object for no change; `instance` itself when none changes.
@@ -85,7 +143,8 @@ function mapBound(
   return changed ? { ...instance, overrides: Object.fromEntries(overrides) } : instance;
 }
 
-const freed = ({ style: _style, ...values }: OverrideTypography): OverrideTypography => {
+/** `record` without its text style, with the values it holds. */
+export const freed = ({ style: _style, ...values }: OverrideTypography): OverrideTypography => {
   void _style;
   return values;
 };
