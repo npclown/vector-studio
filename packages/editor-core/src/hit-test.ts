@@ -1024,9 +1024,8 @@ export function marqueeHits(
             ? node.frame
             : rotatedBounds(node)
         : boundsOf(document, [id], results)!;
-    if (isSection(node) && !contains(box, frame)) return node.children.flatMap(hits);
-    const whole = isFrameLike(node) || isSection(node);
-    return (whole ? contains(box, frame) : intersects(frame, box)) ? [id] : [];
+    if (isSection(node)) return contains(box, frame) ? [id] : node.children.flatMap(hits);
+    return (isFrameLike(node) ? contains(box, frame) : intersects(frame, box)) ? [id] : [];
   };
   const children = owner === undefined ? childrenOf(tree, page) : paintOrder(owner, lookup);
   return children.flatMap(hits);
