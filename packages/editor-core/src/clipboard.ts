@@ -15,6 +15,7 @@ import {
   validateNode,
   validateTables,
   variableModes,
+  type BindingRef,
   type BindingTables,
   type DocumentV8,
   type Frame,
@@ -27,6 +28,7 @@ import {
 import {
   addEntries,
   drawPasteIds,
+  entryNames,
   NO_TABLES,
   planTables,
   refsOf,
@@ -80,7 +82,7 @@ import { inMode, renamedReferences, withoutReferences, type NodeAt } from './ove
 import { contentCorners } from './content-box.js';
 import { boundsOfPoints, IDENTITY, relocate } from './geometry.js';
 import { boundsOf } from './hit-test.js';
-import { documentModes } from './shown-modes.js';
+import { documentModes, ownMode } from './shown-modes.js';
 import { overrideNeeds } from './strokes.js';
 import {
   childrenOf,
@@ -1431,22 +1433,47 @@ function addTables(draft: Draft, prepared: Prepared, entryIds: readonly string[]
 }
 
 /**
- * The variables of a fragment and the modes that its nodes are in below `target`, both under the
- * IDs of the fragment: a layer is judged as the pasted instance shows it (V172-K1).
+ * The nodes of a fragment as the paste into `target` shows them, for what the overrides of an
+ * instance are compared with (V172-K1): with the variables of `draft`, the added ones included.
+ * `placed` gives a node that the paste writes its variables and mode there; a linked component is
+ * the document's own, so its names are too. `modeOf` answers undefined for a mode that goes away.
  */
-function pastedModes({ document, fragment, tables }: Prepared, target: string): NodeAt['modes'] {
-  const variables = fragment.tables?.variables;
-  if (variables === undefined) return undefined;
-  const { nodes } = fragment;
-  const place = documentModes(document)(target);
-  const { modes } = tables.names;
-  // In place, the modes have the document's own IDs. An added variable has the values of the
-  // carried active mode in a mode of the document that is not carried (V157-R5).
-  const carried = variables.modes.find(
-    ({ id }) => (modes.size === 0 ? id : modes.get(id)) === place,
-  );
-  const nodeAt = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
-  return { variables, at: variableModes(nodeAt, carried?.id ?? variables.mode) };
+function pastedNodes(
+  draft: Draft,
+  { document, fragment, choose, tables }: Prepared,
+  entryIds: readonly string[],
+  target: string,
+) {
+  const nodeAt = fragmentNodes(fragment);
+  const { variables } = draft.tables;
+  if (variables === undefined) {
+    return { nodeAt, placed: <T extends NodeV8>(node: T) => node, modeOf: () => undefined };
+  }
+  const known = new Set(variables.modes.map(({ id }) => id));
+  const named = entryNames(tables, entryIds);
+  const modeOf = (mode: string | undefined) => {
+    const now = mode === undefined ? undefined : named.modeOf(mode);
+    return now !== undefined && known.has(now) ? now : undefined;
+  };
+  const placed = <T extends NodeV8>(node: T): T => {
+    let next: NodeV8 = node;
+    if (node.bindings !== undefined) {
+      const refs = Object.entries<BindingRef>(node.bindings).map(
+        ([key, ref]) => [key, 'variable' in ref ? named.refOf(ref) : ref] as const,
+      );
+      next = { ...next, bindings: Object.fromEntries(refs) };
+    }
+    const mode = ownMode(node);
+    return (mode === undefined ? next : { ...next, variableMode: modeOf(mode) }) as T;
+  };
+  const shown = (id: string, source = id) => {
+    const node = nodeAt(id, source);
+    const linked = !Object.hasOwn(fragment.nodes, source) && choose(source) === 'linked';
+    return node === undefined || linked ? node : placed(node);
+  };
+  const written = (id: string) => (Object.hasOwn(fragment.nodes, id) ? shown(id) : undefined);
+  const at = variableModes(written, documentModes(document)(target) ?? variables.mode);
+  return { nodeAt: Object.assign(shown, { modes: { variables, at } }), placed, modeOf };
 }
 
 /**
@@ -1464,8 +1491,8 @@ function writeCopies(
 ): readonly string[] {
   const { document, fragment, originals, choose, resolved, tables } = prepared;
   const rootSet = new Set(fragment.roots);
-  const modes = pastedModes(prepared, target);
-  const nodeAt: NodeAt = Object.assign(fragmentNodes(fragment), modes && { modes });
+  const pasted = pastedNodes(draft, prepared, entryIds, target);
+  const nodeAt: NodeAt = pasted.nodeAt;
   const copyOf = new Map<string, string>();
   const firstSlot = new Map<string, number>();
   let next = 0;
@@ -1481,12 +1508,24 @@ function writeCopies(
   // the source's nodes; a linked one keeps its source and keys (M6a contract, section 9, M7-T3).
   // So does each level its keys go through, and an override that shows a component which is
   // neither copied nor linked is removed (V122-C5).
-  const link = (node: InstanceNodeV8, mode = modes?.at(node.id)): InstanceNodeV8 =>
-    renamedReferences(
-      nodeAt,
-      withoutReferences(inMode(nodeAt, mode), node, (symbol) => choose(symbol) === 'detached'),
-      copyOf,
+  const link = (node: InstanceNodeV8, mode = nodeAt.modes?.at(node.id)): InstanceNodeV8 => {
+    const own = pasted.placed(node);
+    let kept = withoutReferences(
+      inMode(nodeAt, mode),
+      own,
+      (symbol) => choose(symbol) === 'detached',
     );
+    // `renameEntries` gives the copies their names, once.
+    if (own !== node) {
+      const { bindings, variableMode } = node;
+      kept = {
+        ...kept,
+        ...(bindings === undefined ? {} : { bindings }),
+        ...(variableMode === undefined ? {} : { variableMode }),
+      };
+    }
+    return renamedReferences(nodeAt, kept, copyOf);
+  };
   for (const id of originals) {
     const node = fragment.nodes[id]!;
     const root = rootSet.has(id);
@@ -1506,7 +1545,7 @@ function writeCopies(
               own,
               parent,
               () => ids[slot++]!,
-              (nested, mode) => link(nested, mode ?? modes?.at(id)),
+              (nested, mode) => link(nested, pasted.modeOf(mode) ?? nodeAt.modes?.at(id)),
             );
       // The frame's own size: that of its content where the instance hugs (V125-D1).
       draft.setDetached(root ? placed(frame) : frame);

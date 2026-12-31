@@ -368,27 +368,36 @@ function withVariables(
   return { modes, mode, items: [...own, ...brought] };
 }
 
-/** V157-R6: the nodes `written` of `draft` name what the plan resolved their references to. */
-export function renameEntries(
-  draft: Draft,
-  { names }: TablesPlan,
-  ids: readonly string[],
-  written: readonly string[],
-): void {
-  if (names.styles.size + names.variables.size + names.modes.size === 0) return;
+/**
+ * V157-R6: what a reference and a mode of the fragment are called in the document, with `ids` for
+ * the added entries; undefined for a mode that the document does not get.
+ */
+export function entryNames({ names }: TablesPlan, ids: readonly string[]) {
   const idOf = (name: Name | undefined, own: string) =>
     typeof name === 'number' ? ids[name]! : (name ?? own);
-  draft.renameEntries(
-    written,
-    (ref) =>
+  return {
+    refOf: (ref: BindingRef): BindingRef =>
       'style' in ref
         ? { style: idOf(names.styles.get(ref.style), ref.style) }
         : { variable: idOf(names.variables.get(ref.variable), ref.variable) },
-    (mode) => {
+    modeOf: (mode: string): string | undefined => {
       const name = names.modes.get(mode);
       return name === null ? undefined : idOf(name, mode);
     },
-  );
+  };
+}
+
+/** V157-R6: the nodes `written` of `draft` name what the plan resolved their references to. */
+export function renameEntries(
+  draft: Draft,
+  plan: TablesPlan,
+  ids: readonly string[],
+  written: readonly string[],
+): void {
+  const { styles, variables, modes } = plan.names;
+  if (styles.size + variables.size + modes.size === 0) return;
+  const { refOf, modeOf } = entryNames(plan, ids);
+  draft.renameEntries(written, refOf, modeOf);
 }
 
 /**

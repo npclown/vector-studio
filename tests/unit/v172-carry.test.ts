@@ -20,12 +20,14 @@ import {
   comfy,
   doc,
   instance,
+  numberOf,
   ok,
   run as send,
   step,
   symbol,
   TOKENS,
   valid,
+  variables,
 } from '../support/v147-numbers.js';
 import { box, frame, text, type Loose } from '../support/v78-layout-documents.js';
 import { read, write, type Json } from '../support/v157-variables.js';
@@ -433,6 +435,161 @@ describe('V172-A08 K1 under a variable mode', () => {
     expect(at(target, copy!).parent).toBe('in');
     expect(overridesOf(target, copy!)).toEqual(left(size));
     saves(target);
+  });
+
+  /** The text of a copy of `two`, whose record is of `size`, and a document without `other`. */
+  const across = (size: number, edit: (of: Loose[]) => Loose[], tokens: object, inFrame = true) => {
+    const source = editorAt(size, inFrame);
+    ok(source, { type: 'copy', ids: ['two'] });
+    const target = editorOn(loaded(edit(nodes(31, true)), [], tokens));
+    step(target, { type: 'deleteNodes', ids: ['other'] });
+    ok(target, { type: 'setSelection', ids: ['in'] });
+    const text = source.query({ type: 'clipboard' }) as string;
+    const [copy] = step(target, { type: 'paste', text });
+    expect(at(target, copy!).parent).toBe('in');
+    saves(target);
+    return overridesOf(target, copy!);
+  };
+  const kept = (size: number) => records({ [DEEP]: { size } }).overrides;
+  const type = (compact: number, large: number) => variables([numberOf('type', compact, large)]);
+
+  it('a paste in place compares with the values of now, not of the copy', () => {
+    for (const [size, left] of [
+      [20, kept(20)],
+      [25, undefined],
+    ] as const) {
+      const editor = editorAt(size, true);
+      ok(editor, { type: 'copy', ids: ['two'] });
+      const change = { type: 'updateVariable', id: 'type', values: { comfy: 25 } };
+      step(editor, change);
+      step(editor, { type: 'deleteNodes', ids: ['other'] });
+      ok(editor, { type: 'setSelection', ids: ['in'] });
+      const [copy] = step(editor, { type: 'paste' });
+      expect(overridesOf(editor, copy!)).toEqual(left);
+      saves(editor);
+    }
+  });
+
+  it('a linked component shows the variable of the target', () => {
+    expect(across(20, (of) => of, type(10, 30))).toEqual(kept(20));
+    expect(across(30, (of) => of, type(10, 30))).toBeUndefined();
+  });
+
+  it('a mode that the target lacks goes, and the place decides', () => {
+    const named = (mode: string) => ({
+      ...TOKENS,
+      modes: TOKENS.modes.map((one) => (one.id === mode ? { ...one, name: 'Large' } : one)),
+    });
+    const compact = (of: Loose[]) =>
+      of.map((node) => (node.id === 'in' ? { ...node, variableMode: 'compact' } : node));
+    expect(across(20, compact, named('comfy'), false)).toEqual(kept(20));
+    expect(across(10, compact, named('comfy'), false)).toBeUndefined();
+  });
+
+  it('a place in a mode that only the target has', () => {
+    const extra = {
+      ...{ mode: 'compact', modes: [...TOKENS.modes, { id: 'extra', name: 'Extra' }] },
+      items: TOKENS.items.map((item) => {
+        const { values, ...rest } = item as { values: object };
+        return { ...rest, values: { ...values, extra: 40 } };
+      }),
+    };
+    const inExtra = (of: Loose[]) =>
+      of.map((node) => (node.id === 'in' ? { ...node, variableMode: 'extra' } : node));
+    expect(across(10, inExtra, extra)).toEqual(kept(10));
+    expect(across(40, inExtra, extra)).toBeUndefined();
+  });
+
+  it('a copied component brings its variable, its mode and that of a copied frame', () => {
+    for (const [size, left] of [
+      [10, true],
+      [20, false],
+    ] as const) {
+      const source = editorAt(size, true);
+      ok(source, { type: 'copy', ids: ['button', 'card', 'in'] });
+      const text = source.query({ type: 'clipboard' }) as string;
+      // Neither has `other`; the second has other modes and a variable of the same ID.
+      const more = {
+        ...type(1, 2),
+        modes: [
+          { id: 'comfy', name: 'A' },
+          { id: 'compact', name: 'B' },
+        ],
+      };
+      for (const tokens of [null, more]) {
+        const target = editorOn(loaded([], [], tokens));
+        const made = step(target, { type: 'paste', text });
+        const holder = made.map((id) => at(target, id)).find((node) => node.type === 'frame')!;
+        const [two] = (holder as NodeV8 & { children: string[] }).children;
+        const now = Object.values(overridesOf(target, two!) ?? {});
+        expect(now).toEqual(left ? [{ typography: { size } }] : []);
+        saves(target);
+      }
+    }
+  });
+
+  it('a nested instance that stays one in a detached one', () => {
+    for (const where of ['in', 'two', 'wrap', 'inside', 'nest']) {
+      for (const size of [10, 20]) {
+        const made = (id: string) => (id === where ? comfy : {});
+        const base = nodes(size, true).filter(({ id }) => id !== 'in' && id !== 'two');
+        const source = editorOn(
+          loaded(
+            [
+              ...base,
+              symbol('wrap', box(500, 0, 100, 80), ['inside'], made('wrap')),
+              frame('inside', 'wrap', box(0, 0, 100, 80), ['nest'], made('inside')),
+              instance('nest', 'inside', 'card', box(0, 0, 100, 80), made('nest')),
+              frame('in', 'p1', box(200, 100, 200, 200), ['two'], made('in')),
+              instance('two', 'in', 'wrap', box(0, 0, 100, 80), {
+                ...made('two'),
+                overrides: {
+                  [overridePath(['nest', 'btn'])]: { symbol: 'other' },
+                  [overridePath(['nest', 'btn', 'text2'])]: { typography: { size } },
+                },
+              }),
+            ],
+            [],
+            TOKENS,
+          ),
+        );
+        ok(source, { type: 'copy', ids: ['in'] });
+        const text = source.query({ type: 'clipboard' }) as string;
+        // The target has the button and the card, so the instance of the card stays one.
+        const target = editorOn(
+          loaded(
+            base.filter(({ id }) => id !== 'other' && id !== 'text2'),
+            [],
+            TOKENS,
+          ),
+        );
+        const before = doc(target).nodes;
+        step(target, { type: 'paste', text });
+        const added = Object.values(doc(target).nodes).filter(({ id }) => !(id in before));
+        const inner = added.find((node) => node.type === 'instance')!;
+        expect(overridesOf(target, inner.id), `${where} ${size}`).toEqual(left(size));
+        saves(target);
+      }
+    }
+  });
+
+  it('a replaced layer gives the mode of its place', () => {
+    for (const size of [10, 20]) {
+      const editor = editorOn(
+        loaded(
+          [...nodes(size, true), frame('spot', 'in', box(100, 0, 20, 20), [])].map((node) =>
+            node.id === 'in' ? { ...node, children: ['two', 'spot'] } : node,
+          ),
+          [],
+          TOKENS,
+        ),
+      );
+      ok(editor, { type: 'copy', ids: ['two'] });
+      step(editor, { type: 'deleteNodes', ids: ['other'] });
+      const [copy] = step(editor, { type: 'pasteReplace', ids: ['spot'] });
+      expect(overridesOf(editor, copy!)).toEqual(left(size));
+      saves(editor);
+    }
   });
 });
 
