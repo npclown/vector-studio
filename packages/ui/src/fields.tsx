@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useFieldKeys } from './field-keys.js';
+import { useFieldKeys, type useControlKeys } from './field-keys.js';
 import { useNameDrag } from './label-drag.js';
 import { useMessages } from './locale.js';
 import { readNumberText, ruleText, stepNumber, type NumberRule } from './number-input.js';
@@ -307,7 +307,7 @@ export function TextField({
       setTyped(null);
       setInvalid(false);
     };
-    if (keys.keyDown(event, { unaccepted, droppable: unaccepted, drop })) return;
+    if (keys.keyDown(event, { unaccepted, drop })) return;
     // V122-U5: the Enter that ends an input method's composition commits nothing; Safari marks it by
     // its key code alone.
     const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
@@ -465,13 +465,16 @@ export function Choice<T extends string>({
 export const Section = ({
   legend,
   named = false,
+  keys,
   children,
 }: {
   legend: string;
   named?: boolean;
+  /** V173-K2: for a section that is a panel's root. */
+  keys?: ReturnType<typeof useControlKeys>;
   children: ReactNode;
 }) => (
-  <fieldset>
+  <fieldset {...keys}>
     <legend style={named ? { overflowWrap: 'anywhere' } : undefined}>{legend}</legend>
     {children}
   </fieldset>

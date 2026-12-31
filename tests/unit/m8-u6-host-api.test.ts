@@ -397,6 +397,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-155 (a host's own buttons with a shortcut in the tooltip).
     'shortcutFor',
     'stepNumber',
+    // V-173 (the undo keys in a host's own fields).
+    'FieldKeysText',
+    'useFieldKeys',
     'useInstanceFocus',
     'usePanelErrors',
     'withShortcut',

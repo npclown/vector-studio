@@ -103,6 +103,7 @@ import {
   Section,
   TextField,
 } from './fields.js';
+import { useControlKeys } from './field-keys.js';
 import { usePanelCommands } from './label-drag.js';
 import { NUMBERS, stopOffsetRule } from './number-input.js';
 import { ImageAdjustFilter } from './image-adjust.js';
@@ -2053,6 +2054,7 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
 /** The panel within its `PickerHost`, through which its commands go (V-150). */
 function AppearanceAside({ layout }: { layout: 'aside' | 'section' }) {
   const { owner, empty, parts, error } = useAppearance(layout);
+  const keys = useControlKeys();
   const t = useMessages();
   return (
     <FieldOwner value={owner}>
@@ -2060,6 +2062,7 @@ function AppearanceAside({ layout }: { layout: 'aside' | 'section' }) {
         aria-label={t('panel.appearance')}
         data-testid="appearance-panel"
         style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
+        {...keys}
       >
         {empty ? (
           <p>{t('panel.noSelection')}</p>

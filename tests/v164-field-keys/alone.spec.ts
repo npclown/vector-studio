@@ -1,12 +1,9 @@
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { build, type Rolldown } from 'vite';
+import { bundle } from '../support/alone-page.js';
 
 // V164-A9: the fields of `ColourPicker` alone in a page, outside a panel and an editor: the undo
 // keys call `onUndo` and `onRedo`, and are the browser's without them.
 
-const ENTRY = 'virtual:v164-alone';
-const FILE = path.resolve('v164-alone.js');
 const SOURCE = `
 import { ColourPicker } from '@vector-studio/ui';
 import { createElement as h, useState } from 'react';
@@ -29,25 +26,7 @@ createRoot(document.getElementById('root')).render(h(Host));
 
 let script = '';
 test.beforeAll(async () => {
-  const result = (await build({
-    configFile: false,
-    logLevel: 'error',
-    root: path.resolve('.'),
-    define: { 'process.env.NODE_ENV': '"development"' },
-    plugins: [
-      {
-        name: 'v164-alone',
-        resolveId: (id) => (id === ENTRY ? FILE : null),
-        load: (id) => (id === FILE ? SOURCE : null),
-      },
-    ],
-    build: {
-      write: false,
-      minify: false,
-      rollupOptions: { input: ENTRY, output: { format: 'iife' } },
-    },
-  })) as Rolldown.RolldownOutput;
-  script = result.output[0].code;
+  script = await bundle(SOURCE);
 });
 
 const prevented = (page: Page) =>

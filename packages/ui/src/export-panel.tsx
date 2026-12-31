@@ -40,6 +40,7 @@ import {
   type ExportFormat,
 } from './export-model.js';
 import { ExportSettingRows } from './export-settings.js';
+import { useControlKeys } from './field-keys.js';
 import { FieldOwner, Row } from './fields.js';
 import { LabelDragHost, usePanelCommands } from './label-drag.js';
 import { useMessages, useMessageTable } from './locale.js';
@@ -250,6 +251,7 @@ export function ExportPanel() {
 }
 
 function ExportFields() {
+  const keys = useControlKeys();
   const t = useMessages();
   const messages = useMessageTable();
   const editor = useEditor();
@@ -413,7 +415,7 @@ function ExportFields() {
   };
 
   return (
-    <fieldset className="vs-export" data-testid="export-panel">
+    <fieldset className="vs-export" data-testid="export-panel" {...keys}>
       <legend>{t('panel.export')}</legend>
       {quick ? (
         <>

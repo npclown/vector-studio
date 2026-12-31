@@ -1,7 +1,6 @@
 import { useEditor, useEditorQuery } from '@vector-studio/react';
 import {
   Component,
-  Fragment,
   createContext,
   useCallback,
   useContext,
@@ -11,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { FieldHistoryContext, useEditorHistory } from './field-keys.js';
 import {
   panelErrorsEqual,
   resolvePanels,
@@ -234,18 +234,20 @@ function PanelSection({
  * Renders the accepted extension panels of the nearest `PanelProvider`, in contribution order
  * (MVP M8 contract, M8-P1 to P4): each a `section` named by its title, with a heading button
  * that opens and collapses it (React state only) and its component inside its own
- * `PanelBoundary`. Throws outside a `PanelProvider`.
+ * `PanelBoundary`. The undo keys in fields that use `useFieldKeys` run the editor's undo and redo
+ * (V173-E1). Throws outside a `PanelProvider`.
  */
 export function EditorPanels() {
   countRender('panels');
   const { panels, report, generation } = usePanelContext('EditorPanels');
+  const history = useEditorHistory();
   // Keyed by the composition, so a new editor or new contributions remount every panel and its
   // boundary, which drops a failed state together with the provider's recorded failures.
   return (
-    <Fragment key={generation}>
+    <FieldHistoryContext key={generation} value={history}>
       {panels.map(({ panel }) => (
         <PanelSection key={panel.id} panel={panel} report={report} />
       ))}
-    </Fragment>
+    </FieldHistoryContext>
   );
 }

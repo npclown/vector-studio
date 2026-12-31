@@ -84,6 +84,8 @@ const OWN_VALUES = [
   // V-155 (a host's own buttons with a shortcut in the tooltip).
   'shortcutFor',
   'stepNumber',
+  // V-173 (the undo keys in a host's own fields).
+  'useFieldKeys',
   'useInstanceFocus',
   // V-162 (Korean screens).
   'useMessages',
@@ -101,6 +103,8 @@ const OWN_TYPES = [
   // V-98 (the command search).
   'CommandSearchProps',
   'EditorToolbarProps',
+  // V-173 (the undo keys in a host's own fields).
+  'FieldKeysText',
   // V-154 (find and replace text).
   'FindReplaceProps',
   // V-106 (the host's commands in the command search).
