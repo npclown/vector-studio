@@ -10,6 +10,8 @@ Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md
 
 Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U2: `setInstanceTypography` writes that `typography`, `setInstanceOverride` keeps it, `resetInstanceOverrides` removes it, and a switch of variant or a swap carries it by layer path without the values the new text has (section 4; V172-C1, C2, K1).
 
+Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U3: the panel shows a group "Text style" for a focused text layer, below its "Text" field (section 6.2; V172-P1 to P4).
+
 Owners: this file owns the `symbolSet` node, the symbol `variant` and instance `overrides` fields and their rules, the override step of the expansion, the variant and override commands and codes, the fragment rule for sets, the UI of section 6, criteria V37-A01 to V37-A14 and the units. The [M7 contract](mvp-m7-symbols-contract.md) and the [M6a text overrides](mvp-m6a-text-model-contract.md) (M7-T3) stay in force except as section 1.2 lists. Nested instances (an instance inside a source) stay deferred.
 
 ## 1. Scope

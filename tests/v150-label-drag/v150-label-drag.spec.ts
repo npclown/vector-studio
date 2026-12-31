@@ -205,6 +205,12 @@ const SETUPS: Readonly<Record<string, (page: Page) => Promise<readonly string[]>
     await focusLayer(page, ids);
     return ids;
   },
+  'instance text layer': async (page) => {
+    const [symbol] = await ok(page, { type: 'createSymbol', ids: [await text(page)] });
+    const ids = await ok(page, { type: 'createInstance', symbol: symbol! });
+    await focusLayer(page, ids);
+    return ids;
+  },
 };
 
 const NAMES = JSON.parse(readFileSync('tests/fixtures/v150-names.json', 'utf8')) as Record<

@@ -3869,6 +3869,17 @@
       "legend": "Layer overrides",
       "controls": [
         "textbox \"Layer text\" = \"abc\"",
+        "combobox \"Layer text style\" #layer-text-style = \"\"",
+        "textbox \"Layer font family\" = \"Inter\"",
+        "button \"Show fonts\" #font-list-button",
+        "textbox \"Layer font size\" = \"16\"",
+        "combobox \"Layer font weight\" = \"400\"",
+        "button \"Layer italic\" #layer-text-italic pressed=false",
+        "textbox \"Layer letter spacing\" = \"0\"",
+        "button \"Layer letter spacing unit: percent\"",
+        "textbox \"Layer line height\" = \"120\"",
+        "button \"Layer line height unit: percent\"",
+        "button \"Reset text style\" #layer-typography-reset",
         "textbox \"Layer opacity\" = \"100\"",
         "checkbox \"Layer visible\" = true",
         "button \"Reset\""

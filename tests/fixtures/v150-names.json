@@ -279,5 +279,20 @@
       "Effect 1 Spread": "Spread"
     },
     "without": {}
+  },
+  "instance text layer": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Opacity value": "Opacity",
+      "Layer font size": "Size",
+      "Layer letter spacing": "Letter spacing",
+      "Layer line height": "Line height",
+      "Layer opacity": "Opacity"
+    },
+    "without": {}
   }
 }

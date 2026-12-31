@@ -102,8 +102,11 @@ export function FontField({
   disabled: boolean;
   document: DocumentV8;
   commit: (family: string) => boolean;
-  /** M8-R4: called when focus leaves the field and its button for outside the text edit target. */
-  onLeaveTextEdit: () => void;
+  /**
+   * M8-R4: given for a field of the text run being edited, as `TextField`'s: called when focus leaves
+   * the field and its button for outside the text edit target.
+   */
+  onLeaveTextEdit?: () => void;
 }) {
   const t = useMessages();
   const shown = value ?? '';
@@ -373,10 +376,11 @@ export function FontField({
         setInvalid(typed.kind === 'empty');
       }
     }
-    if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
+    if (onLeaveTextEdit !== undefined && !inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
   };
 
   let index = -1;
+  const textEditFocus = onLeaveTextEdit === undefined ? undefined : '';
   return (
     <Captioned caption={caption}>
       <span style={{ display: 'flex' }}>
@@ -408,7 +412,7 @@ export function FontField({
           }}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
-          data-text-edit-focus=""
+          data-text-edit-focus={textEditFocus}
         />
         <button
           ref={trigger}
@@ -432,9 +436,11 @@ export function FontField({
             input.current?.select();
           }}
           onBlur={(event) => {
-            if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
+            if (onLeaveTextEdit !== undefined && !inTextEditFocus(event.relatedTarget)) {
+              onLeaveTextEdit();
+            }
           }}
-          data-text-edit-focus=""
+          data-text-edit-focus={textEditFocus}
           style={{
             flex: 'none',
             width: 16,

@@ -92,6 +92,7 @@ import {
 } from './appearance-panel.js';
 import { AlignSection } from './align-section.js';
 import { lockedInTree } from './layer-command-model.js';
+import { LayerTypography } from './layer-typography.js';
 import { flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
 import { useMessages, useMessageTable } from './locale.js';
@@ -2304,6 +2305,7 @@ function LayerControlsSection({
               />
             </label>
           )}
+          {text !== null && <LayerTypography document={document} id={id} layer={layer} run={run} />}
           {controls.fill && 'fills' in painted && painted.fills.length > 1 && (
             // A single-colour edit would replace every fill (V35-S5), as in the appearance panel.
             <p data-testid="layer-fill-multiple">{t('instance.multipleFills')}</p>
