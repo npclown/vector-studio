@@ -470,9 +470,130 @@ describe('V172-A08 K1 under a variable mode', () => {
     }
   });
 
+  it('a paste after the variable changed shows what was set, whatever was copied', () => {
+    const at2 = (size: number, inFrame: boolean) =>
+      nodes(size, inFrame).map((node) =>
+        node.id === 'label'
+          ? { ...node, opacity: 0.5, ...boundBy({ fontSize: 'type', opacity: 'dim' }) }
+          : node,
+      );
+    const tokens = variables([numberOf('type', 10, 20), numberOf('dim', 0.5, 0.6)]);
+    const values = [
+      ...[
+        [10, 20],
+        [12, 20],
+        [12, 25],
+        [25, 10],
+        [20, 10],
+      ],
+    ] as const;
+    let [kept, dropped] = [0, 0];
+    for (const [compact, large] of values) {
+      for (const ids of [['two'], ['button', 'two'], ['button', 'card', 'two'], ['button', 'in']]) {
+        for (const size of [10, 12, 20, 25]) {
+          for (const inFrame of [true, false]) {
+            const editor = editorOn(loaded(at2(size, inFrame), [], tokens));
+            const own = overridePath(['btn', 'text2']);
+            const set = { type: 'setInstanceOverride', id: 'two', node: own };
+            step(editor, { ...set, props: { opacity: compact / 50 } });
+            ok(editor, { type: 'copy', ids });
+            ok(editor, { type: 'updateVariable', id: 'type', values: { compact, comfy: large } });
+            const dim = { compact: compact / 50, comfy: large / 50 };
+            ok(editor, { type: 'updateVariable', id: 'dim', values: dim });
+            step(editor, { type: 'deleteNodes', ids: ['other'] });
+            const before = doc(editor).nodes;
+            step(editor, { type: 'paste' });
+            const added = Object.values(doc(editor).nodes).filter(({ id }) => !(id in before));
+            const what = `${compact} ${large} ${ids.join()} ${size} ${inFrame}`;
+            const copy = added.find(
+              (node): node is InstanceNodeV8 =>
+                node.type === 'instance' && doc(editor).nodes[node.parent]?.type !== 'symbol',
+            );
+            if (copy === undefined) {
+              // A component edited since the copy: the copy is detached, with the look it had.
+              const text = added.find(
+                (node): node is TextNodeV8 =>
+                  node.type === 'text' && doc(editor).nodes[node.parent]?.type !== 'symbol',
+              )!;
+              expect(text.runs[0]!.size, what).toBe(size);
+              expect(text.opacity, what).toBeCloseTo(compact / 50);
+              continue;
+            }
+            const [btn] = (at(editor, copy.symbol) as NodeV8 & { children: string[] }).children;
+            const button = at(editor, btn!) as InstanceNodeV8;
+            const [label] = (at(editor, button.symbol) as NodeV8 & { children: string[] }).children;
+            const key = overridePath([btn!, label!]);
+            const shown = () => layerTypography(doc(editor), copy.id, key)!.text;
+            const held = overridesOf(editor, copy.id)?.[key];
+            expect(shown().runs[0]!.size, what).toBe(size);
+            // The answer's text is without the opacity of the override.
+            expect(held?.opacity ?? shown().opacity, what).toBeCloseTo(compact / 50);
+            if (held !== undefined) {
+              step(editor, { type: 'resetInstanceOverrides', id: copy.id, node: key });
+              if (held.typography !== undefined) {
+                expect(shown().runs[0]!.size, what).not.toBe(size);
+                kept += 1;
+              } else dropped += 1;
+              if (held.opacity !== undefined) {
+                expect(shown().opacity, what).not.toBeCloseTo(compact / 50);
+              }
+            } else dropped += 1;
+            saves(editor);
+          }
+        }
+      }
+    }
+    expect(Math.min(kept, dropped)).toBeGreaterThan(5);
+  });
+
   it('a linked component shows the variable of the target', () => {
     expect(across(20, (of) => of, type(10, 30))).toEqual(kept(20));
     expect(across(30, (of) => of, type(10, 30))).toBeUndefined();
+  });
+
+  it('names that another file crosses, on a layer beside it and on the instance', () => {
+    // `type` of the copy is `space` of the target, whose own `type` has other values.
+    const crossed = variables([
+      { ...numberOf('type', 10, 40), name: 'space' },
+      { ...numberOf('space', 10, 20), name: 'type' },
+      { ...numberOf('dim', 0.7, 0.7), name: 'dim2' },
+      { ...numberOf('dim2', 0.5, 0.5), name: 'dim' },
+    ]);
+    for (const size of [10, 20, 40]) {
+      const more = nodes(size, true).map((node) =>
+        node.id === 'two' ? { ...node, opacity: 0.5, ...boundBy({ opacity: 'dim' }) } : node,
+      );
+      const loose = {
+        opacity: 0.7,
+        runs: [run('Loose', { size: 10 })],
+        ...boundBy({ fontSize: 'type', opacity: 'dim2' }),
+      };
+      const source = editorOn(
+        loaded(
+          [...more, text('loose', 'p1', box(0, 300, 50, 20), 'Loose', loose)],
+          [],
+          variables([
+            numberOf('type', 10, 20),
+            numberOf('dim', 0.5, 0.5),
+            numberOf('dim2', 0.7, 0.7),
+          ]),
+        ),
+      );
+      ok(source, { type: 'copy', ids: ['two', 'loose'] });
+      const target = editorOn(loaded(nodes(31, true), [], crossed));
+      step(target, { type: 'deleteNodes', ids: ['other'] });
+      ok(target, { type: 'setSelection', ids: ['in'] });
+      const pasted = source.query({ type: 'clipboard' }) as string;
+      const [copy, beside] = step(target, { type: 'paste', text: pasted });
+      // The linked button keeps the target's `type`, which is 40 here.
+      expect(overridesOf(target, copy!)).toEqual(size === 40 ? undefined : kept(size));
+      expect(at(target, copy!).bindings).toEqual({ opacity: { variable: 'dim2' } });
+      expect(at(target, beside!).bindings).toEqual({
+        fontSize: { variable: 'space' },
+        opacity: { variable: 'dim' },
+      });
+      saves(target);
+    }
   });
 
   it('a mode that the target lacks goes, and the place decides', () => {
@@ -570,6 +691,46 @@ describe('V172-A08 K1 under a variable mode', () => {
         expect(overridesOf(target, inner.id), `${where} ${size}`).toEqual(left(size));
         saves(target);
       }
+    }
+  });
+
+  it('a mode that goes inside a detached one leaves the mode around it', () => {
+    for (const size of [10, 20]) {
+      const base = nodes(size, true).filter(({ id }) => id !== 'in' && id !== 'two');
+      const large = {
+        ...TOKENS,
+        modes: [...TOKENS.modes, { id: 'large', name: 'Large' }],
+        items: [{ ...numberOf('type', 10, 20), values: { compact: 10, comfy: 20, large: 40 } }],
+      };
+      const source = editorOn(
+        loaded(
+          [
+            ...base,
+            symbol('wrap', box(500, 0, 100, 80), ['inside'], comfy),
+            frame('inside', 'wrap', box(0, 0, 100, 80), ['nest'], { variableMode: 'large' }),
+            instance('nest', 'inside', 'card', box(0, 0, 100, 80)),
+            instance('two', 'p1', 'wrap', box(200, 100, 100, 80), {
+              overrides: {
+                [overridePath(['nest', 'btn'])]: { symbol: 'other' },
+                [overridePath(['nest', 'btn', 'text2'])]: { typography: { size } },
+              },
+            }),
+          ],
+          [],
+          large,
+        ),
+      );
+      ok(source, { type: 'copy', ids: ['two'] });
+      const text = source.query({ type: 'clipboard' }) as string;
+      const known = base.filter(({ id }) => id !== 'other' && id !== 'text2');
+      const target = editorOn(loaded(known, [], type(10, 20)));
+      const before = doc(target).nodes;
+      step(target, { type: 'paste', text });
+      const added = Object.values(doc(target).nodes).filter(({ id }) => !(id in before));
+      const inner = added.find((node) => node.type === 'instance')!;
+      // The detached frame keeps `comfy`, where the label shows 20.
+      expect(overridesOf(target, inner.id)).toEqual(left(size));
+      saves(target);
     }
   });
 

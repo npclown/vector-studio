@@ -1,5 +1,6 @@
 import { imageKeys } from './fills.js';
 import {
+  bindingHolds,
   OLDER_ARROWS,
   MAX_TREE_DEPTH,
   cyclicReference,
@@ -15,6 +16,7 @@ import {
   validateNode,
   validateTables,
   variableModes,
+  type BindingKey,
   type BindingRef,
   type BindingTables,
   type DocumentV8,
@@ -76,6 +78,7 @@ import {
   orphanedInstances,
   removedSources,
   withDetach,
+  withPlaceModes,
   type Detachment,
 } from './symbols.js';
 import { inMode, renamedReferences, withoutReferences, type NodeAt } from './override-paths.js';
@@ -1458,9 +1461,16 @@ function pastedNodes(
   const placed = <T extends NodeV8>(node: T): T => {
     let next: NodeV8 = node;
     if (node.bindings !== undefined) {
-      const refs = Object.entries<BindingRef>(node.bindings).map(
-        ([key, ref]) => [key, 'variable' in ref ? named.refOf(ref) : ref] as const,
-      );
+      const refs = Object.entries<BindingRef>(node.bindings).flatMap(([key, ref]) => {
+        if ('style' in ref) return [[key, ref] as const];
+        const now = named.refOf(ref);
+        // A copy follows a variable that has its value in some mode, else it loses the binding
+        // (`Draft.followCopies`).
+        const follows = variables.modes.some(({ id }) =>
+          bindingHolds(node, key as BindingKey, now, draft.tables, id),
+        );
+        return follows ? [[key, now] as const] : [];
+      });
       next = { ...next, bindings: Object.fromEntries(refs) };
     }
     const mode = ownMode(node);
@@ -1541,11 +1551,11 @@ function writeCopies(
           ? detachedFrame(node as InstanceNodeV8, how.source, own, parent, [])
           : detachInto(
               draft,
-              how.planned,
+              withPlaceModes(how.planned, pasted.modeOf, nodeAt.modes?.at(node.parent)),
               own,
               parent,
               () => ids[slot++]!,
-              (nested, mode) => link(nested, pasted.modeOf(mode) ?? nodeAt.modes?.at(id)),
+              link,
             );
       // The frame's own size: that of its content where the instance hugs (V125-D1).
       draft.setDetached(root ? placed(frame) : frame);
