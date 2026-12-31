@@ -379,7 +379,7 @@ for (const language of ['en', 'ko'] as const) {
       style: { ...look, lineHeight: 1.2, weight: 200 },
     });
     await focusLabel(page, used[0], label);
-    // 239 px inside, as with a classic scrollbar in a column of 280 px.
+    // The panel's narrow inner width with its own padding inside it, so a little stricter than A13.
     await panel(page).evaluate((element) => {
       element.style.boxSizing = 'border-box';
       element.style.width = '239px';

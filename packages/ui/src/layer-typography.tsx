@@ -24,7 +24,8 @@ import { LetterSpacingField, LineHeightField } from './spacing-field.js';
 /** The menu's value for "None"; no text style has an empty ID. */
 const NO_STYLE = '';
 
-const UNAVAILABLE = { opacity: 0.4, cursor: 'default' } as const;
+/** A button that does nothing now, with no mark of a host's hover style. */
+const UNAVAILABLE = { opacity: 0.4, cursor: 'default', background: 'none' } as const;
 
 /**
  * V172-P1 to P3: the text style, font, weight, size, italic, letter spacing and line height that

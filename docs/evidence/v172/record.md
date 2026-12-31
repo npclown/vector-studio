@@ -119,8 +119,16 @@ Linux container, 4 cores, no GPU, Node 24.22.1, on main at f989555b.
 | `test:v162-theme`, the same way | words on screen | 114 passed, 8 failed: the 8 tests "Korean fits", which fail with this container's fonts on main too, as the V-171 record says |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
 
-Screenshots of the new browser test: [size and weight](u3-size-and-weight.png), [a text style](u3-text-style.png), the group at 239 px [in English](u3-narrow-en.png) and [in Korean](u3-narrow-ko.png). The black canvas is the headless browser's screenshot; the test reads the canvas pixels themselves.
+Screenshots of the new browser test: [size and weight](u3-size-and-weight.png), [a text style](u3-text-style.png), the group at 239 px [in English](u3-narrow-en.png) and [in Korean](u3-narrow-ko.png). The headless browser's screenshots leave parts of the canvas black or empty; the test reads the canvas pixels themselves. The two narrow ones show a layer with a text style.
 
 What differs from the contract as approved is in its section 12: a locked instance keeps the group in use, two of W1's words and the source of a third, and the reset button's `aria-disabled`. `FontField` no longer needs a text being edited around it, so its handler for leaving that edit is optional.
 
 Headed Chrome and Edge: NOT RUN, since the cloud has no headed browser or GPU; they run on the main PC through the coordinator.
+
+### Review
+
+The independent code review at 1ccb297 was READY WITH FOLLOW-UPS, with no blocking finding. It put nine faults into the panel, of which the tests found eight; the ninth was a run's own letter spacing, which now has its place in the test of mixed values. Also applied: no hover mark on the unavailable reset button, the narrow screenshots with a text style, and the wording of this record, of a test comment and of the contract's section 12. Afterwards `v172-panel`, `v162-words` and `v146-panel-order` and `test:v172-instance-typography` (4) passed again; the other suites were not repeated for this one style value.
+
+### Hand check
+
+The steps are in Korean in the project's files (`v172/hand-checks-ko.md`, A14). They were followed once from an empty canvas in the cloud's headless browser, except the start of a new file. The person's own check is open.

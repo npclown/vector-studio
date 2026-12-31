@@ -185,6 +185,7 @@ describe('V172-A10 what the controls show', () => {
 
   it('mixed for runs that differ, and one value once it is set', () => {
     const runs = [run('One '), run('two', { family: 'Lora', size: 30, weight: 700, italic: true })];
+    runs.push(run('three', { letterSpacing: 0.1 }));
     const editor = editorOf(button({}, { runs }));
     const mixed = lines(editor, ['one']).filter((line) => /mixed/u.test(line));
     expect(mixed).toEqual([
@@ -192,10 +193,11 @@ describe('V172-A10 what the controls show', () => {
       'textbox "Layer font size" mixed = ""',
       'combobox "Layer font weight" mixed = ""',
       'button "Layer italic" #layer-text-italic pressed=mixed',
+      'textbox "Layer letter spacing" mixed = ""',
     ]);
     ok(editor, typographyCommand('one', 'label', { size: 24 }));
     expect(lines(editor, ['one'])).toContain('textbox "Layer font size" = "24"');
-    expect(controlsAt(editor)!.text.runs.map(({ size }) => size)).toEqual([24, 24]);
+    expect(controlsAt(editor)!.text.runs.map(({ size }) => size)).toEqual([24, 24, 24]);
   });
 
   it('values of the component’s space in an instance of twice the size', () => {
