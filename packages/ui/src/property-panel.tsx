@@ -115,6 +115,7 @@ import {
   Section,
   TextField,
 } from './fields.js';
+import { useControlKeys } from './field-keys.js';
 import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import {
@@ -2697,6 +2698,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
   const handles = useEditorQuery({ type: 'handles' });
   const page = useActivePage();
   const focus = useInstanceFocus();
+  const keys = useControlKeys();
   const t = useMessages();
   const messages = useMessageTable();
   // A refusal shows only while the selection it was made on stays selected.
@@ -2722,7 +2724,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
         )}
         {/* V49-U1: a pending text node is not selected yet, but its style can already change. */}
         {textEdit !== null && textEdit.pending !== null && (
-          <Section legend={messages['textPanel.title']}>
+          <Section legend={messages['textPanel.title']} keys={keys}>
             <Row>
               <TextStyleButtons
                 document={document}
@@ -2773,7 +2775,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
     appearance.error.text !== '' && <AppearanceError text={appearance.error.text} />;
   return (
     <FieldOwner value={key}>
-      <div style={{ fontSize: 13 }}>
+      <div style={{ fontSize: 13 }} {...keys}>
         <TransformSection
           document={document}
           selection={selection}
@@ -2888,8 +2890,9 @@ function PanelSections() {
 export function PropertyPanel() {
   countRender('properties');
   const t = useMessages();
+  const keys = useControlKeys();
   return (
-    <section aria-label={t('panel.properties')} data-testid="property-panel">
+    <section aria-label={t('panel.properties')} data-testid="property-panel" {...keys}>
       <PickerHost>
         <AlignSection />
         <PanelSections />

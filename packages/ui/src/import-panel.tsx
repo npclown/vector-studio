@@ -1,5 +1,6 @@
 import { importSvgFiles, useEditor } from '@vector-studio/react';
 import { useRef, useState } from 'react';
+import { useControlKeys } from './field-keys.js';
 import { importMessages } from './import-model.js';
 import { useMessages, useMessageTable } from './locale.js';
 import { formatMessage, type Messages } from './messages.js';
@@ -17,6 +18,7 @@ export function ImportPanel() {
   const messages = useMessageTable();
   const editor = useEditor();
   const input = useRef<HTMLInputElement>(null);
+  const keys = useControlKeys();
   const [busy, setBusy] = useState(false);
   // Made when they are drawn, so that they follow the language.
   const [shown, setShown] = useState<{ lines: (messages: Messages) => readonly string[] } | null>(
@@ -40,7 +42,7 @@ export function ImportPanel() {
   };
 
   return (
-    <fieldset className="vs-import" data-testid="import-panel">
+    <fieldset className="vs-import" data-testid="import-panel" {...keys}>
       <legend>{t('panel.import')}</legend>
       <input
         ref={input}
