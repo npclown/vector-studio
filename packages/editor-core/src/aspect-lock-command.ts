@@ -7,6 +7,7 @@ import {
   type CustomRules,
   type EditContext,
   type EditResult,
+  refusedSection,
 } from './edit-support.js';
 import { deepFreeze } from './freeze.js';
 import { documentTree, nodePath, pageOf } from './tree.js';
@@ -30,6 +31,8 @@ export function setAspectLock(
   ) {
     return fail('editor.unknown-node');
   }
+  const refused = refusedSection(document, ids);
+  if (refused !== null) return refused;
   const draft = new Draft(document);
   for (const id of ids) {
     const node = document.nodes[id]!;

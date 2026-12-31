@@ -65,6 +65,7 @@ export function defaultBlendMode(type: string): 'normal' | 'passThrough' {
     type === 'frame' ||
     type === 'symbol' ||
     type === 'symbolSet' ||
+    type === 'section' ||
     type === 'instance'
     ? 'passThrough'
     : 'normal';

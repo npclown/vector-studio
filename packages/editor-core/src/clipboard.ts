@@ -86,6 +86,7 @@ import {
   isContainer,
   outsideBooleans,
   isFrameLike,
+  isSection,
   nodePath,
   pageInstances,
   pageOf,
@@ -416,11 +417,11 @@ function readFields(
       return fail('document.invalid-field', mapPath(name, key, '/type'));
     }
     // A `symbolSet` is a v8 type: below schema v8 it fails the same way (V-37 contract, section 2).
-    // So is a `boolean` (V129-S4).
+    // So are a `boolean` (V129-S4) and a `section` (V174-C5).
     if (
       schemaVersion < 8 &&
       isRecord(raw) &&
-      (raw.type === 'symbolSet' || raw.type === 'boolean')
+      (raw.type === 'symbolSet' || raw.type === 'boolean' || raw.type === 'section')
     ) {
       return fail('document.invalid-field', mapPath(name, key, '/type'));
     }
@@ -606,6 +607,7 @@ function checkReferences(
   roots: ReadonlySet<string>,
   symbolRoots: boolean,
 ): Failure | null {
+  const byId = new Map(read);
   const owner = new Map<string, string>();
   for (const [key, node] of read) {
     if (!isContainer(node)) continue;
@@ -629,8 +631,11 @@ function checkReferences(
       ? unparented.has(key)
       : !unparented.has(key) && node.parent === owner.get(key);
     if (!consistent) return fail('editor.invalid-clipboard', mapPath(name, key, '/parent'));
+    // V174-S2: a section is a root or in a section.
+    if (isSection(node) && !roots.has(key) && !isSection(byId.get(node.parent))) {
+      return fail('editor.invalid-clipboard', mapPath(name, key, '/parent'));
+    }
   }
-  const byId = new Map(read);
   const reached = new Set<string>();
   const stack = [...roots];
   while (stack.length > 0) {
@@ -1584,9 +1589,11 @@ export function paste(
 
 /** Whether a node of `type` may be a child of `parent`, by the rules `moveNodes` applies. */
 const takes = (parent: NodeV8 | undefined, type: NodeV8['type']): boolean =>
-  parent?.type === 'symbolSet'
-    ? type === 'symbol'
-    : parent?.type !== 'boolean' || isBooleanSource(type);
+  type === 'section'
+    ? parent === undefined || isSection(parent)
+    : parent?.type === 'symbolSet'
+      ? type === 'symbol'
+      : parent?.type !== 'boolean' || isBooleanSource(type);
 
 /**
  * The copy `node` of a root in the place of `target`, a child of an auto-layout frame (V156-C2): it

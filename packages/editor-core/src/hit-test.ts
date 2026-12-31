@@ -44,8 +44,10 @@ import {
   documentTree,
   isContainer,
   isFrameLike,
+  isGround,
   isGroup,
   isOpen,
+  isSection,
   spaceOf,
   type TreeView,
 } from './tree.js';
@@ -629,7 +631,7 @@ function filled(node: NodeV8): NodeV8 {
 
 /**
  * Visits the nodes of `page` hit at `point` in reverse paint order, at any depth (M1 contract,
- * section 6): leaves, and frames and symbols on their background or border; never a group, a
+ * section 6): leaves, and frames, symbols and sections on their background or border; never a group, a
  * mask group or a mask source. A boolean is hit as the path it draws, and its sources only where
  * `into` names it (V129-D2). An instance is visited as a frame with its source's fill and
  * stroke, and once for each hit of a node of its expansion (M7 contract, section 4.3); with an
@@ -739,6 +741,8 @@ function visitHits(
         above,
       );
     }
+    // V174-D3: a section's children are in front of its background and its border.
+    if (isSection(node) && children(clip, node.children, 0, view, owner, above)) return true;
     // A frame paints its background, its children inside its rect, then its border; an
     // instance paints its source's background and border around its expansion.
     let fill: boolean;
@@ -780,7 +784,7 @@ function visitHits(
     } else {
       fill = hasVisibleFill(node.fills);
       strokes = layerStrokes(node);
-      content = paintOrder(node, (child) => view.node(child));
+      if (!isSection(node)) content = paintOrder(node, (child) => view.node(child));
       shown ||= isOpen(node);
     }
     const unit = unitOf(local.x, local.y, node.frame);
@@ -930,9 +934,10 @@ export function paintHitAt(
 
 /**
  * The selection target of a hit node (M1 contract, section 6; M2 contract, section 5): its
- * outermost ancestor below the scope. With `scope` null the scope is the page, and a frame whose
- * parent is the page acts as an artboard: a hit inside it targets the frame's child on the chain,
- * and a hit on the frame itself targets the frame. With a scope container, the target is the
+ * outermost ancestor below the scope. With `scope` null the scope is the nearest ground above the
+ * node, the page or a section (V174-E1), and a frame whose parent is a ground acts as an artboard:
+ * a hit inside it targets the frame's child on the chain, and a hit on the frame itself targets the
+ * frame. With a scope container, the target is the
  * chain's node whose parent is the scope; inside a scope no frame acts as an artboard. The caller
  * passes a scope only for a hit strictly inside its subtree; otherwise the page rule applies.
  */
@@ -945,10 +950,9 @@ export function selectionTarget(
   const chain = [id, ...ancestors(tree, id).map((node) => node.id)];
   const index = scope === null ? -1 : chain.indexOf(scope);
   if (index > 0) return chain[index - 1]!;
-  const top = tree.node(chain[chain.length - 1]!)!;
-  // A top-level frame or symbol acts as an artboard (M7 contract, section 1.2).
-  if (isFrameLike(top) && chain.length >= 2) return chain[chain.length - 2]!;
-  return top.id;
+  const top = chain.findIndex((entry) => isGround(tree, tree.node(entry)!.parent));
+  // A top frame acts as an artboard (M7 contract, section 1.2).
+  return chain[top > 0 && isFrameLike(tree.node(chain[top]!)) ? top - 1 : top]!;
 }
 
 /** The chain from a hit node up to its selection target, innermost first; empty for no target. */
@@ -991,7 +995,8 @@ function contains(box: Frame, frame: Frame): boolean {
  * (`scope`, or the page when null; M2 contract, section 5) whose rotated frame's page-aligned
  * bounds intersect the rectangle (P5-Q5), except that a frame or symbol child is selected only
  * when the rectangle contains those bounds entirely (M7 contract, section 4.3); an instance is a
- * candidate as a leaf. Children of other containers are not candidates.
+ * candidate as a leaf. Children of other containers are not candidates, except at the page those of
+ * a section that the rectangle does not contain (V174-E3).
  */
 export function marqueeHits(
   document: DocumentV8,
@@ -1004,24 +1009,27 @@ export function marqueeHits(
   const lookup = (id: string) => tree.node(id);
   if (scope !== null && isLocked(document, scope)) return [];
   const owner = scope === null ? undefined : tree.node(scope);
-  const children = owner === undefined ? childrenOf(tree, page) : paintOrder(owner, lookup);
-  return children.filter((id) => {
+  const hits = (id: string): readonly string[] => {
     const node = tree.node(id);
     // V31-E1: candidates are never effectively locked (the scope's own chain is checked above).
-    if (node === undefined || !node.visible || node.locked === true) return false;
+    if (node === undefined || !node.visible || node.locked === true) return [];
     // A page child with rotation 0 uses the frame itself, bit-identical with P5; a scope's
     // child is in its parent's space, so it uses its page-space bounds.
     // A path uses the box of its curve (V-26), which is inside its frame.
     const frame =
-      scope === null
+      tree.page(node.parent) !== undefined
         ? hasInnerContentBox(node, lookup, results)
           ? contentBounds(node, lookup, results)
           : node.rotation === 0
             ? node.frame
             : rotatedBounds(node)
         : boundsOf(document, [id], results)!;
-    return isFrameLike(node) ? contains(box, frame) : intersects(frame, box);
-  });
+    if (isSection(node) && !contains(box, frame)) return node.children.flatMap(hits);
+    const whole = isFrameLike(node) || isSection(node);
+    return (whole ? contains(box, frame) : intersects(frame, box)) ? [id] : [];
+  };
+  const children = owner === undefined ? childrenOf(tree, page) : paintOrder(owner, lookup);
+  return children.flatMap(hits);
 }
 
 /**

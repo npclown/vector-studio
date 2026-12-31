@@ -16,6 +16,7 @@ import {
   type CustomRules,
   type EditContext,
   type EditResult,
+  misplacedSection,
 } from './edit-support.js';
 import { nodeStrokes, withStrokes } from './strokes.js';
 import { ancestors, documentTree, subtree } from './tree.js';
@@ -83,6 +84,8 @@ export function flattenNodes(
   const ids = uniqueIds(command.ids);
   if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');
   if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');
+  const misplaced = misplacedSection(document, ids);
+  if (misplaced !== null) return misplaced;
   if (ids.some((id) => document.nodes[id]!.type !== 'boolean')) {
     return fail('editor.boolean-unsupported');
   }

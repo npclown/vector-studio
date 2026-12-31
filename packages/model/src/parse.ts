@@ -115,6 +115,7 @@ import type {
   StrokeCap,
   StrokeJoin,
   StrokeSides,
+  SectionNodeV6,
   SymbolSetNodeV6,
   ComponentProperty,
   NodeOverride,
@@ -1010,6 +1011,8 @@ const NODE_KEYS_V8 = {
   symbolSet: NODE_KEYS_V2.frame,
   // V129-S1.
   boolean: [...BASE_KEYS_V2, 'op', 'children', 'fill', 'stroke'],
+  // V174-S1.
+  section: NODE_KEYS_V2.frame,
 } as const;
 /** Schema v5 (M6a contract, section 9, M7-T3): `textOverrides` follows `symbol`. */
 const INSTANCE_KEYS_V5 = [...NODE_KEYS_V2.instance, 'textOverrides'] as const;
@@ -1168,7 +1171,7 @@ const V7: Schema = { ...V6_TO_V7, effects: 'read' };
 const V7_TO_V8: Schema = { ...V7, fills: 'added', locked: 'added' };
 const V8: Schema = {
   ...V7,
-  types: [...V4_TYPES, 'symbolSet', 'boolean'],
+  types: [...V4_TYPES, 'symbolSet', 'boolean', 'section'],
   effectKinds: 'v8',
   fills: 'read',
   locked: 'read',
@@ -1466,7 +1469,8 @@ function isContainerType(type: string): boolean {
     type === 'maskGroup' ||
     type === 'frame' ||
     type === 'symbol' ||
-    type === 'symbolSet'
+    type === 'symbolSet' ||
+    type === 'section'
   );
 }
 
@@ -1964,11 +1968,41 @@ function readOverrideSymbol(
   if (target.type !== 'symbol') throw new Failure('document.invalid-symbol', at);
 }
 
+/** V174-S1: the keys of a section, in the order the serializer writes them. */
+const SECTION_KEYS: readonly string[] = [
+  ...BASE_KEYS_V2,
+  'children',
+  'fills',
+  'stroke',
+  'moreStrokes',
+  'blendMode',
+  'effects',
+  'locked',
+  'exportSettings',
+  'bindings',
+];
+
+/**
+ * V174-S1: a section has no other key, not even one that every other type takes, no legacy `fill`,
+ * and one allowed value for four of its keys.
+ */
+function checkSectionFields(value: Record<string, unknown>, path: Path): void {
+  for (const key of Object.keys(value)) if (!SECTION_KEYS.includes(key)) invalid([...path, key]);
+  for (const key of ['fills', 'blendMode']) if (!Object.hasOwn(value, key)) invalid([...path, key]);
+  if (value.rotation !== 0) invalid([...path, 'rotation']);
+  if (value.opacity !== 1) invalid([...path, 'opacity']);
+  if (value.blendMode !== 'passThrough') invalid([...path, 'blendMode']);
+  if (!Array.isArray(value.effects) || value.effects.length > 0) invalid([...path, 'effects']);
+}
+
 /**
  * One node of any schema from v2 on, read with `schema`; the result is a v6 node when
  * `schema.appearance` is not `none`, else typed by the caller's version.
  */
 function readNode(key: string, value: unknown, path: Path, schema: Schema): NodeV8 {
+  if (isPlainObject(value) && value.type === 'section' && schema.types.includes('section')) {
+    checkSectionFields(value, path);
+  }
   // V39-S4: an optional `bindings`, read after the node's own fields.
   let raw = value;
   let bindings: unknown;
@@ -2339,6 +2373,7 @@ const FILL_TYPES: ReadonlySet<string> = new Set([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
 ]);
 /** V35-S2: the node types that take `passThrough`. */
 const CONTAINER_BLEND_TYPES: ReadonlySet<string> = new Set([
@@ -2347,6 +2382,7 @@ const CONTAINER_BLEND_TYPES: ReadonlySet<string> = new Set([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
   'instance',
 ]);
 const BLEND_MODES: readonly BlendMode[] = [
@@ -2962,7 +2998,7 @@ function readNodeFields(
   value: unknown,
   path: Path,
   schema: Schema,
-): NodeV6 | SymbolSetNodeV6 | BooleanNodeV6 {
+): NodeV6 | SymbolSetNodeV6 | BooleanNodeV6 | SectionNodeV6 {
   if (!isPlainObject(value)) invalid(path);
   const type = readEnum(value.type, schema.types, [...path, 'type']);
   const typeKeys =
@@ -3121,7 +3157,8 @@ function readNodeFields(
       };
     case 'frame':
     case 'symbol':
-    case 'symbolSet': {
+    case 'symbolSet':
+    case 'section': {
       const container = {
         ...base,
         type,
@@ -3590,6 +3627,12 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
   }
   for (const [key] of entries) {
     if (!reached.has(key)) throw new Failure('document.cyclic-parent', ['nodes', key, 'parent']);
+  }
+
+  // V174-S2: a section sits on a page or in a section.
+  for (const [key, node] of entries) {
+    if (node.type !== 'section' || pageIds.has(node.parent)) continue;
+    if (nodes[node.parent]!.type !== 'section') invalid(['nodes', key, 'parent']);
   }
 
   // V122-S1: an instance may sit inside a symbol in a v8 document; below v8 M7-S3 holds. S2: no

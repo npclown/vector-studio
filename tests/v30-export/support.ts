@@ -72,14 +72,14 @@ export const opacity = (page: Page, id: string, value: number) =>
 export const visible = (page: Page, id: string, value: boolean) =>
   ok(page, { type: 'setNodeProps', id, props: { visible: value } });
 
-/** Selects `id`, clicks the Export button and returns the downloaded file. */
+/** Selects `id`, or nothing for the page, clicks Export and returns the downloaded file. */
 export async function exportFile(
   page: Page,
-  id: string,
+  id: string | null,
   format: 'png' | 'jpg' | 'svg' | 'pdf',
   scale = 1,
 ) {
-  await ok(page, { type: 'setSelection', ids: [id] });
+  await ok(page, { type: 'setSelection', ids: id === null ? [] : [id] });
   await page.getByLabel('Export format').selectOption(format);
   if (format === 'png' || format === 'jpg')
     await page.getByLabel('Export scale').selectOption(String(scale));
@@ -127,7 +127,7 @@ export async function pixels(page: Page, file: Buffer): Promise<OracleImage> {
   return out;
 }
 
-export async function png(page: Page, id: string, scale: number, name?: string) {
+export async function png(page: Page, id: string | null, scale: number, name?: string) {
   const file = await exportFile(page, id, 'png', scale);
   if (name !== undefined) save(`${name}@${scale}x.png`, file);
   return pixels(page, file);

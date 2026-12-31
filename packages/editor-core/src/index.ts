@@ -165,6 +165,7 @@ export type {
   PropertyValues,
   RectangleNodeV6,
   RectangleNodeV8,
+  SectionNode,
   ShapeRecipe,
   Stroke,
   StrokeAlign,

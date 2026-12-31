@@ -38,6 +38,7 @@ import type {
   NodeV8,
   Paint,
   PathData,
+  SectionNode,
   Stroke,
   StrokeAlign,
   TextNodeV8,
@@ -102,6 +103,9 @@ import type { DiagnosticEvent } from './types.js';
 // a rejected set the projector isolates the units one per set in document pre-order and leaves
 // the rejected ones out with their subtrees, until a change touches the subtree again.
 //
+// A section (V-174 contract, section 4) projects as a group, under its own ID, of a frame unit that
+// draws its box and of its children.
+//
 // A `symbol` projects exactly as a frame. An `instance` (MVP M7 contract, section 4) projects as
 // a frame unit with the instance's own placement and the source's fill and stroke, holding its
 // expansion from the editor's expansion cache; an expanded node gets the scene ID of the
@@ -126,6 +130,11 @@ export function frameBackgroundId(frameId: string): string {
 }
 export function frameBorderId(frameId: string, index = 0): string {
   return `${frameId}\u0000border${index === 0 ? '' : index}`;
+}
+
+/** V174-D1: the scene ID of a section's stand-in, a frame unit under its group. */
+export function sectionBoxId(sectionId: string): string {
+  return `${sectionId}\u0000box`;
 }
 
 /**
@@ -2054,6 +2063,31 @@ function groupSnapshot(
   };
 }
 
+/**
+ * V174-D1, D2: a section as a group under its own ID that holds its stand-in, a frame without
+ * children with the section's box and paints, and then the section's children.
+ */
+function sectionSnapshots(
+  node: SectionNode,
+  parentId: string | null,
+  children: readonly string[],
+  effects: EffectProjection,
+  blend: boolean,
+  images: ImageProjection,
+): RenderNodeSnapshot[] {
+  const box = sectionBoxId(node.id);
+  const { width, height } = node.frame;
+  const { fills, stroke, moreStrokes = [], blendMode } = node;
+  const standIn: FrameUnit = {
+    ...{ id: box, frame: { x: 0, y: 0, width, height }, rotation: 0 },
+    ...{ visible: true, opacity: 1, effects: [], blendMode, fills, stroke, moreStrokes },
+  };
+  return [
+    groupSnapshot(node.id, node, parentId, [box, ...children], effects, blend),
+    ...frameSnapshots(standIn, node.id, [], effects, blend, images),
+  ];
+}
+
 /** What the projection of every instance of one page shares. */
 type ExpansionContext = Readonly<{
   document: DocumentV8;
@@ -2406,7 +2440,8 @@ export function projectPage(
         node.type === 'maskGroup' ||
         node.type === 'frame' ||
         node.type === 'symbol' ||
-        node.type === 'symbolSet'
+        node.type === 'symbolSet' ||
+        node.type === 'section'
       ) {
         if (node.type === 'maskGroup') {
           const source = node.children[0];
@@ -2422,9 +2457,11 @@ export function projectPage(
         );
         const snapshots =
           reusedFrom(memo?.get(id), node, parentId, children, id === maskSource) ??
-          (frameLike
+          (frameLike || node.type === 'section'
             ? keepEqual(
-                frameSnapshots(node, parentId, children, emit, emitBlend, images),
+                node.type === 'section'
+                  ? sectionSnapshots(node, parentId, children, emit, emitBlend, images)
+                  : frameSnapshots(node, parentId, children, emit, emitBlend, images),
                 memo?.get(id)?.snapshots,
               )
             : [groupSnapshot(id, node, parentId, children, emit, emitBlend)]);

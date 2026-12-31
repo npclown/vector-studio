@@ -22,6 +22,7 @@ import {
   success,
   type EditContext,
   type EditResult,
+  misplacedSection,
 } from './edit-support.js';
 import type { BooleanResults } from './boolean-result.js';
 import type { ExpansionCache } from './expansion.js';
@@ -101,6 +102,8 @@ export function combineAsVariants(
   const listed = ids as string[];
   const nodes = listed.map((id) => onPage(document, context, id));
   if (nodes.some((node) => node === undefined)) return fail('editor.unknown-node');
+  const misplaced = misplacedSection(document, listed);
+  if (misplaced !== null) return misplaced;
   if (nodes.some((node) => node!.type !== 'symbol')) return fail('editor.not-a-symbol');
   const owner = nodes[0]!.parent;
   if (nodes.some((node) => node!.parent !== owner)) return fail('editor.not-siblings');

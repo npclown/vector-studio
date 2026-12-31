@@ -12,6 +12,8 @@ import {
   outsideBooleans,
   spaceOf,
   type TreeView,
+  isGround,
+  isSection,
 } from './tree.js';
 import type { PagePoint } from './types.js';
 
@@ -110,9 +112,11 @@ export function adoptionOwner(
   // A set takes no node a tool draws: its scope draws into the set's parent (V-37 contract,
   // section 2.1), and the point inside a set is not a frame there.
   const scoped = scope === null ? undefined : tree.node(scope);
-  if (scoped?.type === 'symbolSet') scope = scoped.parent === page ? null : scoped.parent;
+  if (scoped?.type === 'symbolSet') scope = scoped.parent;
   // V129-E5: neither does a boolean, at any depth.
   if (scope !== null) scope = outsideBooleans(tree, scope);
+  // V174-E1: a section, which is no scope, counts as the page.
+  if (scope !== null && isGround(tree, scope)) scope = null;
   if (
     scope !== null &&
     tree.node(scope) !== undefined &&
@@ -201,6 +205,8 @@ export function dropAdoption(
   const adopted = ids.filter((id) => {
     const node = tree.node(id);
     if (node === undefined || node.parent === parent) return false;
+    // V174-S2: a section never enters a frame.
+    if (isSection(node)) return false;
     // A symbol (a variant too) is not inside a source; its descendants are.
     if (ancestors(tree, id).some((up) => up.type === 'symbol')) return false;
     if (node.type !== 'symbol' && inSymbol(tree, id)) return false;

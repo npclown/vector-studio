@@ -3,7 +3,15 @@ import { normalizeRotation, type DocumentV8, type Frame } from '@vector-studio/m
 import { isTranslation } from './geometry.js';
 import { boundsOf } from './hit-test.js';
 import { layoutGridLines } from './layout-grid.js';
-import { ancestors, childrenOf, documentTree, isFrameLike, spaceOf, subtree } from './tree.js';
+import {
+  ancestors,
+  childrenOf,
+  documentTree,
+  isFrameLike,
+  spaceOf,
+  subtree,
+  isSection,
+} from './tree.js';
 import type { PagePoint, Segment, SnapOverlay } from './types.js';
 
 // Snapping (MVP M2 contract, section 4.2): the candidate set of a gesture, align, spacing and
@@ -104,7 +112,8 @@ function lowHigh(box: Box, axis: Axis): readonly [number, number] {
 /**
  * The candidate set (section 4.2) for nodes `moving` of `page`, with the scope owner `scope`
  * (null: the active page): the children of the scope owner, the children of every frame that is
- * a child of the page, and every frame ancestor of a moving node. Excluded: the moving nodes,
+ * a child of the page, and every frame ancestor of a moving node. A section counts as the page does
+ * for its children and as a frame does for its box (V174-D4). Excluded: the moving nodes,
  * their descendants, their group and mask-group ancestors, mask sources and nodes not visible
  * through their ancestors. Boxes are the page-aligned bounds in `document`, the pre-gesture
  * document. A `symbol` counts as a frame here and an `instance` as a leaf, its frame's edges
@@ -121,16 +130,21 @@ export function snapSet(
 ): SnapSet {
   const tree = documentTree(document);
   const included = new Set<string>(childrenOf(tree, scope ?? page));
-  for (const id of childrenOf(tree, page)) {
+  // V174-D4: the page's children and, through every section, those of the sections.
+  const onGround = [...childrenOf(tree, page)];
+  for (const id of onGround) {
     const node = tree.node(id);
     if (isFrameLike(node)) node.children.forEach((child) => included.add(child));
+    if (!isSection(node)) continue;
+    onGround.push(...node.children);
+    if (scope === null) node.children.forEach((child) => included.add(child));
   }
   const excluded = new Set<string>();
   for (const id of moving) {
     if (tree.node(id) === undefined) continue;
     subtree(tree, id).forEach((inner) => excluded.add(inner));
     for (const ancestor of ancestors(tree, id)) {
-      if (isFrameLike(ancestor)) included.add(ancestor.id);
+      if (isFrameLike(ancestor) || isSection(ancestor)) included.add(ancestor.id);
       else excluded.add(ancestor.id);
     }
   }

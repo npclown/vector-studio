@@ -13,6 +13,7 @@ import {
   type CustomRules,
   type EditContext,
   type EditResult,
+  refusedSection,
 } from './edit-support.js';
 import { deepFreeze } from './freeze.js';
 import { documentTree, nodePath, pageOf } from './tree.js';
@@ -154,6 +155,8 @@ export function addEffect(
   if ('ok' in nodes) return nodes;
   const kind: unknown = command.kind;
   if (!isKind(kind)) return fail('editor.invalid-command', '/kind');
+  const refused = refusedSection(document, command.ids);
+  if (refused !== null) return refused;
   const effect = DEFAULTS[kind];
   for (const node of nodes) {
     if (node.effects.length >= MAX_EFFECTS || overBlurLimit([...node.effects, effect])) {
@@ -190,6 +193,8 @@ export function setEffect(
   if (!isPlainRecord(patch) || Object.keys(patch).length === 0) {
     return fail('editor.invalid-command', '/patch');
   }
+  const refused = refusedSection(document, command.ids);
+  if (refused !== null) return refused;
   const index = command.index;
   const holders = nodes.filter((node) => index < node.effects.length);
   if (holders.length === 0) return fail('editor.invalid-command', '/index');
@@ -243,6 +248,8 @@ export function removeEffect(
   const nodes = targets(document, command.ids, context);
   if ('ok' in nodes) return nodes;
   if (!isIndex(command.index)) return fail('editor.invalid-command', '/index');
+  const refused = refusedSection(document, command.ids);
+  if (refused !== null) return refused;
   const index = command.index;
   const holders = nodes.filter((node) => index < node.effects.length);
   if (holders.length === 0) return fail('editor.invalid-command', '/index');

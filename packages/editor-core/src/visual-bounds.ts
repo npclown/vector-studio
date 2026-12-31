@@ -272,6 +272,15 @@ function ownBox(scope: Scope, node: NodeV8): Box {
       const box = withBorders(boxOf(node.frame), strokes);
       return isOpen(node) ? withChildren(scope, box, node.frame, node.children, false) : box;
     }
+    case 'section':
+      // V174-D4: as a group, of its own box with its strokes and of its children.
+      return withChildren(
+        scope,
+        withBorders(boxOf(node.frame), strokes),
+        node.frame,
+        node.children,
+        true,
+      );
     case 'instance': {
       const source = scope.sourceOf(node);
       const drawn = source?.type === 'symbol' ? nodeStrokes(sourceAppearance(node, source)) : [];

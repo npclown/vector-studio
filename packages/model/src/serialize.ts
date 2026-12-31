@@ -28,6 +28,7 @@ import type {
   ShapeRecipe,
   Stroke,
   StrokeSides,
+  SectionNodeV6,
   SymbolSetNodeV6,
   TextRun,
 } from './types.js';
@@ -461,7 +462,7 @@ function overrideTypography(value: OverrideTypography): Ordered {
   );
 }
 
-function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6): Ordered {
+function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6 | SectionNodeV6): Ordered {
   const base = {
     id: value.id,
     name: value.name,
@@ -515,6 +516,7 @@ function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6): Ordered {
     case 'frame':
     case 'symbol':
     case 'symbolSet':
+    case 'section':
       return {
         ...base,
         children: [...value.children],

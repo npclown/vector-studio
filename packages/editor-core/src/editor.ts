@@ -170,6 +170,7 @@ import {
   outsideBooleans,
   nodePath,
   pageOf,
+  isSection,
 } from './tree.js';
 import type {
   BooleanState,
@@ -2074,7 +2075,9 @@ class EditorCore implements Editor {
           // invalid-scope).
           const tree = documentTree(this.document);
           if (pageOf(tree, id) !== this.activePage) return failure('editor.unknown-node');
-          if (!isContainer(tree.node(id))) return failure('editor.invalid-scope');
+          // V174-E1: a section is no scope.
+          const node = tree.node(id);
+          if (!isContainer(node) || isSection(node)) return failure('editor.invalid-scope');
         }
         this.setScopeState(id);
         return { ok: true, ids: [] };
@@ -2987,6 +2990,14 @@ class EditorCore implements Editor {
           return this.run({ type: 'enterPathEdit', id: node.id });
         }
         if (!isContainer(node)) return nothing;
+        if (isSection(node)) {
+          // V174-E1: no scope, and the children that are not locked or hidden.
+          const ids = node.children.filter((id) => {
+            const child = this.document.nodes[id]!;
+            return child.visible && child.locked !== true;
+          });
+          return this.run({ type: 'setSelection', ids });
+        }
         this.run({ type: 'setScope', id: node.id });
         return this.run({ type: 'setSelection', ids: node.children });
       }
@@ -3174,9 +3185,10 @@ class EditorCore implements Editor {
           : nothing;
       case 'flip': {
         // V53-K1.
-        if (selection.length === 0) return nothing;
+        const ids = this.withoutSections(selection);
+        if (ids.length === 0) return nothing;
         const { axis } = binding.args as { axis: 'horizontal' | 'vertical' };
-        return this.run({ type: 'flipNodes', ids: selection, axis });
+        return this.run({ type: 'flipNodes', ids, axis });
       }
       case 'pasteReplace': {
         // V156-K1, and the next two: locked layers stay as they are.
@@ -3184,14 +3196,14 @@ class EditorCore implements Editor {
         return ids.length === 0 ? nothing : this.run({ type: 'pasteReplace', ids });
       }
       case 'rotate90': {
-        const ids = this.unlockedSelection();
+        const ids = this.withoutSections(this.unlockedSelection());
         if (ids.length === 0) return nothing;
         const { direction } = binding.args as { direction: 'right' | 'left' };
         const angle = direction === 'right' ? Math.PI / 2 : -Math.PI / 2;
         return this.run({ type: 'rotateNodes', ids, angle });
       }
       case 'fitFrame': {
-        const ids = this.unlockedSelection();
+        const ids = this.withoutSections(this.unlockedSelection());
         return ids.some((id) => isFittingFrame(this.document, this.document.nodes[id]))
           ? this.run({ type: 'fitFrames', ids })
           : nothing;
@@ -3246,6 +3258,11 @@ class EditorCore implements Editor {
     return this.selection.filter((id) => !isLocked(this.document, id));
   }
 
+  /** V174-K3: `ids` without the sections, which take no opacity, turn, flip or fit. */
+  private withoutSections(ids: readonly string[]): readonly string[] {
+    return ids.filter((id) => !isSection(this.document.nodes[id]));
+  }
+
   /** V156-K2: selects the component of the one selected instance, on its page and in view. */
   private goToMainComponent(): CommandResult {
     const node = this.selection.length === 1 ? this.document.nodes[this.selection[0]!] : undefined;
@@ -3286,9 +3303,9 @@ class EditorCore implements Editor {
   private opacityDigit(digit: number, time: number | undefined): CommandResult {
     const first = this.opacityFirst;
     this.opacityFirst = null;
-    if (this.selection.length === 0) return { ok: true, ids: [] };
-    const set = (opacity: number) =>
-      ({ type: 'setStyle', ids: this.selection, style: { opacity } }) as const;
+    const ids = this.withoutSections(this.selection);
+    if (ids.length === 0) return { ok: true, ids: [] };
+    const set = (opacity: number) => ({ type: 'setStyle', ids, style: { opacity } }) as const;
     if (
       first !== null &&
       time !== undefined &&
@@ -5672,7 +5689,7 @@ function scopeAfterSetRemoval(
   );
   if (at < 0) return null;
   const parent = previous.nodes[chain[at]!]!.parent;
-  return Object.hasOwn(document.nodes, parent) && isContainer(document.nodes[parent])
-    ? parent
-    : null;
+  const node = Object.hasOwn(document.nodes, parent) ? document.nodes[parent] : undefined;
+  // V174-E1: a section counts as the page.
+  return isContainer(node) && !isSection(node) ? parent : null;
 }

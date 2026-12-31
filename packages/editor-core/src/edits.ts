@@ -105,6 +105,8 @@ import {
   type CustomRules,
   type EditContext,
   type EditResult,
+  refusedSection,
+  misplacedSection,
 } from './edit-support.js';
 import { deepFreeze } from './freeze.js';
 import {
@@ -180,6 +182,8 @@ import {
   treeDepth,
   treeDepthViolation,
   type TreeView,
+  isGround,
+  isSection,
 } from './tree.js';
 import type { DocumentCommand, PagePoint } from './types.js';
 
@@ -337,6 +341,14 @@ const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
   symbol: FRAME_PROPS,
   // V-37 contract, section 2.1: a set has a frame's props.
   symbolSet: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
+  // V174-K3: a section has one opacity and one blend mode, so neither is a prop of it.
+  section: [
+    ...COMMON_PROPS.filter((key) => key !== 'opacity' && key !== 'blendMode'),
+    'fill',
+    'fills',
+    'stroke',
+    'moreStrokes',
+  ],
   instance: COMMON_PROPS,
   // M6a contract, section 6.1: a text node takes the common props only; its own props are
   // `setTextProps`'s.
@@ -1496,6 +1508,8 @@ const STYLE_KEYS = [
   'blendMode',
   'clipContent',
 ];
+/** V174-K3: the ones of a frame that a section cannot hold. */
+const NOT_ON_SECTIONS = ['opacity', 'cornerRadii', 'cornerSmoothing', 'blendMode', 'clipContent'];
 export const STROKE_KEYS: readonly string[] = [
   'color',
   'width',
@@ -1559,6 +1573,10 @@ function setStyle(
   const keys = Object.keys(style);
   for (const key of keys) {
     if (!STYLE_KEYS.includes(key)) return fail('editor.invalid-command', pointerTo('/style', key));
+  }
+  if (keys.some((key) => NOT_ON_SECTIONS.includes(key))) {
+    const refused = refusedSection(document, ids);
+    if (refused !== null) return refused;
   }
   const nodes = ids.map((id) => document.nodes[id]!);
   for (const key of keys) {
@@ -1744,6 +1762,8 @@ function createSymbol(
   if (owner === undefined || ids.some((member) => document.nodes[member]!.parent !== owner)) {
     return fail('editor.not-siblings');
   }
+  const misplaced = misplacedSection(document, ids);
+  if (misplaced !== null) return misplaced;
   const only = document.nodes[ids[0]!]!;
   if (ids.length === 1 && only.type === 'frame') {
     const draft = new Draft(document);
@@ -1790,6 +1810,8 @@ function group(
   if (owner === undefined || ids.some((member) => document.nodes[member]!.parent !== owner)) {
     return fail('editor.not-siblings');
   }
+  const misplaced = misplacedSection(document, ids);
+  if (misplaced !== null) return misplaced;
   // A group never sits directly in a set (V-37 contract, section 2.1).
   if (document.nodes[owner]?.type === 'symbolSet') return fail('editor.invalid-parent', '/parent');
   const kind = wrap ? 'autoLayoutFrame' : command.kind;
@@ -1990,6 +2012,8 @@ function move(
   const targetNode = tree.node(target);
   if (
     (targetNode !== undefined && !isContainer(targetNode)) ||
+    // V174-C4: a section sits on a page or in a section only.
+    (!isGround(tree, target) && roots.some((id) => isSection(document.nodes[id]))) ||
     (targetNode?.type === 'symbolSet' &&
       roots.some((id) => document.nodes[id]!.type !== 'symbol')) ||
     (targetNode?.type === 'boolean' &&

@@ -113,6 +113,7 @@ const BOX_TYPES: ReadonlySet<NodeV8['type']> = new Set([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
 ]);
 
 /** Whether the sides of a stroke have an effect on `node` (V167-S3). */

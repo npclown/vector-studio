@@ -188,6 +188,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'layerType.path': '패스',
   'layerType.text': '텍스트',
   'layerType.frame': '프레임',
+  'layerType.section': '섹션',
   'layerType.group': '그룹',
   'layerType.maskGroup': '마스크 그룹',
   'layerType.boolean': '부울',

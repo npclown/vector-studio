@@ -59,7 +59,7 @@ import { rootMode, shownNode, shownRoot } from './shown-modes.js';
 import { nodeStrokes, strokeFields, type RootAppearance } from './strokes.js';
 import { followTypography, setBindings } from './table-commands.js';
 import { restyleText, textLength } from './text.js';
-import { documentTree, nodePath, pageOf } from './tree.js';
+import { documentTree, nodePath, pageOf, isSection } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
 // V-54 contract (docs/plans/viz-v54-copy-style-contract.md): the style `copyStyle` takes from one
@@ -107,6 +107,7 @@ const CONTAINERS: ReadonlySet<string> = new Set<NodeV8['type']>([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
   'instance',
 ]);
 
@@ -378,17 +379,17 @@ const refOf = (ref: BindingRef | undefined) => (ref === undefined ? {} : { ref }
 
 /** `node` with the parts of `style` its type takes, not validated; an instance's overrides apart. */
 function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
-  const next: Record<string, unknown> = {
-    ...node,
-    opacity: style.opacity,
-    blendMode: blendFor(style, node.type),
-    effects: style.effects,
-  };
+  const next: Record<string, unknown> = { ...node };
   // The binding of every written part: undefined removes the target's own.
-  const written = new Map<BindingKey, BindingRef | undefined>([
-    ['opacity', style.bindings.opacity],
-    ['effectStyle', style.bindings.effectStyle],
-  ]);
+  const written = new Map<BindingKey, BindingRef | undefined>();
+  // V174-K3: a section takes the fills and strokes alone.
+  if (!isSection(node)) {
+    next.opacity = style.opacity;
+    next.blendMode = blendFor(style, node.type);
+    next.effects = style.effects;
+    written.set('opacity', style.bindings.opacity);
+    written.set('effectStyle', style.bindings.effectStyle);
+  }
   const fill = 'fills' in node ? fillPart(style) : null;
   if (fill !== null) {
     next.fills = fill.fills;
