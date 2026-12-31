@@ -2,10 +2,11 @@ import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 import { cutIn } from '../support/cut-text.js';
 
-// V-171 contract (docs/plans/viz-v171-exposed-properties-preferred-values-contract.md), unit U2:
+// V-171 contract (docs/plans/viz-v171-exposed-properties-preferred-values-contract.md). Unit U2:
 // V171-A09, A11 and A15, the switch "Expose properties" and the sections of exposed instances in the
-// studio. No key is a system key and nothing touches the clipboard. Runs in
-// playwright.v171-exposed-preferred.config.ts. V171_SHOTS names a folder for the screenshots.
+// studio. Unit U3: V171-A12 to A15, the preferred values of a swap property. No key is a system key
+// and nothing touches the clipboard. Runs in playwright.v171-exposed-preferred.config.ts.
+// V171_SHOTS names a folder for the screenshots.
 
 type Hook = Readonly<{ editor: Editor }>;
 type Frame = Readonly<{ width: number; devicePixelRatio: number; rgba: ArrayLike<number> }>;
@@ -359,5 +360,275 @@ for (const [language, title, words_] of [
       await section(page, title(name)).scrollIntoViewIfNeeded();
       await shoot(page, `narrow-${language}-${at}`);
     }
+  });
+}
+
+const GREEN = { r: 0, g: 0.6, b: 0.2, a: 1 };
+const preferredMenu = (page: Page) => panel(page).getByTestId('component-property-preferred');
+const preferredList = (page: Page) => panel(page).getByTestId('component-property-preferred-list');
+/** The names in the list, the checked ones with a star. */
+const boxes = (page: Page) =>
+  preferredList(page)
+    .locator('label')
+    .evaluateAll((rows) =>
+      rows.map((row) => `${row.querySelector('input')!.checked ? '*' : ''}${row.textContent}`),
+    );
+const box = (page: Page, component: string, property = 'Icon') =>
+  preferredList(page).getByLabel(`Prefer ${component} for ${property}`, { exact: true });
+/** The groups of a menu with their options. */
+const groups = (page: Page, label: string) =>
+  field(page, label)
+    .locator('optgroup')
+    .evaluateAll((all) =>
+      all.map((group) => [
+        (group as HTMLOptGroupElement).label,
+        ...[...group.children].map((option) => option.textContent),
+      ]),
+    );
+const chosen = (page: Page, label: string) => field(page, label).locator('option:checked');
+const stored = async (page: Page, id: string, at = 0) =>
+  ((await nodeOf(page, id)).properties as { preferred?: string[] }[])[at]!.preferred;
+
+/** Three icons, and a button whose icon follows the swap property "Icon", used once. */
+async function swaps(page: Page) {
+  const icons: Record<string, string> = {};
+  for (const [name, x, fill] of [
+    ['Blue', 0, BLUE],
+    ['Orange', 120, ORANGE],
+    ['Green', 240, GREEN],
+  ] as const) {
+    icons[name] = await component(page, name, { x, y: 0, width: 90, height: 50 }, fill);
+  }
+  const button = await component(page, 'Button', { x: 360, y: 0, width: 180, height: 70 }, GREY);
+  const icon = await place(page, icons.Blue!, button, 10, 10);
+  const property = await one(page, {
+    type: 'addComponentProperty',
+    id: button,
+    name: 'Icon',
+    kind: 'instanceSwap',
+    ref: { node: icon, field: 'symbol' },
+  });
+  const used = await place(page, button, null, PLACES[0].x, PLACES[0].y);
+  return { icons, button, property, used };
+}
+
+test('V171-A14 two preferred icons, first in the menu of the property', async ({ page }) => {
+  await open(page);
+  const { icons, button, property, used } = await swaps(page);
+  await isColour(page, ...corner(0), BLUE);
+  await select(page, used);
+  expect(await groups(page, 'Property Icon')).toEqual([]);
+
+  await select(page, button);
+  await expect(chosen(page, 'Preferred values')).toHaveText('None');
+  await expect(preferredList(page)).toHaveCount(0);
+  await preferredMenu(page).selectOption('Icon');
+  expect(await boxes(page)).toEqual(['Button', 'Green', 'Orange', 'Blue']);
+  await step(page, () => box(page, 'Orange').click());
+  await step(page, () => box(page, 'Blue').click());
+  expect(await boxes(page)).toEqual(['*Orange', '*Blue', 'Button', 'Green']);
+  expect(await stored(page, button)).toEqual([icons.Orange, icons.Blue]);
+  await preferredList(page).scrollIntoViewIfNeeded();
+  await shoot(page, 'preferred-list');
+
+  const GROUPS = [
+    ['Preferred', 'Orange', 'Blue'],
+    ['Other components', 'Button', 'Green'],
+  ];
+  await select(page, used);
+  expect(await groups(page, 'Property Icon')).toEqual(GROUPS);
+  await expect(chosen(page, 'Property Icon')).toHaveText('Blue');
+  await step(page, () => field(page, 'Property Icon').selectOption('Green'));
+  await isColour(page, ...corner(0), GREEN);
+  expect((await nodeOf(page, used)).properties).toEqual({ [property]: { symbol: icons.Green } });
+  await step(page, () => field(page, 'Property Icon').selectOption('Orange'));
+  await isColour(page, ...corner(0), ORANGE);
+  await field(page, 'Property Icon').scrollIntoViewIfNeeded();
+  await shoot(page, 'preferred-menu');
+
+  await reload(page);
+  await isColour(page, ...corner(0), ORANGE);
+  await select(page, used);
+  expect(await groups(page, 'Property Icon')).toEqual(GROUPS);
+
+  await step(page, () => ok(page, { type: 'deleteNodes', ids: [icons.Blue!] }));
+  expect(await stored(page, button)).toEqual([icons.Orange]);
+  await select(page, used);
+  expect((await groups(page, 'Property Icon'))[0]).toEqual(['Preferred', 'Orange']);
+  await select(page, button);
+  await preferredMenu(page).selectOption('Icon');
+  expect(await boxes(page)).toEqual(['*Orange', 'Button', 'Green']);
+});
+
+test('V171-A13 a choice in an exposed section and for a focused layer', async ({ page }) => {
+  await open(page);
+  const { icons, button, property } = await swaps(page);
+  await ok(page, { type: 'setPreferredValues', id: button, property, values: [icons.Orange!] });
+  const card = await component(page, 'Card', { x: 0, y: 320, width: 200, height: 90 }, WHITE);
+  const inner = await place(page, button, card, 10, 10);
+  await ok(page, { type: 'setInstanceExposed', ids: [inner], exposed: true });
+  const outer = await place(page, card, null, 240, 320);
+  await select(page, outer);
+  await panel(page).getByTestId(`instance-layer-${inner}`).click();
+  for (const label of ['Property Icon of Button', 'Layer property Icon']) {
+    expect((await groups(page, label)).map(([name]) => name)).toEqual([
+      'Preferred',
+      'Other components',
+    ]);
+    for (const name of ['Orange', 'Green'] as const) {
+      await step(page, () => field(page, label).selectOption(name));
+      expect((await nodeOf(page, outer)).overrides).toEqual({
+        [inner]: { properties: { [property]: { symbol: icons[name] } } },
+      });
+    }
+    await ok(page, { type: 'undo' });
+    await ok(page, { type: 'undo' });
+    expect(await nodeOf(page, outer)).not.toHaveProperty('overrides');
+  }
+
+  // On another page a component's name has that of its page.
+  const second = await one(page, { type: 'addPage', name: 'Second' });
+  await ok(page, { type: 'setActivePage', id: second });
+  const used = await one(page, { type: 'createInstance', symbol: button });
+  await select(page, used);
+  expect((await groups(page, 'Property Icon'))[0]).toEqual(['Preferred', 'Orange (Page 1)']);
+});
+
+test('V171-A12 the list of components', async ({ page }) => {
+  await open(page);
+  const { icons, button, property } = await swaps(page);
+  await one(page, { type: 'addComponentProperty', id: button, name: 'Note', kind: 'text' });
+  const badge = await one(page, {
+    type: 'addComponentProperty',
+    id: button,
+    name: 'Badge',
+    kind: 'instanceSwap',
+  });
+  await select(page, button);
+  // The menu stands after the rows and before "Add property", outside the list of rows.
+  await expect(preferredMenu(page).locator('option')).toHaveText(['None', 'Icon', 'Badge']);
+  expect(
+    await panel(page)
+      .getByTestId('component-property-list')
+      .evaluate((rows) => {
+        const menu = document.querySelector('[data-testid="component-property-preferred"]')!;
+        const add = document.querySelector('[aria-label="Add property"]')!;
+        const after = (a: Element, b: Element) =>
+          (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        return [rows.contains(menu), after(rows, menu), after(menu, add)];
+      }),
+  ).toEqual([false, true, true]);
+
+  // By keys, with the focus kept on the box that moves.
+  await preferredMenu(page).selectOption('Icon');
+  await box(page, 'Blue').focus();
+  await step(page, () => page.keyboard.press('Space'));
+  expect(await boxes(page)).toEqual(['*Blue', 'Button', 'Green', 'Orange']);
+  await expect(box(page, 'Blue')).toBeFocused();
+  await step(page, () => page.keyboard.press('Space'));
+  expect(await boxes(page)).toEqual(['Button', 'Green', 'Orange', 'Blue']);
+  await expect(box(page, 'Blue')).toBeFocused();
+  expect(await stored(page, button)).toBeUndefined();
+
+  // Each property has a list of its own.
+  await step(page, () => box(page, 'Green').click());
+  await preferredMenu(page).selectOption('Badge');
+  expect(await boxes(page)).toEqual(['Button', 'Green', 'Orange', 'Blue']);
+  await step(page, () => box(page, 'Blue', 'Badge').click());
+  expect(await stored(page, button)).toEqual([icons.Green]);
+  expect(await stored(page, button, 2)).toEqual([icons.Blue]);
+
+  // The menu returns to "None" on another component, and when its property is removed.
+  await select(page, icons.Blue!);
+  await expect(preferredMenu(page)).toHaveCount(0);
+  await select(page, button);
+  await expect(chosen(page, 'Preferred values')).toHaveText('None');
+  await preferredMenu(page).selectOption('Badge');
+  await ok(page, { type: 'removeComponentProperty', id: button, property: badge });
+  await expect(preferredMenu(page).locator('option')).toHaveText(['None', 'Icon']);
+  await expect(chosen(page, 'Preferred values')).toHaveText('None');
+  await ok(page, { type: 'undo' });
+  await expect(preferredMenu(page).locator('option')).toHaveText(['None', 'Icon', 'Badge']);
+  await expect(chosen(page, 'Preferred values')).toHaveText('None');
+  await expect(preferredList(page)).toHaveCount(0);
+
+  // It stays from a set to its variant, which is the same component.
+  const copy = await one(page, { type: 'duplicateNodes', ids: [button] });
+  const set = await one(page, { type: 'combineAsVariants', ids: [button, copy] });
+  await select(page, set);
+  await preferredMenu(page).selectOption('Icon');
+  const inSet = await boxes(page);
+  expect(inSet[0]).toBe('*Green');
+  await select(page, button);
+  await expect(chosen(page, 'Preferred values')).toHaveText('Icon');
+  expect(await boxes(page)).toEqual(inSet);
+
+  // At most eight rows show, and at 64 components the other boxes are disabled.
+  const many: string[] = [];
+  for (let at = 0; at < 66; at += 1) {
+    const frame = { x: 20 * at, y: 600, width: 10, height: 10 };
+    many.push(await component(page, `Dot ${at}`, frame, GREY));
+  }
+  await ok(page, { type: 'setPreferredValues', id: set, property, values: many.slice(0, 63) });
+  await select(page, set);
+  await preferredMenu(page).selectOption('Icon');
+  const size = await preferredList(page).evaluate((list) => ({
+    rows: list.clientHeight / list.querySelector('label')!.getBoundingClientRect().height,
+    scrolls: list.scrollHeight > list.clientHeight,
+  }));
+  expect(size.rows).toBeGreaterThan(7);
+  expect(size.rows).toBeLessThanOrEqual(8);
+  expect(size.scrolls).toBe(true);
+  const disabled = () => preferredList(page).locator('input:disabled').count();
+  const total = (await boxes(page)).length;
+  expect(await disabled()).toBe(0);
+  await step(page, () => box(page, 'Dot 65').click());
+  expect(await disabled()).toBe(total - 64);
+  await expect(box(page, 'Dot 65')).toBeEnabled();
+  await expect(box(page, 'Dot 64')).toBeDisabled();
+  await step(page, () => box(page, 'Dot 0').click());
+  expect(await disabled()).toBe(0);
+  expect(await stored(page, set)).toEqual([...many.slice(1, 63), many[65]]);
+});
+
+for (const [language, prefer, value] of [
+  ['en', (name: string) => `Prefer ${name} for Icon`, 'Property Icon'],
+  ['ko', (name: string) => `${name} 선호: Icon`, '속성 Icon'],
+] as const) {
+  test(`V171-A15 the preferred values in a narrow column, ${language}`, async ({ page }) => {
+    await open(page, `&lang=${language}`);
+    const { icons, button, used } = await swaps(page);
+    const long = ['A long name of a component that takes two lines', 'W'.repeat(60)] as const;
+    await ok(page, { type: 'setNodeProps', id: icons.Orange!, props: { name: long[0] } });
+    await ok(page, { type: 'setNodeProps', id: icons.Green!, props: { name: long[1] } });
+    const narrow = () =>
+      panel(page).evaluate((element) => {
+        element.style.boxSizing = 'border-box';
+        element.style.width = '239px';
+      });
+    const fits = async (part: string) => {
+      const scope = `[data-testid="property-panel"] fieldset:has(${part})`;
+      expect(await cutIn(page, scope)).toEqual([]);
+      expect((await page.locator(scope).boundingBox())!.width).toBeLessThanOrEqual(239);
+    };
+    await select(page, button);
+    await preferredMenu(page).selectOption('Icon');
+    await narrow();
+    for (const name of long) {
+      await preferredList(page).getByLabel(prefer(name), { exact: true }).click();
+    }
+    expect(await stored(page, button)).toEqual([icons.Orange, icons.Green]);
+    await fits('[data-testid="component-property-preferred"]');
+    // A long name takes lines, and no room from its box.
+    const widths = await preferredList(page)
+      .locator('input')
+      .evaluateAll((all) => all.map((input) => input.getBoundingClientRect().width));
+    expect(new Set(widths).size).toBe(1);
+    await preferredList(page).scrollIntoViewIfNeeded();
+    await shoot(page, `preferred-narrow-${language}`);
+    await select(page, used);
+    await narrow();
+    await expect(field(page, value).locator('optgroup')).toHaveCount(2);
+    await fits(`[aria-label="${value}"]`);
   });
 }

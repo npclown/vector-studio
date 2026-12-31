@@ -2455,6 +2455,7 @@
         "button \"Move component property Kind\"",
         "textbox \"Component property 3 name\" = \"Kind\"",
         "button \"Remove component property Kind\"",
+        "combobox \"Preferred values\" #component-property-preferred = \"none\"",
         "combobox \"Add property\" = \"\""
       ]
     }

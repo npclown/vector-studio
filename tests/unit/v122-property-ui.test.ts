@@ -339,7 +339,10 @@ describe('V122-A27 the sections in the panel', () => {
 
   it.each([['button'], ['chips'], ['chipS']])('the list of %s', (id) => {
     const markup = section(html(base(), [id]), 'Component')!;
-    expect(options(markup)).toEqual(['Choose a type', 'Text', 'Boolean', 'Instance swap']);
+    // V-171: the menu "Preferred values" of a component with a swap property.
+    const preferred = id === 'button' ? ['None', 'Kind'] : [];
+    const types = ['Choose a type', 'Text', 'Boolean', 'Instance swap'];
+    expect(options(markup)).toEqual([...preferred, ...types]);
     const names = id === 'button' ? ['Label', 'Icon', 'Kind'] : ['Dot'];
     names.forEach((name, index) => {
       expect(markup).toContain(`aria-label="Component property ${index + 1} name"`);

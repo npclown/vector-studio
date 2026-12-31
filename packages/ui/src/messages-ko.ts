@@ -814,6 +814,11 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'exposed.variant': '배리언트 {name}: {layer}',
   'exposed.value': '속성 {name}: {layer}',
   'exposed.reset': '속성 {name} 초기화: {layer}',
+  // V-171: the components that suit an instance swap property.
+  'property.preferred': '선호 값',
+  'property.prefer': '{component} 선호: {name}',
+  'property.group.preferred': '선호',
+  'property.group.others': '다른 컴포넌트',
 
   // Variants, instances and the layers of an instance.
   'variant.propertyName': '속성 {n} 이름',
