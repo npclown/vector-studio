@@ -544,6 +544,7 @@ const DOCUMENT_COMMANDS = new Set([
   'setInstanceVariant',
   'swapInstance',
   'setInstanceOverride',
+  'setInstanceTypography',
   'resetInstanceOverrides',
   'addComponentProperty',
   'renameComponentProperty',

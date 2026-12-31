@@ -365,6 +365,23 @@ function commands(
       const key = id('instance');
       return { id: key, node: inner(key), props: { opacity: next() } };
     },
+    setInstanceTypography: () => {
+      const texts = all((n) => n.type === 'text' && node(n.parent)?.type === 'symbol');
+      const label = pick(texts) ?? 'none';
+      const source = node(label)?.parent;
+      const key = pick(all((n) => n.type === 'instance' && n.symbol === source)) ?? id('instance');
+      first({ type: 'createTextStyle', name: name(), style: typography() });
+      return {
+        ...{ id: key, node: chance(0.9) ? label : inner(key) },
+        typography: pick<object | null>([
+          null,
+          { size: whole(6, 30), letterSpacing: chance(0.5) ? 0.2 : null },
+          { weight: pick([400, 700, null]), italic: chance(0.5) },
+          { style: chance(0.8) ? entry('textStyles') : null },
+          { lineHeight: 1.5, lineHeightPx: chance(0.5) ? 20 : null },
+        ]),
+      };
+    },
     resetInstanceOverrides: () => ({
       id: pick(all((n) => 'overrides' in n)) ?? id('instance'),
     }),

@@ -10,6 +10,8 @@ Amended 2026-12-31 by [V-171](viz-v171-exposed-properties-preferred-values-contr
 
 Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U1: the `typography` of two overrides of one layer merges key by key, as property values do (X2; V172-X1).
 
+Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U2: `setInstanceTypography` takes a path key too, and carried keys carry the `typography` (K4; V172-C1, K1).
+
 Owners: this file owns the rules for an instance inside a component, the reference cycle rule, override keys that reach into a nested instance, component properties (definitions, layer references, instance values), their commands, codes and UI, criteria V122-A01 to A31 and the units. The [M7 contract](mvp-m7-symbols-contract.md), the [V-37 contract](viz-v37-variants-overrides-contract.md), the [V-101 contract](viz-v101-component-list-swap-contract.md) and the [V-121 contract](viz-v121-newer-documents-contract.md) stay in force except as section 1.2 lists. "Component" below means a `symbol` outside a set, or a `symbolSet` with its variants; "source" means a `symbol` node.
 
 ## 1. Scope and order

@@ -251,17 +251,18 @@ export function shownRoot(
 
 /**
  * B-X1: the place mode of each of `nodes`, the content of a component whose root is in `mode`;
- * every parent comes before its children.
+ * every parent comes before its children. `own` gives the mode a node sets itself.
  */
 export function contentModes(
   nodes: ReadonlyMap<string, NodeV8>,
   mode: string | undefined,
+  own: (node: NodeV8) => string | undefined = ownMode,
 ): ReadonlyMap<string, string | undefined> {
   const modes = new Map<string, string | undefined>();
   for (const [id, node] of nodes) {
     // The parent of a direct child, the component itself, is not in the map.
     const above = modes.has(node.parent) ? modes.get(node.parent) : mode;
-    modes.set(id, ownMode(node) ?? above);
+    modes.set(id, own(node) ?? above);
   }
   return modes;
 }

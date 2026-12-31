@@ -228,6 +228,7 @@ export type {
   NodeLayoutGrids,
   NodeOverride,
   OverrideTypography,
+  OverrideTypographyInput,
   NodePropertyRefs,
   NodeSizing,
   NodeProps,

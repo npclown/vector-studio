@@ -17,6 +17,7 @@ import {
   type DocumentV8,
   type EffectStyle,
   type GridStyle,
+  type InstanceNodeV8,
   type NamedTextStyle,
   type NodeV8,
   type Variable,
@@ -26,6 +27,7 @@ import {
 } from '@vector-studio/model';
 import { fail, type Draft, type Failure } from './draft.js';
 import { drawIds } from './edit-support.js';
+import { recordStyles } from './instance-typography.js';
 import type { IdSource } from './types.js';
 
 // The styles and variables that copied layers use, on their way into another document (V-157
@@ -55,9 +57,14 @@ function valueOf(style: Style): BindingValue {
   return 'grids' in style ? style.grids : style;
 }
 
-/** The references of `bindings`. */
-export function refsOf(bindings: NodeV8['bindings']): BindingRef[] {
-  return Object.values(bindings ?? {});
+/** The references of a node: those of its bindings, then the text styles its records name (V172-K4). */
+export function refsOf(
+  node: Pick<NodeV8, 'bindings'> & Pick<InstanceNodeV8, 'overrides'>,
+): BindingRef[] {
+  return [
+    ...Object.values<BindingRef>(node.bindings ?? {}),
+    ...recordStyles(node).map((style) => ({ style })),
+  ];
 }
 
 type Named = Readonly<Record<'styles' | 'variables', ReadonlySet<string>>>;
@@ -85,11 +92,11 @@ function aliasesOf(variable: Variable): string[] {
 }
 
 /**
- * V157-F1: the entries that a binding of `nodes` names; no empty table. The variables come with
+ * V157-F1: the entries that `nodes` name; no empty table. The variables come with
  * those that their aliases reach, and with every mode.
  */
 export function usedTables(tables: BindingTables, nodes: Iterable<NodeV8>): BindingTables {
-  const named = namedBy([...nodes].flatMap(({ bindings }) => refsOf(bindings)));
+  const named = namedBy([...nodes].flatMap(refsOf));
   const styles = onlyStyles(tables, ({ id }) => named.styles.has(id));
   const { variables } = tables;
   if (variables === undefined) return styles;
@@ -105,14 +112,14 @@ export function usedTables(tables: BindingTables, nodes: Iterable<NodeV8>): Bind
 }
 
 /**
- * V157-F2: the path in `tables` of the first style that no binding of `nodes` names, or of the
+ * V157-F2: the path in `tables` of the first style that none of `nodes` names, or of the
  * first variable that neither a binding nor an alias in `tables` names; null without one.
  */
 export function unnamedEntry(
   tables: BindingTables,
   nodes: Iterable<NodeV8>,
 ): readonly (string | number)[] | null {
-  const named = namedBy([...nodes].flatMap(({ bindings }) => refsOf(bindings)));
+  const named = namedBy([...nodes].flatMap(refsOf));
   for (const table of STYLE_TABLES) {
     const lone = (tables[table] ?? []).findIndex(({ id }) => !named.styles.has(id));
     if (lone >= 0) return [table, lone];
@@ -187,7 +194,7 @@ export function planTables(
     new Map([...map].map(([id, to]) => [id, typeof to === 'number' ? at + to : to]));
   const written = new Set<string>();
   for (const node of nodes) {
-    for (const ref of refsOf(node.bindings)) written.add('style' in ref ? ref.style : ref.variable);
+    for (const ref of refsOf(node)) written.add('style' in ref ? ref.style : ref.variable);
     if (isModeHolder(node) && node.variableMode !== undefined) written.add(node.variableMode);
   }
   return {
@@ -361,32 +368,41 @@ function withVariables(
   return { modes, mode, items: [...own, ...brought] };
 }
 
-/** V157-R6: the nodes `written` of `draft` name what the plan resolved their references to. */
-export function renameEntries(
-  draft: Draft,
-  { names }: TablesPlan,
-  ids: readonly string[],
-  written: readonly string[],
-): void {
-  if (names.styles.size + names.variables.size + names.modes.size === 0) return;
+/**
+ * V157-R6: what a reference and a mode of the fragment are called in the document, with `ids` for
+ * the added entries; undefined for a mode that the document does not get.
+ */
+export function entryNames({ names }: TablesPlan, ids: readonly string[]) {
   const idOf = (name: Name | undefined, own: string) =>
     typeof name === 'number' ? ids[name]! : (name ?? own);
-  draft.renameEntries(
-    written,
-    (ref) =>
+  return {
+    refOf: (ref: BindingRef): BindingRef =>
       'style' in ref
         ? { style: idOf(names.styles.get(ref.style), ref.style) }
         : { variable: idOf(names.variables.get(ref.variable), ref.variable) },
-    (mode) => {
+    modeOf: (mode: string): string | undefined => {
       const name = names.modes.get(mode);
       return name === null ? undefined : idOf(name, mode);
     },
-  );
+  };
+}
+
+/** V157-R6: the nodes `written` of `draft` name what the plan resolved their references to. */
+export function renameEntries(
+  draft: Draft,
+  plan: TablesPlan,
+  ids: readonly string[],
+  written: readonly string[],
+): void {
+  const { styles, variables, modes } = plan.names;
+  if (styles.size + variables.size + modes.size === 0) return;
+  const { refOf, modeOf } = entryNames(plan, ids);
+  draft.renameEntries(written, refOf, modeOf);
 }
 
 /**
  * V157-R6: the finished `document` of `draft` without the styles the command added that no node it
- * wrote is bound to.
+ * wrote names.
  */
 export function withoutUnusedStyles(
   document: DocumentV8 | Failure,
@@ -400,7 +416,7 @@ export function withoutUnusedStyles(
   const used = new Set<string>();
   for (const id of draft.touched) {
     if (!Object.hasOwn(document.nodes, id)) continue;
-    for (const style of namedBy(refsOf(document.nodes[id]!.bindings)).styles) used.add(style);
+    for (const style of namedBy(refsOf(document.nodes[id]!)).styles) used.add(style);
   }
   const { variables } = document;
   const kept = onlyStyles(

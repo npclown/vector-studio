@@ -76,7 +76,7 @@ import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
 import { InstanceSizes, type LayoutSizes } from './instance-sizes.js';
-import { withoutStaleStyles } from './instance-typography.js';
+import { withoutStaleStyles, withRecordStyles } from './instance-typography.js';
 import {
   addWrite,
   dropWrite,
@@ -845,9 +845,9 @@ export class Draft implements WritableTree {
   }
 
   /**
-   * V157-R6: gives the bindings of `ids` the references of `refOf`, and their `variableMode` the
-   * mode of `modeOf`, where undefined removes it. Like `detachBindings`, it changes nothing else
-   * that the draft knows of a node.
+   * V157-R6: gives the bindings and the typographies (V172-K4) of `ids` the references of
+   * `refOf`, and their `variableMode` the mode of `modeOf`, where undefined removes it. Like
+   * `detachBindings`, it changes nothing else that the draft knows of a node.
    */
   renameEntries(
     ids: Iterable<string>,
@@ -866,6 +866,7 @@ export class Draft implements WritableTree {
         const mode = modeOf(old);
         node = mode === undefined ? rest : { ...node, variableMode: mode };
       }
+      node = withRecordStyles(node, (style) => (refOf({ style }) as { style: string }).style);
       this.nodes.set(id, node);
     }
   }

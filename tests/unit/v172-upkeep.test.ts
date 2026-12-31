@@ -13,6 +13,7 @@ import { box, text, type Loose } from '../support/v78-layout-documents.js';
 import {
   boundTo,
   button,
+  freed,
   HEAD,
   loaded,
   nodesShown,
@@ -30,11 +31,6 @@ const DEEP = overridePath(['btn', 'label']);
 const GONE = overridePath(['btn', 'gone']);
 const typographyOf = (of: DocumentV8, id: string, key = 'label'): OverrideTypography | undefined =>
   (of.nodes[id] as InstanceNodeV8).overrides?.[key]?.typography;
-const freed = (record: OverrideTypography): OverrideTypography => {
-  const { style: _style, ...values } = record;
-  void _style;
-  return values;
-};
 
 /** A button, a card with one, and an instance of each, with records on three of them. */
 const nodes = (): Loose[] => [
@@ -211,10 +207,13 @@ describe('V172-A15 K5 a paste in place after the style changed', () => {
     expect(pasted(['card'], changes[0]!)).not.toHaveLength(0);
   });
 
-  it('a style removed with the fragment’s own text is met in another document as well', () => {
+  it('a record whose style a fragment does not carry is freed in another document', () => {
     const { editor } = open();
     ok(editor, { type: 'copy', ids: ['one', 'button'] });
-    const fragment = editor.query({ type: 'clipboard' }) as string;
+    const [marker, body] = (editor.query({ type: 'clipboard' }) as string).split('\n');
+    const { tables: _tables, ...rest } = JSON.parse(body!) as Record<string, unknown>;
+    expect(_tables).toEqual({ textStyles: [HEAD] });
+    const fragment = `${marker}\n${JSON.stringify(rest)}`;
     const other = stageOf([], null);
     const ids = step(other.editor, { type: 'paste', text: fragment });
     const placed = ids.map((id) => doc(other.editor).nodes[id]!);
