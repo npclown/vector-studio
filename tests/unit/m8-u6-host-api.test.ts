@@ -109,6 +109,7 @@ const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = 
   'editor-core': [
     'ARROWS',
     'isTextLink',
+    'layerTypography',
     'overridePath',
     'plainStroke',
     'resolvedVariableValue',
@@ -142,6 +143,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-168 (arrowheads on open paths) adds the kinds and which ends of a path take one.
     'ARROWS',
     'pathEnds',
+    // V-172 (text styles in instances) adds the look of a text layer.
+    'LayerTypography',
+    'layerTypography',
     // V-170 (corner smoothing) adds the outline of a smoothed box.
     'boxOutline',
     // V-78 adds the auto layout patch of `setLayout`.

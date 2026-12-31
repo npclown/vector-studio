@@ -6,6 +6,8 @@ Amended 2026-12-29 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U
 
 Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: a baseline row and a holder whose strokes take room are laid out in an instance also for the causes of V169-X2 (V124-L3).
 
+Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U1: a text to which an instance gives a `typography` is measured as one whose runs it sets (L2; V172-X3).
+
 Owners: this file owns the layout step of an instance expansion, criteria V124-A01 to A13 and the units. The [V-34](viz-v34-auto-layout-contract.md), [V-78](viz-v78-auto-layout-options-contract.md), [M7](mvp-m7-symbols-contract.md), [M6a](mvp-m6a-text-model-contract.md), [V-37](viz-v37-variants-overrides-contract.md) and V-122 contracts stay in force except as section 2.2 lists. "Layout frame" means a `frame` with `autoLayout`. "Participant", "box", "seed" and "settle" are V-34's, "absolute", "limits" and "wrap" V-78's, "effective source", "holder" and "path key" V-122's.
 
 ## 1. What a person sees

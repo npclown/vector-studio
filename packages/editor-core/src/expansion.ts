@@ -39,6 +39,7 @@ import {
   type StepEnv,
 } from './instance-layout.js';
 import type { LayoutSizes } from './instance-sizes.js';
+import { withTypography } from './instance-typography.js';
 import { addWrite, isLayoutValue, type LayoutWrites } from './layout-values.js';
 import {
   mapNode,
@@ -567,14 +568,19 @@ function onlyMoved(before: InstanceNodeV8, now: InstanceNodeV8): boolean {
   );
 }
 
-/** `node` with `override` applied: the runs of a text node, then each property that fits it. */
+/**
+ * `node` with `override` applied: the runs of a text node and then its typography (V172-X1), then
+ * each property that fits it.
+ */
 function applyOverride(node: NodeV8, override: ChildOverride, nodeAt: NodeAt): NodeV8 {
   if (node.type === 'instance') return foldInto(node, override.props, override.below, nodeAt);
-  const next: Record<string, unknown> =
-    override.text !== undefined && node.type === 'text'
-      ? { ...withRuns(node, override.text.runs) }
-      : { ...node };
   const props = override.props;
+  let shown = node;
+  if (node.type === 'text') {
+    const text = override.text === undefined ? node : withRuns(node, override.text.runs);
+    shown = props?.typography === undefined ? text : withTypography(text, props.typography);
+  }
+  const next: Record<string, unknown> = { ...shown };
   if (props !== undefined) {
     if (props.fills !== undefined && 'fills' in node) next.fills = props.fills;
     if ((props.stroke !== undefined || props.moreStrokes !== undefined) && 'stroke' in node) {
@@ -1236,7 +1242,10 @@ export class ExpansionCache {
     const { pending, measured, unmeasured, failed, laidOut } = layoutStep(
       tree,
       child.objects,
-      overrides.flatMap(([id, { text }]) => (text === undefined ? [] : [id])),
+      // V172-X3: a text with a typography counts as one whose runs the instance sets.
+      overrides.flatMap(([id, { text, props }]) =>
+        text === undefined && props?.typography === undefined ? [] : [id],
+      ),
       inRoot ? source : null,
       this.stepEnv(level, read),
     );

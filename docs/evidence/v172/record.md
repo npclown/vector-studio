@@ -1,0 +1,52 @@
+# V-172 record: the text style of a text inside an instance
+
+Contract: [V-172](../../plans/viz-v172-instance-text-style-overrides-contract.md).
+
+## U1 (format, expansion, upkeep), cloud, 2026-12-31 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at 1705fcfd.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v172-model.test.ts` | A01, A02 | 10 passed |
+| `tests/unit/v172-expansion.test.ts` | A03, A04, A05 | 13 passed |
+| `tests/unit/v172-readers.test.ts` | A06 | 7 passed |
+| `tests/unit/v172-upkeep.test.ts` | A15 | 10 passed |
+| 8 faults put into the engine one at a time (the merge of two records, the px line height, the style under an outer record, the font size binding, a run's letter spacing, what an override needs, the measuring rule, the pass of K5) | A03 to A06, A15 | tests fail each time |
+| `vitest run`, the whole unit suite in six shards | A09 | 13,664 passed, 20 skipped, 3 failed: `tests/unit/m8-u3-ui-api.test.ts` compares the exports of `ui` with those of `react`, and `ui` lacked the new ones; with them it passes |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
+| `test:v37-next-host`, `test:v122-nested-instances`, `test:v122-component-properties`, `test:v124-instance-layout`, `test:v39-styles`, `test:v121-newer-documents`, `test:m8-next-host`, headless on SwiftShader with the geometry kernel built | A09 | 1, 2, 2, 2, 14, 4 and 18 passed |
+
+What differs from the contract:
+
+- `packages/ui/src/index.ts` changed after all, by three lines: the M8 rule that `ui` re-exports all of `react` needs the new type there. The helper `layerTypography` and its answer's type are in the same lists, so U3 finds them where the panel imports from. No other file of `ui` changed.
+- `exportCss` writes the box of an instance and nothing of its content, so its text style comment can only be seen on a detached text. A06 checks it there, and the rest of the instance's CSS against the oracle.
+- The oracle under `tests/support/v172-typography.ts` does not rewrite a component for a variable mode. A04 and the last case of A06 are checked by stated sizes and boxes, the box against that of the same document without the record.
+
+A first headless run of `test:v122-component-properties` failed both tests because the container had no geometry kernel, so the canvas drew nothing. With `pnpm build:kernel` it passed.
+
+### Review
+
+The independent code review at cae0a25a was READY WITH FOLLOW-UPS, with no blocking finding. It ran 250 random sequences of 14 commands on nested, hugging auto-layout components with records, and loaded the document again and compared the expansion with a fresh one after every step; 300 pastes between documents; and 60 seeded layouts against the oracle. None failed. All three should-fix findings were applied: this record now holds the browser results, `updateTextStyle` and `removeTextStyle` are tested with a style that texts and records share, and the runs of the test documents have a strikethrough, a letter case and a link. The two faults it had put in without a test failing now fail one or more. Three nits were applied (an exact assertion for a detached paste, the wording about the oracle, a sentence in the host API). Two are for U2: the type of `setInstanceOverride` still accepts `typography`, which the command refuses (section 5), and A08 should cover the styles of detached texts (K4). After it the four V-172 files, `lint` of the changed files and `typecheck` passed; only tests and documents changed.
+
+### Main PC
+
+Headed Chrome and Edge at 46972ff7 (synced with main at d433802), fresh clone, 2026-12-31 07:47 to 07:55 KST: 90 of 90 passed, with no failure and no repeat. The later sync with fbeb0643 brought files of `ui` only.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v37-next-host` | 1 | 1 |
+| `test:v122-component-properties` | 2 | 2 |
+| `test:v124-instance-layout` | 2 | 2 |
+| `test:v39-styles` | 14 | 14 |
+| `test:v121-newer-documents` | 4 | 4 |
+| `test:v171-exposed-preferred` | 4 | 4 |
+| `test:m8-next-host`, with the baseline | 18 | 18 |
+
+Differences from the committed setup: port 4196 (V-37 and V-121 on their own ports), `--trace off`, and the geometry WASM copied from the main checkout (570,676 bytes). The PC was locked.
+
+NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits for the user's yes.
+
+### Not covered by a browser
+
+No browser test opens a document that holds the key; U3 adds the controls and their spec. Nothing on screen changes in this unit, so there is no hand check.

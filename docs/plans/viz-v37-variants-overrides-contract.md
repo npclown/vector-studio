@@ -6,6 +6,8 @@ Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-
 
 Amended 2026-12-29 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U3: an override of words or visibility wins over a variable that the layer is bound to (X4), and equals the layer's own value when it equals what the variable gives in that mode.
 
+Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U1: a `NodeOverride` may hold `typography`, on a text layer only (S3; V172-S1 to S3). `setInstanceOverride` still refuses it (section 4.2).
+
 Owners: this file owns the `symbolSet` node, the symbol `variant` and instance `overrides` fields and their rules, the override step of the expansion, the variant and override commands and codes, the fragment rule for sets, the UI of section 6, criteria V37-A01 to V37-A14 and the units. The [M7 contract](mvp-m7-symbols-contract.md) and the [M6a text overrides](mvp-m6a-text-model-contract.md) (M7-T3) stay in force except as section 1.2 lists. Nested instances (an instance inside a source) stay deferred.
 
 ## 1. Scope
