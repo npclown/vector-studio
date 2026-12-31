@@ -18,16 +18,18 @@ Linux container without a GPU, Node 24.24.0, headless Chromium 1243 (the `smoke`
 
 ## Cloud, after the merge of main 930bd21 (V-171 U3, V-172 U1) and the review's fixes
 
-The independent review of d282301a found nothing blocking: two should-fix on this record and eight nits. All are applied. In the code, a repeat of a held key now counts only on the control it began on, and the keys do nothing while a pointer holds any slider, also after Tab. The tests of A1, A2 and A7 check more: the tool, redo, and the M8 layout. The same container ran these on the fixed code.
+The independent review of d282301a found nothing blocking: two should-fix on this record and eight nits. All are applied. In the code, a repeat of a held key now counts only on the control it began on, and on the controls without text the keys do nothing while a pointer holds any slider, also after Tab. The tests of A1, A2 and A7 check more: the tool, redo, and the M8 layout. The same container ran these on the fixed code.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `pnpm test:v164-field-keys` | A1 to A7, and V-164 | 41 of 42 passed; the slider test expected a wrong step count after Tab, was corrected and passed alone. 20 are new |
+| `pnpm test:v164-field-keys` | A1 to A7, and V-164 | 42 passed, 20 of them new, in the second review's run at 0c22d6ce. An earlier run had 41: the slider test expected a wrong step count after Tab and was corrected |
 | `pnpm test:unit` | A9, A10 | 13,701 passed, 20 skipped, 0 failed |
 | `build`, `typecheck`, and `eslint` and `prettier` on the changed files | A10 | passed |
 | `v146-panel-layout` 28, `v57-canvas-focus` 21, `v161-text` 21 (2 skipped), `v165-export-settings` 11, `v39-styles` 14, `v159-reorder-properties` 5 | A10 | passed |
 | `v149-colour-picker` 39 of 40, `v150-label-drag` 25 of 26, `v151-tidy-up` 9 of 10, `v153-selection-colours` 16 of 17, `v162-theme` 105 of 122 | A10 | the failures are those of the first table, and of fbeb0643 |
 
-The other suites of A10 were not repeated here after the merge. No test covers K4's "unless the host or the panel moved it to another control".
+The other suites of A10 were not repeated here after the merge. The base run of the first table was not repeated with the tests this section changed. No test covers K4's "unless the host or the panel moved it to another control", nor a repeat on another control after the first one was removed.
+
+The second review, of 0c22d6ce, found nothing blocking: two should-fix and five nits, all in the documents and applied there.
 
 NOT RUN here: headed Chrome and Edge, the browser's own list of an open menu, a real input method, and real keys of a person.
