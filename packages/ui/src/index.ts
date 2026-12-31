@@ -424,6 +424,9 @@ export { ShortcutList, type ShortcutListProps } from './shortcut-list.js';
 // fields.
 export { readNumberText, stepNumber, type NumberRule, type PercentKind } from './number-input.js';
 
+// V-173: the undo keys and Escape of the panels' text fields (V-164), for a host's own fields.
+export { useFieldKeys, type FieldKeysText } from './field-keys.js';
+
 // V-98: a field that finds an editor command by name and runs it.
 export { CommandSearch, type CommandSearchProps } from './command-search.js';
 export type { HostCommand } from './command-search-model.js';

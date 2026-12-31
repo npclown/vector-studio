@@ -73,7 +73,7 @@ The suite names of A12 are those of `package.json` at the time of the work; one 
 - The undo keys are the default keymap's chords. A host that binds undo to another chord gets that chord on the canvas only. Backlog: the fields and the picker read the effective keymap.
 - K4 and U3 remove the field's mark and sentence. An error code that a panel shows for a refused command (`appearance-error`, `property-refusal`) stays until the next command, as it does today after a refused text.
 - Ctrl or Meta counts as `Mod` in a field on every platform, while the canvas takes one of them by platform. So Ctrl+Z on macOS and Meta+Z elsewhere undo in a field and not on the canvas, as in the picker today.
-- Other controls that keep the focus after keyboard use (menus, checkboxes, the font list's button) leave the undo keys to the browser, as today.
+- Other controls that keep the focus after keyboard use (menus, checkboxes, the font list's button) leave the undo keys to the browser, as today. Lifted by [V-173](viz-v173-panel-undo-keys-contract.md) (2026-12-31) for the built-in panels.
 - What the browser's own undo restores in a field with unaccepted text is the browser's, and it can bring back an older text.
 - Left as they are: the rename fields of layers, pages, artboards and files (they close on Enter and Escape, V-58), the find panel and the command search (Escape closes them), the "Layer text" area of an instance (Enter is a line break there, and it commits when it loses the focus), and the toolbar's "polygon sides" number input. In these the undo keys stay the browser's.
 - K5 needs a canvas that carries `data-text-edit-focus`, which `EditorCanvas` sets. Fields in a host's own dialog keep today's Escape.

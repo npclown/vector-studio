@@ -12,13 +12,12 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from 'react';
-import { FieldHistoryContext } from './field-keys.js';
+import { FieldHistoryContext, useEditorHistory } from './field-keys.js';
 import { dragNumber, type NumberRule } from './number-input.js';
 import { focusCanvas } from './text-edit-focus.js';
 
@@ -361,13 +360,7 @@ export function LabelDragHost({ children }: { children: ReactNode }) {
   if (held.editor !== editor) setHeld({ editor, drag: createLabelDrag(editor) });
   const { drag } = held;
   useEffect(() => () => drag.cancel(), [drag]);
-  const history = useMemo(
-    () => ({
-      undo: () => void editor.execute({ type: 'undo' }),
-      redo: () => void editor.execute({ type: 'redo' }),
-    }),
-    [editor],
-  );
+  const history = useEditorHistory();
   return (
     <FieldHistoryContext value={history}>
       <LabelDragContext value={drag}>{children}</LabelDragContext>

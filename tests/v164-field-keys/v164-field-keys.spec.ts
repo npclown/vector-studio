@@ -1,5 +1,15 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import type { Editor, TextNodeV8 } from '@vector-studio/editor-core';
+import { expect, test, type Page } from '@playwright/test';
+import type { TextNodeV8 } from '@vector-studio/editor-core';
+import {
+  enter,
+  expectClean,
+  field,
+  focused,
+  send,
+  state,
+  steps,
+  type,
+} from '../support/field-keys-page.js';
 import { open, run, setup, type Hook } from '../support/text-style-page.js';
 
 // V-164 contract (docs/plans/viz-v164-field-keys-contract.md), section 4: undo keys and Escape in a
@@ -12,24 +22,9 @@ const ADDRESS = 'https://example.com';
 /** A web font registered by the test, so one listed family is the same on every machine. */
 const FAMILY = 'Vector Test Sans';
 
-const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 const size = (page: Page) => field(page, 'Font size');
 const link = (page: Page) => page.getByTestId('text-link');
 const font = (page: Page) => page.getByRole('combobox', { name: 'Font family' });
-
-const state = (page: Page) =>
-  page.evaluate(() => {
-    const { editor } = (window as unknown as { __p5Host: { editor: Editor } }).__p5Host;
-    const { document: content, history, selection, textEdit } = editor.getSnapshot();
-    return {
-      steps: history.undoDepth,
-      nodes: Object.keys(content.nodes).length,
-      selection: [...selection],
-      range: textEdit === null ? null : [textEdit.anchor, textEdit.focus],
-      document: JSON.stringify(content),
-    };
-  });
-const steps = async (page: Page) => (await state(page)).steps;
 
 /** The first run of text `id`, and the links of all. */
 const runsOf = (page: Page, id: string) =>
@@ -43,15 +38,6 @@ const runsOf = (page: Page, id: string) =>
       links: runs.map((entry) => entry.link ?? ''),
     };
   }, id);
-
-/** What has focus: `canvas`, `text` for the canvas's text input, else its name. */
-const focused = (page: Page) =>
-  page.evaluate(() => {
-    const active = document.activeElement as HTMLElement;
-    if (active.tagName === 'CANVAS') return 'canvas';
-    if (active.matches('textarea[data-text-edit-focus]')) return 'text';
-    return active.getAttribute('aria-label') ?? active.tagName.toLowerCase();
-  });
 
 /** The studio with one selected text "HHHH" of size 60, outside text edit mode. */
 async function selected(page: Page): Promise<string> {
@@ -69,17 +55,6 @@ async function mixed(page: Page): Promise<string> {
   return id;
 }
 
-/** Gives `input` the text by keys, so that the browser can undo it, without a commit. */
-async function type(page: Page, input: Locator, text: string) {
-  await input.focus();
-  await input.selectText();
-  await page.keyboard.type(text);
-}
-const enter = async (page: Page, input: Locator, text: string) => {
-  await type(page, input, text);
-  await page.keyboard.press('Enter');
-};
-
 /** Types into the empty mixed Link field and empties it again. */
 async function empty(page: Page, text: string) {
   await link(page).focus();
@@ -87,32 +62,6 @@ async function empty(page: Page, text: string) {
   for (let left = text.length; left > 0; left -= 1) await page.keyboard.press('Backspace');
   await expect(link(page)).toHaveValue('');
 }
-
-type Key = Readonly<{
-  key: string;
-  code: string;
-  ctrlKey?: true;
-  metaKey?: true;
-  shiftKey?: true;
-  repeat?: true;
-  isComposing?: true;
-  keyCode?: number;
-}>;
-
-/** Sends a made key event to what has focus; answers whether its default was prevented. */
-const send = (page: Page, init: Key) =>
-  page.evaluate(
-    (given) =>
-      !document.activeElement!.dispatchEvent(
-        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...given }),
-      ),
-    init,
-  );
-
-const expectClean = async (input: Locator, value: string) => {
-  await expect(input).toHaveValue(value);
-  await expect(input).toHaveAttribute('aria-invalid', 'false');
-};
 
 test('V164-A1 undo and redo after Enter in a number field', async ({ page }) => {
   const errors = await open(page);

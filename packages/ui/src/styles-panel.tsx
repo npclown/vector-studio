@@ -24,6 +24,7 @@ import {
 import { ColorWell } from './color-controls.js';
 import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
 import { editedEffects, effectRows } from './effects-model.js';
+import { useControlKeys } from './field-keys.js';
 import { Choice, Row, TextField } from './fields.js';
 import { GridAddButtons, GridRowFields } from './layout-grid-fields.js';
 import { editedGrids } from './layout-grid-model.js';
@@ -471,6 +472,7 @@ export function StylesPanel() {
 }
 
 function LocalStyles() {
+  const keys = useControlKeys();
   const execute = usePanelCommands();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const textStyle = useEditorSelector((snapshot) => snapshot.textStyle);
@@ -498,7 +500,12 @@ function LocalStyles() {
   const modes = set?.modes ?? [];
   const active = modes.find((mode) => mode.id === set?.mode);
   return (
-    <section aria-label={t('styles.title')} data-testid="styles-panel" style={{ fontSize: 13 }}>
+    <section
+      aria-label={t('styles.title')}
+      data-testid="styles-panel"
+      style={{ fontSize: 13 }}
+      {...keys}
+    >
       <h2 style={{ fontSize: 13, margin: '8px 0 4px' }}>{t('styles.title')}</h2>
       <fieldset>
         <legend>{t('colour.styles')}</legend>
