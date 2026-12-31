@@ -10,6 +10,7 @@ import {
   type InstanceNodeV8,
   type NodeV8,
   type PageV2,
+  type SectionNode,
   type SymbolNodeV8,
   type SymbolSetNode,
 } from '@vector-studio/model';
@@ -41,8 +42,9 @@ export function documentTree(document: DocumentV8): TreeView {
 }
 
 /**
- * A node with children: a group, mask group, boolean, frame, symbol or symbol set. A symbol is a
- * container as a frame is (M7 contract, section 1.2), and so is a set (V-37 contract, section 2.1).
+ * A node with children: a group, mask group, boolean, frame, symbol, symbol set or section. A symbol
+ * is a container as a frame is (M7 contract, section 1.2), and so is a set (V-37 contract, section
+ * 2.1). A section (V174-S1) is neither a group nor frame-like.
  */
 export function isContainer(node: NodeV8 | undefined): node is ContainerNodeV8 {
   return (
@@ -52,7 +54,8 @@ export function isContainer(node: NodeV8 | undefined): node is ContainerNodeV8 {
       node.type === 'boolean' ||
       node.type === 'frame' ||
       node.type === 'symbol' ||
-      node.type === 'symbolSet')
+      node.type === 'symbolSet' ||
+      node.type === 'section')
   );
 }
 
@@ -65,6 +68,26 @@ export function isFrameLike(
   node: NodeV8 | undefined,
 ): node is FrameNodeV8 | SymbolNodeV8 | SymbolSetNode {
   return node?.type === 'frame' || node?.type === 'symbol' || node?.type === 'symbolSet';
+}
+
+export function isSection(node: NodeV8 | undefined): node is SectionNode {
+  return node?.type === 'section';
+}
+
+/** V-174: whether `owner` is a ground, a page or a section: where a section may sit (V174-S2). */
+export function isGround(tree: TreeView, owner: string): boolean {
+  return tree.page(owner) !== undefined || isSection(tree.node(owner));
+}
+
+/**
+ * V174-T1: whether `node` is a top frame, a frame, component or component set whose parent is a
+ * ground, which acts as an artboard (M7 contract, section 1.2).
+ */
+export function isTopFrame(
+  tree: TreeView,
+  node: NodeV8 | undefined,
+): node is FrameNodeV8 | SymbolNodeV8 | SymbolSetNode {
+  return isFrameLike(node) && isGround(tree, node.parent);
 }
 
 /** A `group`, `maskGroup` or `boolean` (V129-S2): the containers that refit to their children. */
@@ -98,13 +121,11 @@ function hasLevels(node: NodeV8): node is Exclude<ContainerNodeV8, BooleanNode> 
 
 /**
  * The scope in which `id` is a selection target: its nearest container ancestor, or null when that
- * is the page or a top-level frame, symbol or symbol set, whose children are targets at the page already (M7
- * contract, section 1.2).
+ * is the page, a section or a top frame, whose children are targets at the page already (M7 contract,
+ * section 1.2; V174-E1, T1).
  */
 export function scopeAbove(tree: TreeView, id: string): string | null {
-  const up = ancestors(tree, id).find(
-    (node) => !(isFrameLike(node) && tree.page(node.parent) !== undefined),
-  );
+  const up = ancestors(tree, id).find((node) => !isSection(node) && !isTopFrame(tree, node));
   return up?.id ?? null;
 }
 

@@ -85,6 +85,7 @@ const FILL_TYPES = new Set([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
 ]);
 const STROKE_TYPES = new Set([
   'rectangle',
@@ -96,6 +97,7 @@ const STROKE_TYPES = new Set([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
 ]);
 
 /**
@@ -114,10 +116,12 @@ export function bindingKeyAllowed(type: string, key: BindingKey): boolean {
     case 'fontSize':
     case 'characters':
       return type === 'text';
-    case 'opacity':
     case 'visible':
-    case 'effectStyle':
       return true;
+    case 'opacity':
+    case 'effectStyle':
+      // V174-S1: a section has one opacity and no effects.
+      return type !== 'section';
     case 'cornerRadius':
       return type === 'rectangle' || type === 'frame' || type === 'symbol';
     case 'gridStyle':

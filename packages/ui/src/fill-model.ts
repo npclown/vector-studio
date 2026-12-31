@@ -190,6 +190,7 @@ const CONTAINER_TYPES: ReadonlySet<NodeV8['type']> = new Set([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
   'instance',
 ]);
 

@@ -128,14 +128,18 @@ export const drawn = (document: DocumentV8, page = 'page-1') =>
     newResults(),
   );
 
-/** A renderer attached to `editor`, and the scene that it was sent. */
-export function drawing(editor: Editor) {
+/** A renderer attached to `editor`, and the scene that it was sent; `more` adds ports to it. */
+export function drawing(
+  editor: Editor,
+  more: ConstructorParameters<typeof RecordingRenderer>[1] = {},
+) {
   const renderer = new RecordingRenderer('supported', {
     paints: 'image',
     dashes: 'supported',
     groupOpacity: 'supported',
     blend: 'v0',
     effects: 'v1',
+    ...more,
   });
   editor.attachRenderer(renderer);
   const nodes = new Map<string, RenderNodeSnapshot>();

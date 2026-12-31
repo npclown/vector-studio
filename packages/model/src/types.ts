@@ -992,6 +992,38 @@ export type BooleanNode = NodeBaseV2 &
     stroke: Stroke | null;
   }>;
 
+/** A section (V174-S1) before V-35: a frame's v6 fields (`fill`). */
+export type SectionNodeV6 = NodeBaseV2 &
+  Readonly<{
+    type: 'section';
+    children: readonly string[];
+    fill: Paint | null;
+    stroke: Stroke | null;
+  }>;
+
+/**
+ * A section (V-174 contract, docs/plans/viz-v174-sections-contract.md, V174-S1): a named area on a
+ * page or in another section. It never clips and is no level of its own. `rotation` is 0, `opacity`
+ * 1, `blendMode` `passThrough` and `effects` empty: a document holds no other value. The optional keys
+ * of an aspect lock, property references and sizing, typed on every node, are refused on a section.
+ */
+export type SectionNode = NodeBaseV2 &
+  NodeFills &
+  NodeStrokes &
+  ContainerBlend &
+  NodeEffects &
+  NodeLock &
+  NodeAspectLock &
+  NodeExportSettings &
+  NodePropertyRefs &
+  NodeBindings &
+  NodeSizing &
+  Readonly<{
+    type: 'section';
+    children: readonly string[];
+    stroke: Stroke | null;
+  }>;
+
 export type LeafNodeV8 =
   | RectangleNodeV8
   | EllipseNodeV8
@@ -1001,7 +1033,7 @@ export type LeafNodeV8 =
   | TextNodeV8
   | InstanceNodeV8;
 export type ContainerNodeV8 =
-  GroupNodeV8 | BooleanNode | FrameNodeV8 | SymbolNodeV8 | SymbolSetNode;
+  GroupNodeV8 | BooleanNode | FrameNodeV8 | SymbolNodeV8 | SymbolSetNode | SectionNode;
 export type NodeV8 = LeafNodeV8 | ContainerNodeV8;
 export type NodeTypeV8 = NodeV8['type'];
 

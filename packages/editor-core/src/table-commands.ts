@@ -70,6 +70,7 @@ import {
   uniqueIds,
   type EditContext,
   type EditResult,
+  refusedSection,
 } from './edit-support.js';
 import { runsOfSize } from './shown-modes.js';
 import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
@@ -492,6 +493,10 @@ function adopt(
 ): readonly NodeV8[] | Failure {
   if (ids.length === 0) return [];
   if (!onActivePage(document, ids, context)) return fail('editor.unknown-node');
+  if (key === 'effectStyle') {
+    const refused = refusedSection(document, ids);
+    if (refused !== null) return refused;
+  }
   const nodes = ids
     .map((node) => document.nodes[node]!)
     .filter((node) => bindingKeyAllowed(node.type, key));
@@ -901,6 +906,8 @@ function setNodeVariableMode(
   const mode: unknown = command.mode;
   if (mode !== null && typeof mode !== 'string') return fail('editor.invalid-command', '/mode');
   if (!onActivePage(document, ids, context)) return fail('editor.unknown-node');
+  const refused = refusedSection(document, ids);
+  if (refused !== null) return refused;
   const changed: string[] = [];
   for (const [index, id] of ids.entries()) {
     const node = document.nodes[id]!;

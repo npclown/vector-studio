@@ -9,7 +9,7 @@ import type {
 } from '@vector-studio/model';
 import type { BooleanOp, BPoint, BSegment } from './boolean/index.js';
 import { fail, type Failure } from './draft.js';
-import { nodeOf, uniqueIds, type CustomRules } from './edit-support.js';
+import { nodeOf, uniqueIds, type CustomRules, misplacedSection } from './edit-support.js';
 import { nodeFills } from './fills.js';
 import { apply, localTransform, multiply, type Matrix } from './geometry.js';
 import { boxOutline } from './box-outline.js';
@@ -204,6 +204,8 @@ export function booleanInputs(
   if (parent?.type === 'maskGroup' && ids.includes(parent.children[0]!)) {
     return fail('editor.boolean-unsupported');
   }
+  const misplaced = misplacedSection(document, ids);
+  if (misplaced !== null) return misplaced;
   const qualifies = (node: NodeV8) =>
     node.visible && (node.type === 'boolean' || inputOutline(node, custom) !== null);
   if (!ids.every((id) => qualifies(document.nodes[id]!))) {

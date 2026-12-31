@@ -100,6 +100,7 @@ const FILL_TYPES: ReadonlySet<NodeV8['type']> = new Set([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
 ]);
 const STROKE_TYPES: ReadonlySet<NodeV8['type']> = new Set([...FILL_TYPES, 'line']);
 
@@ -108,7 +109,8 @@ export function styleKeys(type: NodeV8['type']): readonly (keyof StyleProps)[] {
   const keys: (keyof StyleProps)[] = [];
   if (FILL_TYPES.has(type)) keys.push('fill', 'fills');
   if (STROKE_TYPES.has(type)) keys.push('stroke', 'strokes');
-  keys.push('opacity', 'blendMode');
+  // V174-K3: a section has one opacity and one blend mode.
+  if (type !== 'section') keys.push('opacity', 'blendMode');
   if (type === 'rectangle') keys.push('cornerRadii', 'cornerSmoothing');
   if (type === 'frame' || type === 'symbol')
     keys.push('clipContent', 'cornerRadii', 'cornerSmoothing');

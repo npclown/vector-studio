@@ -4,6 +4,8 @@ Amended 2026-12-30 by [V-168](viz-v168-arrowheads-contract.md): `Arrow` has thre
 
 Status: APPROVED 2026-10-28 under the user's standing instruction of 2026-10-24, after independent review rounds 1 to 3 (NOT READY, applied) and 4 (READY WITH FOLLOW-UPS, applied); Full tier (document schema, public commands, product behavior). Visualization-track item [V-8](d9-visualization-track.md#status-index), milestone M1 of the [MVP editor plan](mvp-editor-plan.md#m1-document-v2-and-containers). The user approved starting M1 on 2026-10-28 (decision card: contract first, then implementation). Open questions M1-Q1 to M1-Q8 (section 10) are adopted as recommended under that instruction (recommended options auto-adopted, 2026-10-28).
 
+Amended 2026-12-31 by [V-174](viz-v174-sections-contract.md), unit U1: one more container, `section`, which sits on a page or in a section only (sections 2 and 4.3; V174-S1, S2). At the page scope a marquee looks through sections: one that the rectangle does not contain is no candidate, and its children are (section 6; V174-E3).
+
 Owners: this file owns M1 scope, schema v2, the M1 commands and their failure codes, projection and hit-testing rules for the new nodes, acceptance criteria M1-A01 to M1-A14 and the units. Product behavior stays in [`requirements.md`](../requirements.md); the milestone order in the MVP plan; the P5 rules that M1 does not restate stay in force as written in the [P5 plan](p5-editor-slice.md) (transactions, gestures, history, events, extension boundary).
 
 ## 1. Scope

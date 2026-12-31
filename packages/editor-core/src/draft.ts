@@ -95,7 +95,9 @@ import {
   ancestors,
   childrenOf,
   isContainer,
+  isGround,
   isGroup,
+  isSection,
   nodePath,
   subtree,
   treeDepth,
@@ -558,7 +560,7 @@ export class Draft implements WritableTree {
     this.correctPreferred();
     this.detachBindings();
     this.freeTypographies();
-    const invalid = this.checkFields();
+    const invalid = this.checkFields() ?? this.checkSections();
     if (invalid !== null) return invalid;
     for (const id of this.touched) {
       const node = this.nodes.get(id);
@@ -624,6 +626,20 @@ export class Draft implements WritableTree {
       this.nodes.set(id, result.node);
     }
     this.unchecked.clear();
+    return null;
+  }
+
+  /** V174-K1: every section the edit wrote, also one it wrote as checked, is one S1 and S2 allow. */
+  private checkSections(): Failure | null {
+    for (const id of this.touched) {
+      const node = this.nodes.get(id);
+      if (!isSection(node)) continue;
+      const result = validateNode(node);
+      if (!result.ok) return fail(result.code, nodePath(id, result.path));
+      if (!isGround(this, node.parent)) {
+        return fail('editor.invalid-parent', nodePath(id, '/parent'));
+      }
+    }
     return null;
   }
 

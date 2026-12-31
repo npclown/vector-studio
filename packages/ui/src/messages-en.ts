@@ -182,6 +182,7 @@ export const EN_WORDS = {
   'layerType.path': 'path',
   'layerType.text': 'text',
   'layerType.frame': 'frame',
+  'layerType.section': 'section',
   'layerType.group': 'group',
   'layerType.maskGroup': 'maskGroup',
   'layerType.boolean': 'boolean',
