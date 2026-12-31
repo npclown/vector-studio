@@ -765,6 +765,64 @@ describe('V172-A08 K1 under a variable mode', () => {
     }
   });
 
+  it('a component that stays, inside a missing one', () => {
+    const inner = (id: string, parent: string, of: string, more: object = {}): Loose => ({
+      ...instance(id, parent, of, box(0, 0, 100, 40), more),
+      name: 'inner',
+    });
+    const holding = (id: string, of: string, more: object = {}, own: object = {}): Loose[] => [
+      symbol(id, box(0, 0, 100, 40), [`${id}-in`], own as Record<string, unknown>),
+      inner(`${id}-in`, id, of, more),
+    ];
+    const mine = { opacity: 0.6, typography: { size: 20 } };
+    const words = { runs: [run('Own', { size: 31 })] };
+    const cases = [
+      // `lost2` shows 0.6 and 20 by its mode, or what the instance in it stores.
+      { lost2: comfy, stored: {}, override: mine, text: {} },
+      { lost2: {}, stored: { overrides: { tp: mine } }, override: mine, text: {} },
+      {
+        ...{ lost2: {}, stored: { textOverrides: { tp: words } } },
+        ...{ override: { opacity: 0.6 }, text: words },
+      },
+    ];
+    for (const { lost2, stored, override, text: own } of cases) {
+      const key = overridePath(['hull-in', 'lost1-in', 'lost2-in', 'tp']);
+      const label = {
+        ...{ opacity: 0.5, runs: [run('Label', { size: 10 })] },
+        ...boundBy({ fontSize: 'type', opacity: 'dim' }),
+      };
+      const given = [
+        symbol('plain', box(0, 0, 100, 40), ['tp']),
+        text('tp', 'plain', box(10, 10, 50, 20), 'Label', label),
+        ...holding('card', 'plain'),
+        ...holding('case', 'card'),
+        ...holding('hull', 'case'),
+        ...holding('lost1', 'card'),
+        ...holding('lost2', 'plain', stored, lost2),
+        instance('two', 'p1', 'hull', box(0, 100, 100, 40), {
+          overrides: {
+            'hull-in': { symbol: 'lost1' },
+            [overridePath(['hull-in', 'lost1-in'])]: { symbol: 'lost2' },
+            [key]: override,
+          },
+          textOverrides: 'runs' in own ? { [key]: own } : {},
+        }),
+      ];
+      const tokens = variables([numberOf('type', 10, 20), numberOf('dim', 0.5, 0.6)]);
+      const editor = editorOn(loaded(given, [], tokens));
+      ok(editor, { type: 'copy', ids: ['two'] });
+      step(editor, { type: 'deleteNodes', ids: ['lost1', 'lost2'] });
+      const [copy] = step(editor, { type: 'paste' });
+      const now = overridePath(['hull-in', 'case-in', 'card-in', 'tp']);
+      for (const id of ['two', copy!]) {
+        const node = at(editor, id) as InstanceNodeV8;
+        expect(node.overrides, id).toEqual({ [now]: override });
+        expect(node.textOverrides, id).toEqual('runs' in own ? { [now]: own } : {});
+      }
+      saves(editor);
+    }
+  });
+
   it('a mode that the target lacks goes, and the place decides', () => {
     const named = (mode: string) => ({
       ...TOKENS,

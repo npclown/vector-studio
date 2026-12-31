@@ -533,14 +533,14 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * when its first layer below `at` moves to an instance that shows the same component, and is
  * dropped otherwise. The property values stored for the instance at `at`, and for each nested
  * instance whose key moves, go to the properties of the component shown now (V122-P7). In a
- * component of `gone`, which a later turn removes, no value is compared: the copy never shows it.
+ * component of `gone`, at any depth, which a later turn removes, no value is compared: the copy never shows it.
  */
 export function carryKeys(
   nodeAt: NodeAt,
   before: InstanceNodeV8,
   after: InstanceNodeV8,
   at: readonly string[],
-  gone: (source: string) => boolean = () => false,
+  gone?: (source: string) => boolean,
 ): InstanceNodeV8 {
   const from = shownSource(nodeAt, before, at);
   // What `after` stores below `at` does not say which component `at` shows.
@@ -582,7 +582,12 @@ export function carryKeys(
     }
     const moved = [...place, ...tail];
     const layer = layerAt(nodeAt, current(), moved);
-    const passing = layer !== null && gone(layer.holder.symbol);
+    const passing =
+      gone !== undefined &&
+      moved.some((_, index) => {
+        const source = shownSource(nodeAt, current(), moved.slice(0, index));
+        return source !== null && gone(source);
+      });
     const name = overridePath(moved);
     const runs = own(textOverrides, key);
     // A longer key that names nothing stays one that names nothing (V122-K3).
