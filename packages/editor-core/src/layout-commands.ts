@@ -22,6 +22,7 @@ import {
   type CustomRules,
   type EditContext,
   type EditResult,
+  refusedSection,
 } from './edit-support.js';
 import { deepFreeze } from './freeze.js';
 import { rotatedBounds } from './geometry.js';
@@ -173,6 +174,8 @@ export function setLayout(
       }
     }
   }
+  const refused = refusedSection(document, command.ids);
+  if (refused !== null) return refused;
   const changed: NodeV8[] = [];
   for (const original of nodes) {
     let node = original;
@@ -220,6 +223,8 @@ export function removeAutoLayout(
 ): EditResult {
   const nodes = targets(document, command.ids, context);
   if ('ok' in nodes) return nodes;
+  const refused = refusedSection(document, command.ids);
+  if (refused !== null) return refused;
   const changed = nodes
     .filter((node) => autoLayoutOf(node) !== null)
     .map((node) => withoutAutoLayout(document, node));

@@ -21,6 +21,7 @@ import {
   type CustomRules,
   type EditContext,
   type EditResult,
+  misplacedSection,
 } from './edit-support.js';
 import { withRefs } from './component-properties.js';
 import { fillDraws, paintFill } from './fills.js';
@@ -398,6 +399,8 @@ export function outlineStrokes(
   const ids = uniqueIds(command.ids);
   if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');
   if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');
+  const misplaced = misplacedSection(document, ids);
+  if (misplaced !== null) return misplaced;
   const conversions: Conversion[] = [];
   let size = 0;
   for (const id of outlineTargets(document, ids)) {

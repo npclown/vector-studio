@@ -111,7 +111,15 @@ import {
 } from './snap.js';
 import { contentBox, hasInnerContentBox } from './content-box.js';
 import { freehandPath, freehandPreview, type PathData } from './freehand.js';
-import { childrenOf, documentTree, isAncestor, isContainer, scopeAbove, spaceOf } from './tree.js';
+import {
+  childrenOf,
+  documentTree,
+  isAncestor,
+  isContainer,
+  scopeAbove,
+  spaceOf,
+  isSection,
+} from './tree.js';
 import type {
   DocumentCommand,
   InputEvent,
@@ -1690,7 +1698,8 @@ export function createSelectTool(
       if (isLocked(document, target)) return false;
       return context.execute({ type: 'enterPathEdit', id: target }).ok;
     }
-    if (!isContainer(node)) return false;
+    // V174-E1: a section is no scope; the press has selected it.
+    if (!isContainer(node) || isSection(node)) return false;
     const next =
       node.type === 'boolean' && chain.length === 1
         ? sourceAt(document, target, point, context)
@@ -2090,7 +2099,8 @@ export function createSelectTool(
       hit !== null &&
       !event.modifiers.shift &&
       !selection.includes(hit) &&
-      selection.some((id) => isAncestor(tree, id, hit));
+      // V174-E1: a selected section does not hold the layers in it.
+      selection.some((id) => isAncestor(tree, id, hit) && !isSection(tree.node(id)));
     // The scope lies below a selected node: the drag leaves it.
     const session = context.query({ type: 'scope' });
     const exits =

@@ -175,7 +175,7 @@ function commands(
       { offset: 1, color: paint() },
     ],
   });
-  const place = () => (chance(0.3) ? { parent: id('frame', 'group', 'symbol') } : {});
+  const place = () => (chance(0.3) ? { parent: id('frame', 'group', 'symbol', 'section') } : {});
   const name = () => `Name ${whole(0, 1e6)}`;
   const entry = (table: 'colorStyles' | 'textStyles' | 'effectStyles' | 'gridStyles') =>
     pick<{ id: string }>(document()[table] ?? [])?.id ?? 'none';
@@ -324,7 +324,7 @@ function commands(
     ungroupNodes: () => ({ id: id('group', 'boolean', 'maskGroup', 'frame') }),
     moveNodes: () => ({
       ids: ids(),
-      ...{ parent: chance(0.3) ? page() : id('frame', 'group', 'symbol'), index: 0 },
+      ...{ parent: chance(0.3) ? page() : id('frame', 'group', 'symbol', 'section'), index: 0 },
     }),
     createSymbol: () => ({ ids: ids() }),
     createInstance: () => ({ symbol: id('symbol'), ...(chance(0.5) ? { frame: frame() } : {}) }),

@@ -36,6 +36,7 @@ import {
   documentTree,
   instanceClipViolation,
   instanceTreeViolation,
+  isSection,
   isolationViolation,
   spreadClipChange,
   nestedSymbolViolation,
@@ -234,6 +235,22 @@ export function nodeOf(document: DocumentV8, id: unknown): NodeV8 | undefined {
   return typeof id === 'string' && Object.hasOwn(document.nodes, id)
     ? document.nodes[id]
     : undefined;
+}
+
+/**
+ * V174-K3: `code` at `/ids/<n>` for the first section among `ids`, whose nodes exist, or null: a
+ * section cannot hold what the command would store.
+ */
+export function refusedSection(document: DocumentV8, ids: readonly string[]): Failure | null {
+  const at = ids.findIndex((id) => isSection(document.nodes[id]));
+  return at < 0 ? null : fail('editor.invalid-command', `/ids/${at}`);
+}
+
+/** V174-C4: the refusal of a command that would put one of `ids` where no section can be. */
+export function misplacedSection(document: DocumentV8, ids: readonly string[]): Failure | null {
+  return ids.some((id) => isSection(document.nodes[id]))
+    ? fail('editor.invalid-parent', '/ids')
+    : null;
 }
 
 export function inserted<T>(list: readonly T[], index: number, items: readonly T[]): T[] {

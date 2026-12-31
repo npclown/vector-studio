@@ -185,6 +185,7 @@ export class OutlineSceneReader {
         case 'frame':
         case 'symbol':
         case 'symbolSet':
+        case 'section':
           add(this.drawn(node, space).shape);
           this.walk(document, paintOrder(node, space.node), placed, space, items);
           break;

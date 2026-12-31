@@ -2,6 +2,8 @@
 
 Status: done 2026-12-25, Full tier. Visualization-track item [V-95](d9-visualization-track.md#status-index), the first of the ranked gap list of 2026-12-24, started under the user's request to keep starting new work. Figma's behaviour is the model, as the gap list describes it; it was not tried in Figma for this contract. The questions in section 4 take the recommended option (추천안 자동 채택 2026-12-24).
 
+Amended 2026-12-31 by [V-174](viz-v174-sections-contract.md), unit U1: the rule does not hold for a selected section, where a press on a layer selects and drags that layer (V174-E1).
+
 It amends the [M2 contract](mvp-m2-interaction-contract.md), sections 4.1, 4.3 and 5, and V93-D3 of the [V-93 contract](viz-v93-select-inner-contract.md) (a Ctrl-drag from a layer inside a selected node moves that node, D5): one press rule of the select tool in `editor-core`. `docs/requirements.md` says what is new. No change to the document, commands, keymap, renderer, other packages or dependencies.
 
 ## 1. What a user gets

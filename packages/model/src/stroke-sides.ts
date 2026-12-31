@@ -12,6 +12,7 @@ const BOX_TYPES: ReadonlySet<NodeV8['type']> = new Set([
   'frame',
   'symbol',
   'symbolSet',
+  'section',
 ]);
 
 /** The width of `stroke` on each side of a box: the side's own, else `width` (V167-S3). */
