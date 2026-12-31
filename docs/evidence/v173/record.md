@@ -32,4 +32,15 @@ The other suites of A10 were not repeated here after the merge. The base run of 
 
 The second review, of 0c22d6ce, found nothing blocking: two should-fix and five nits, all in the documents and applied there.
 
-NOT RUN here: headed Chrome and Edge, the browser's own list of an open menu, a real input method, and real keys of a person.
+## Main PC, 2026-12-31 09:55 to 10:55 KST, headed Chrome and Edge
+
+At 6628bbfa in a fresh clone: 1,118 runs, 1,116 passed, 2 skipped, 0 failed, none repeated. The numbers below are for each browser; both gave the same.
+
+| Suites | Criterion | Passed in each browser |
+| --- | --- | --- |
+| `v164-field-keys`, with `v173-panel-keys` | A1 to A7, and V-164 | 42 |
+| `v146-panel-layout` 14, `v162-theme` 122, `v110-star-tool` 1, `v122-component-properties` 2, `v170-corners` 12, `v171-exposed-preferred` 9, `v57-canvas-focus` 21, `v149-colour-picker` 40 (1 skipped: a screenshot test that needs `V149_SHOTS`), `v150-label-drag` 26, `v165-export-settings` 11, `v39-styles` 14, `v62-panel-names` 5, `v151-tidy-up` 10, `v153-selection-colours` 17, `v159-reorder-properties` 5, `v161-text` 23, `v69-font-list` 17, `v92-number-fields` 10, `v33-svg-import` 3, `m4-next-host` 5, `m8-next-host` 18 with the committed baseline, `v30-export` 131 | A10 | all |
+
+Differences from the committed setup: port 4196 (`v162`, `v110` and `m4` on their own), `--trace off`, and the geometry WASM copied from the main checkout. The PC was locked. No test used the system clipboard or sent keys outside the page.
+
+NOT RUN anywhere: the browser's own list of an open menu, a real input method, and real keys of a person. The last two are in the user's hand check.

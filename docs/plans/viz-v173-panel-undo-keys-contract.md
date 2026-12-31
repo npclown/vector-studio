@@ -82,3 +82,4 @@ Changed with the code: [V-164](viz-v164-field-keys-contract.md) section 5 (the l
 - 2026-12-31 (KST): contract review r2, READY for this text: two should-fix (more suites, when a held key's memory ends) and seven nits, all applied. The contract is adopted as recommended (추천안 자동 채택).
 - 2026-12-31 (KST): implemented as written. Results: [record](../evidence/v173/record.md).
 - 2026-12-31 (KST): review of the code and evidence at d282301a, ACCEPTED WITH FOLLOW-UPS: nothing blocking, two should-fix (the record) and eight nits, all applied. K1's sentence on a held slider now names the other controls too.
+- 2026-12-31 (KST): second review, of 0c22d6ce: nothing blocking, two should-fix and five nits in the documents, applied. Headed Chrome and Edge at 6628bbfa: 1,116 passed, 2 skipped, 0 failed.
