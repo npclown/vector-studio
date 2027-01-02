@@ -8,14 +8,14 @@ type Hook = Readonly<{ editor: Editor }>;
 type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
 
 const HEIGHT = 800;
-// V-108's Scale button, V-110's Star button and V-145's Hand button raised both boundaries by 30,
-// 40 and 40 px, to 1700 and 1600 px. Below 1100 px the toolbar's buttons are narrower (V110-U3), so it wraps about
-// where it did before them.
-const ONE_ROW = [1920, 1700, 1699, 1600];
-const TWO_ROWS = [1599, 1440, 1400, 1370, 1366, 1280, 1100, 1099, 1024];
-/** Here the toolbar wraps, at 930 and 900 px only with the Sides field. */
-const SIDES_ONLY = [930, 900];
-const WRAPPED = [...SIDES_ONLY, 768, 640];
+// V-108's Scale button, V-110's Star button, V-145's Hand button and V-174's Section button raised
+// both boundaries by 30, 40, 40 and 40 px, to 1740 and 1640 px. Below 1140 px the toolbar's buttons
+// are narrower (V110-U3, V174-P4).
+const ONE_ROW = [1920, 1740, 1739, 1640];
+const TWO_ROWS = [1639, 1600, 1440, 1400, 1370, 1366, 1280, 1140, 1139, 1100, 1099, 1024];
+/** Here the toolbar wraps, at 930 px only with the Sides field. */
+const SIDES_ONLY = [930];
+const WRAPPED = [...SIDES_ONLY, 900, 768, 640];
 
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: HEIGHT });
@@ -72,7 +72,7 @@ for (const width of [...ONE_ROW, ...TWO_ROWS, ...WRAPPED]) {
       await expect(page.getByTestId('polygon-sides')).toHaveCount(tool === 'tool-polygon' ? 1 : 0);
       const bar = await barOf(page);
       // File (3), tools, history, grouping, components, edit, booleans, image, view (3) and zoom.
-      expect(bar.controls.length).toBeGreaterThanOrEqual(tool === 'tool-polygon' ? 36 : 35);
+      expect(bar.controls.length).toBeGreaterThanOrEqual(tool === 'tool-polygon' ? 37 : 36);
       expect(
         bar.controls.filter((control) => !control.inside || !control.hit),
         `${tool}: covered or outside`,

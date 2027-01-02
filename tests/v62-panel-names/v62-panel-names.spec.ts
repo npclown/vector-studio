@@ -345,8 +345,9 @@ test('V62-A4 demo panels show for a selected star or with ?debug=1 only', async 
 test('V62-A5 every built-in tool button shows an icon', async ({ page }) => {
   await open(page, STUDIO);
   const tools = page.getByRole('group', { name: 'tool', exact: true }).getByRole('button');
-  // Ten tools and, since V-108, V-110 and V-145, the scale, star and hand tools.
-  await expect(tools).toHaveCount(13);
+  // Ten tools and, since V-108, V-110, V-145 and V-174, the scale, star, hand and
+  // section tools.
+  await expect(tools).toHaveCount(14);
   for (const button of await tools.all()) {
     await expect(button.locator('svg')).toHaveCount(1);
     await expect(button).toHaveText('');

@@ -216,7 +216,13 @@ describe('V96-A03 the row menu items (V96-M2)', () => {
         'context-rotate-right',
         'context-rotate-left',
       ],
-      ['context-group', 'context-frame-selection', 'context-ungroup', 'context-mask'],
+      [
+        'context-group',
+        'context-frame-selection',
+        'context-section-selection',
+        'context-ungroup',
+        'context-mask',
+      ],
       ['context-auto-layout-add'],
       ['context-visibility', 'context-lock'],
       [

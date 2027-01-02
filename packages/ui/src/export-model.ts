@@ -263,6 +263,20 @@ export function settingLayers(
   );
 }
 
+/** The visible frames of `page`, those in its visible sections at any depth too (V174-P5). */
+export function artboards(
+  { nodes, pages }: Pick<DocumentV8, 'nodes' | 'pages'>,
+  page: string,
+): string[] {
+  const framesIn = (ids: readonly string[]): string[] =>
+    ids.flatMap((id) => {
+      const node = nodes[id];
+      if (node?.visible !== true) return [];
+      return node.type === 'section' ? framesIn(node.children) : node.type === 'frame' ? [id] : [];
+    });
+  return framesIn(pages.find(({ id }) => id === page)?.children ?? []);
+}
+
 /** Whether a layer of `page` has export settings, a hidden one too (V165-P6). */
 export function pageHasSettings(
   { nodes, pages }: Pick<DocumentV8, 'nodes' | 'pages'>,

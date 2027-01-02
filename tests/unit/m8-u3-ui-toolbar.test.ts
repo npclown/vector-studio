@@ -74,6 +74,7 @@ describe('M8-A10 toolbar row 1: tools (M8-L1)', () => {
       'polygon',
       'line',
       'frame',
+      'section',
       'path',
       'pencil',
       'text',
@@ -87,9 +88,9 @@ describe('M8-A10 toolbar row 1: tools (M8-L1)', () => {
       'test.ui.draw',
     ]);
     expect(toolbarTools([])).toEqual(BUILT_IN_TOOLS);
-    // V108-U1: the M8 row has no room for the scale tool, nor for the hand (V145-T2).
+    // The M8 row has no room for the scale tool (V108-U1), the hand (V145-T2) or the section tool (V174-P4).
     expect(rowTools(editor().query({ type: 'extensions' }))).toEqual([
-      ...BUILT_IN_TOOLS.filter((tool) => tool !== 'scale' && tool !== 'hand'),
+      ...BUILT_IN_TOOLS.filter((tool) => !['scale', 'hand', 'section'].includes(tool)),
       'aaa.ext',
       'test.ui.alpha',
       'test.ui.draw',

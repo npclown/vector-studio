@@ -385,6 +385,7 @@ function TransformSection({
   run,
   binder,
   laidOut = false,
+  boxOnly = false,
 }: {
   document: DocumentV8;
   selection: readonly string[];
@@ -395,6 +396,8 @@ function TransformSection({
   binder: Binder;
   /** V-34 section 6: a selected node is placed by auto layout, so X and Y are read-only. */
   laidOut?: boolean;
+  /** V174-P3: only X, Y, W and H, for a selection with a section. */
+  boxOnly?: boolean;
 }) {
   // V-25 slice 9: X and Y, W and H, then the rotation, in a two-column grid (Figma), each with a
   // short visible label; values are the selection box's, editable for several nodes too.
@@ -404,14 +407,14 @@ function TransformSection({
   const key = JSON.stringify(selection);
   const [note, setNote] = useState({ selection: key, shown: false });
   if (note.selection !== key) setNote({ selection: key, shown: false });
-  const clip = clipSection(nodes);
+  const clip = boxOnly ? null : clipSection(nodes);
   const sized = nodes.every(takesSizeVariable);
   const ratio = aspectLockButton(nodes);
   const ratioLabel = t(ratio.pressed ? 'transform.unlockRatio' : 'transform.lockRatio');
   return (
     <Section legend={t('panel.transform')}>
       <div data-testid="transform-grid" style={GRID_STYLE}>
-        {TRANSFORM_FIELDS.map(({ key }) => {
+        {TRANSFORM_FIELDS.filter(({ key }) => !boxOnly || key !== 'rotation').map(({ key }) => {
           const label = t(`transform.${key}`);
           const field = (
             <label
@@ -460,35 +463,37 @@ function TransformSection({
             </Fragment>
           );
         })}
-        <div data-testid="flip-buttons" style={{ display: 'flex', gap: 2 }}>
-          <button
-            type="button"
-            data-testid="aspect-lock"
-            aria-pressed={ratio.pressed}
-            aria-label={ratioLabel}
-            title={ratioLabel}
-            style={FLIP_BUTTON}
-            onClick={() => void run(ratio.command)}
-          >
-            <Icon name={ratio.pressed ? 'lock' : 'unlock'} />
-          </button>
-          {flipActions(selection, keymap, messages).map(({ id, label, shortcut, command }) => (
+        {!boxOnly && (
+          <div data-testid="flip-buttons" style={{ display: 'flex', gap: 2 }}>
             <button
-              key={id}
               type="button"
-              data-testid={id}
-              aria-label={label}
-              title={withShortcut(label, shortcut)}
+              data-testid="aspect-lock"
+              aria-pressed={ratio.pressed}
+              aria-label={ratioLabel}
+              title={ratioLabel}
               style={FLIP_BUTTON}
-              onClick={() => {
-                const shown = run(command) && keepsDirection(document, selection);
-                setNote({ selection: key, shown });
-              }}
+              onClick={() => void run(ratio.command)}
             >
-              <Icon name={id} />
+              <Icon name={ratio.pressed ? 'lock' : 'unlock'} />
             </button>
-          ))}
-        </div>
+            {flipActions(selection, keymap, messages).map(({ id, label, shortcut, command }) => (
+              <button
+                key={id}
+                type="button"
+                data-testid={id}
+                aria-label={label}
+                title={withShortcut(label, shortcut)}
+                style={FLIP_BUTTON}
+                onClick={() => {
+                  const shown = run(command) && keepsDirection(document, selection);
+                  setNote({ selection: key, shown });
+                }}
+              >
+                <Icon name={id} />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {clip !== null && (
         <label style={{ display: 'block', marginTop: 6 }}>
@@ -2769,6 +2774,8 @@ function Sections({ appearance }: { appearance?: Appearance }) {
   const runAction = (action: Omit<PropertyAction, 'label'>) =>
     setLast({ selection: key, result: runPropertyAction(execute, action) });
   const parts = appearance?.parts;
+  // V174-P3: with a section selected, only what every selected layer has and no command refuses.
+  const section = nodes.some((node) => node.type === 'section');
   // V146-O3: after its part, and only for the selection it was made on.
   const errorOf = (part: AppearancePart) =>
     appearance !== undefined &&
@@ -2787,54 +2794,63 @@ function Sections({ appearance }: { appearance?: Appearance }) {
           run={run}
           binder={binder}
           laidOut={laidOut}
+          boxOnly={section}
         />
-        {parts?.radii}
-        {errorOf('radii')}
-        {appearance !== undefined && <ShapeSection />}
-        {endLayers(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
-        {constrained.length > 0 && (
-          <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
-        )}
-        {autoLayout !== null && (
-          <AutoLayoutSection
-            state={autoLayout}
-            keymap={keymap}
-            run={run}
-            binder={binder}
-            execute={execute}
-          />
-        )}
-        {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
-        {(resizing !== null || limits !== null) && (
-          <Section legend={t('panel.resizing')}>
-            {resizing !== null && <SizingSelects state={resizing} run={run} />}
-            {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
-          </Section>
+        {!section && (
+          <>
+            {parts?.radii}
+            {errorOf('radii')}
+            {appearance !== undefined && <ShapeSection />}
+            {endLayers(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
+            {constrained.length > 0 && (
+              <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
+            )}
+            {autoLayout !== null && (
+              <AutoLayoutSection
+                state={autoLayout}
+                keymap={keymap}
+                run={run}
+                binder={binder}
+                execute={execute}
+              />
+            )}
+            {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
+            {(resizing !== null || limits !== null) && (
+              <Section legend={t('panel.resizing')}>
+                {resizing !== null && <SizingSelects state={resizing} run={run} />}
+                {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
+              </Section>
+            )}
+          </>
         )}
         <Section legend={t('panel.layer')}>
           <NameRow nodes={nodes} run={run} binder={binder} />
-          {parts?.layer}
+          {!section && parts?.layer}
         </Section>
         {errorOf('layer')}
-        {modeRow !== null && <VariableModeSection row={modeRow} run={run} />}
-        <SymbolSection document={document} selection={selection} runAction={runAction} />
-        <VariantSections
-          document={document}
-          selection={selection}
-          focus={focus}
-          run={run}
-          runAction={runAction}
-        />
-        {texts.length > 0 && (
-          <TextSection
-            texts={texts}
-            editable={nodes.length === 1}
-            textEdit={textEdit}
-            run={run}
-            exitTextEdit={exitTextEdit}
-            document={document}
-            binder={binder}
-          />
+        {!section && (
+          <>
+            {modeRow !== null && <VariableModeSection row={modeRow} run={run} />}
+            <SymbolSection document={document} selection={selection} runAction={runAction} />
+            <VariantSections
+              document={document}
+              selection={selection}
+              focus={focus}
+              run={run}
+              runAction={runAction}
+            />
+            {texts.length > 0 && (
+              <TextSection
+                texts={texts}
+                editable={nodes.length === 1}
+                textEdit={textEdit}
+                run={run}
+                exitTextEdit={exitTextEdit}
+                document={document}
+                binder={binder}
+              />
+            )}
+          </>
         )}
         {parts !== undefined && (parts.fill !== null || parts.stroke !== null) && (
           <AppearanceLandmark>
@@ -2844,11 +2860,22 @@ function Sections({ appearance }: { appearance?: Appearance }) {
             {errorOf('stroke')}
           </AppearanceLandmark>
         )}
-        <SelectionColours selection={selection} tables={tables} run={run} />
-        <EffectsSection document={document} nodes={nodes} run={run} binder={binder} />
-        {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} binder={binder} />}
-        <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
-        <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
+        {!section && (
+          <>
+            <SelectionColours selection={selection} tables={tables} run={run} />
+            <EffectsSection document={document} nodes={nodes} run={run} binder={binder} />
+            {gridHolder !== null && (
+              <LayoutGridSection node={gridHolder} run={run} binder={binder} />
+            )}
+            <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
+            <PathSection
+              document={document}
+              selection={selection}
+              keymap={keymap}
+              bindRun={bindRun}
+            />
+          </>
+        )}
         {status !== '' && (
           <p
             data-testid="property-refusal"
