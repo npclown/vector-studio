@@ -415,20 +415,28 @@ describe('V168-A05 the kept outlines (K4)', () => {
       readFileSync(new URL('../fixtures/v168/zigzag.json', import.meta.url), 'utf8'),
     ) as { frame: { width: number; height: number }; path: typeof OPEN; dash: typeof DASH };
     const { frame, path } = fixture;
-    const median = (run: () => void) => {
-      const rounds = Array.from({ length: 5 }, () => {
-        forgetHeadedOutlines();
-        const start = performance.now();
-        run();
-        return performance.now() - start;
+    // V168-Q10: the two sides in turn, after WARM_UP rounds that are not counted, so that both are
+    // timed in optimized code and a burst of other work on the machine hits both.
+    const WARM_UP = 5;
+    const cold = (run: () => void) => {
+      forgetHeadedOutlines();
+      const start = performance.now();
+      run();
+      return performance.now() - start;
+    };
+    const medians = (count: number, pieces: () => void, united: () => void) => {
+      const rounds = Array.from({ length: WARM_UP + count }, () => [cold(pieces), cold(united)]);
+      const [a, b] = [0, 1].map((side) => {
+        const counted = rounds.slice(WARM_UP).map((round) => round[side]!);
+        return counted.sort((x, y) => x - y)[count >> 1]!;
       });
-      return rounds.sort((a, b) => a - b)[2]!;
+      return { pieces: a!, united: b! };
     };
     const times: Record<string, { pieces: number; united: number }> = {};
-    for (const [name, dash] of [
-      ['16 and 8', fixture.dash],
-      ['solid', null],
-      ['4 and 4', { pattern: [4, 4], phase: 0 }],
+    for (const [name, dash, count] of [
+      ['16 and 8', fixture.dash, 15],
+      ['solid', null, 5],
+      ['4 and 4', { pattern: [4, 4], phase: 0 }, 5],
     ] as const) {
       const stroke = sided(undefined, { width: 8, dash });
       const document = docOf({
@@ -445,11 +453,17 @@ describe('V168-A05 the kept outlines (K4)', () => {
         points: path.points.map((value, i) => value * (i % 2 === 0 ? frame.width : frame.height)),
       };
       expect(geometry(document).verbs.length).toBeGreaterThan(64);
-      times[name] = {
-        pieces: median(() => scene(document)),
-        united: median(() => expect(strokeOutline(source, stroke).ok).toBe(true)),
-      };
+      times[name] = medians(
+        count,
+        () => scene(document),
+        () => expect(strokeOutline(source, stroke).ok).toBe(true),
+      );
     }
+    const line = Object.entries(times).map(
+      ([name, { pieces, united }]) =>
+        `${name}: ${pieces.toFixed(1)} / ${united.toFixed(1)} ms (${(pieces / united).toFixed(3)})`,
+    );
+    console.log(`V168-A05 pieces / united, ${line.join(', ')}`);
     if (process.env.V168_TIMES !== undefined) {
       writeFileSync(process.env.V168_TIMES, JSON.stringify(times));
     }

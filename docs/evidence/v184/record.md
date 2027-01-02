@@ -27,11 +27,11 @@ The test timed five rounds of the pieces and then five of the united outline, af
 | Pieces | 26 | 15 | 16 | 15 | 14 | 12 |
 | United outline, after the pieces | 65 | 57 | 40 | 35 | 36 | 34 |
 
-So the third value of each five is taken while the code is still getting faster, at a different stage for each of the two. And a burst of other work on the machine that lasts as long as one block of five hits one side only.
+So the two medians are taken at different stages of the warm-up. In the middle values that shift is small (15/40 against 12/34). What reaches 0.5 is how much it varies from run to run (the first run alone of job 1: 21 and 37.5 ms, 0.56), and bursts of other work on the machine: one that lasts as long as a block of five hits one side only. Both contribute; how the three failures split between them is not known.
 
 No slowdown: `v168-scene.test.ts` at the commit of V-168 U1 (2415206c) and at main 8dd6c186, four runs of each in turn in the cloud container, gave 24.6 to 29.0 ms and 25.2 to 26.8 ms for the pieces, and 66.9 to 103.4 ms and 68.2 to 82.5 ms for the united outline.
 
-The probe (not committed to `main`) ran in [six Windows CI jobs](https://github.com/npclown/vector-studio/actions/runs/53280668412), in each three times alone and four times inside the whole unit suite. First it timed as the test did, then it made 30 rounds, each one of the pieces and one of the united outline. Ratio of the medians, bound 0.5:
+The probe (not committed to `main`) ran in [six Windows CI jobs](https://github.com/npclown/vector-studio/actions/runs/53280668412), in each three times alone and as four copies of the file inside one run of the whole unit suite, so those four are not independent. First it timed as the test did, then it made 30 rounds, each one of the pieces and one of the united outline. Ratio of the medians, bound 0.5:
 
 | Job | As the test did | Alternating, 15 rounds after 5 untimed ones |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ The probe (not committed to `main`) ran in [six Windows CI jobs](https://github.
 | 6, alone | 0.37, 0.36, 0.36 | 0.30, 0.31, 0.30 |
 | 6, suite | 0.44, 0.36, 0.36, 0.36 | 0.29, 0.29, 0.27, 0.30 |
 
-Two of 42 are over the bound in the old way, one of them alone on a quiet machine, and none in the new way. How many rounds are needed, over every place at which that many consecutive rounds can start in the 30, after the first five:
+Two of 42 are over the bound in the old way, one of them alone, and none in the new way. How many rounds are needed, over every place at which that many consecutive rounds can start in the 30, after the first five:
 
 | Rounds | Places | Over 0.5 | Over 0.45 | Highest |
 | ---: | ---: | ---: | ---: | ---: |
@@ -65,20 +65,22 @@ The test left out 20 passes and took the median of the next 40. The `baseline` r
 
 | Job | Passes 20 to 60 | Passes 100 to 200 |
 | --- | --- | --- |
-| 1, alone | 1.33, 1.25, 1.32 | 1.17, 1.15, 1.20 |
-| 1, suite | 0.97, 1.23, 1.11, 1.16 | 1.01, 1.19, 1.06, 1.15 |
-| 2, alone | 1.37, 1.14, 1.42 | 1.25, 1.09, 1.33 |
-| 2, suite | 1.27, 1.31, 1.02, 1.75 | 1.20, 1.28, 1.00, 1.46 |
-| 3, alone | 1.19, 1.20, 1.30 | 1.22, 1.12, 1.16 |
-| 3, suite | 1.18, 1.09, 1.22, 1.21 | 1.13, 1.14, 1.13, 1.16 |
-| 4, alone | 1.28, 1.34, 1.20 | 1.18, 1.20, 1.14 |
-| 4, suite | 1.17, 1.19, 1.20, 1.32 | 1.15, 1.11, 1.10, 1.15 |
-| 5, alone | 1.25, 1.30, 1.30 | 1.14, 1.17, 1.19 |
-| 5, suite | 1.24, 1.21, 1.26, 1.24 | 1.15, 1.15, 1.16, 1.17 |
-| 6, alone | 1.22, 1.18, 1.29 | 1.13, 1.13, 1.25 |
-| 6, suite | 1.28, 1.44, 1.26, 1.26 | 1.20, 1.28, 1.28, 1.19 |
+| 1, alone | 1.33, 1.25, 1.32 | 1.18, 1.15, 1.20 |
+| 1, suite | 0.97, 1.22, 1.11, 1.16 | 1.01, 1.19, 1.06, 1.15 |
+| 2, alone | 1.37, 1.13, 1.42 | 1.25, 1.09, 1.33 |
+| 2, suite | 1.28, 1.34, 1.02, 1.75 | 1.21, 1.28, 1.00, 1.46 |
+| 3, alone | 1.19, 1.23, 1.24 | 1.22, 1.12, 1.16 |
+| 3, suite | 1.18, 1.08, 1.22, 1.20 | 1.13, 1.15, 1.13, 1.16 |
+| 4, alone | 1.29, 1.34, 1.19 | 1.18, 1.20, 1.14 |
+| 4, suite | 1.16, 1.20, 1.19, 1.31 | 1.15, 1.11, 1.10, 1.15 |
+| 5, alone | 1.28, 1.30, 1.30 | 1.14, 1.17, 1.19 |
+| 5, suite | 1.24, 1.20, 1.26, 1.24 | 1.15, 1.15, 1.16, 1.17 |
+| 6, alone | 1.15, 1.18, 1.30 | 1.13, 1.13, 1.25 |
+| 6, suite | 1.29, 1.44, 1.26, 1.26 | 1.20, 1.28, 1.28, 1.19 |
 
-The highest was 1.75 before, in the suite, where the test only logs, and 1.46 now; alone, as the recorded command runs it, 1.42 and 1.33.
+The highest was 1.75 before, in the suite, where the test only logs, and 1.46 now; alone, as the recorded command runs it, 1.42 and 1.33. Medians are the upper of the two middle values, as in the test. The logs of 103 CI runs hold the old ratio from inside the suite: 0.93 to 1.48, middle 1.20.
+
+No run alone was over 1.5 here, so that the warm-up is the cause on the main PC is inferred, not seen; its highest old value there was 1.60.
 
 ## Seen on the way
 
