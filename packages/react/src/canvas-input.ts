@@ -26,6 +26,7 @@ import type { BeforeInputLike, TextInputHost } from './text-input.js';
 // Ctrl or Cmd+Shift+K opens the Place image picker from the keydown, outside the editor keymap.
 // V-44 (drag focus-loss contract): a press outlives a blur and a lost pointer capture; the window's
 // pointer listeners capture the pointer again and end a press whose release was missed.
+// V-180: a press clears the page's text selection, which the browser would drag instead (V44-I7).
 // V-103 (pinch contract): two touches on the canvas pan and zoom the view; they are no press.
 
 /** Pixels per line for a wheel event in line mode (M2-I1). */
@@ -45,6 +46,9 @@ export type CanvasLike = Readonly<{
   clientTop: number;
 }>;
 
+/** The page's `Selection`, as a press reads it (V44-I7). */
+type PageSelectionLike = Readonly<{ isCollapsed: boolean; removeAllRanges(): void }>;
+
 export type PointerLike = ModifierKeys &
   Readonly<{
     button: number;
@@ -59,6 +63,8 @@ export type PointerLike = ModifierKeys &
       Readonly<{
         setPointerCapture(id: number): void;
         focus(options?: Readonly<{ preventScroll?: boolean }>): void;
+        /** The page the canvas is in (V44-I7); absent in older fakes. */
+        ownerDocument?: Readonly<{ getSelection(): PageSelectionLike | null }>;
       }>;
     preventDefault(): void;
   }>;
@@ -290,6 +296,11 @@ export class CanvasInput {
     if (this.text === null || !this.text.active) {
       event.currentTarget.focus({ preventScroll: true });
     }
+    // V44-I7: selected page text that spans the canvas (Ctrl+A on a panel's control, say) would
+    // make the browser drag that text from here and cancel the press. The selection of a text
+    // field, the textarea's included, is collapsed here and stays.
+    const selected = event.currentTarget.ownerDocument?.getSelection();
+    if (selected?.isCollapsed === false) selected.removeAllRanges();
     const last = this.lastOf(event);
     if (this.press === null) {
       this.press = {

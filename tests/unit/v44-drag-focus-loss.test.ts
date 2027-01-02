@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createCounterIdSource,
   createEditor,
@@ -472,5 +472,32 @@ describe('V44-A4 other pointers and listeners', () => {
     expect(pointers.every((entry) => entry.capture)).toBe(true);
     s.cleanup();
     expect(s.view.listeners).toEqual([]);
+  });
+});
+
+describe('V44-I7 selected page text', () => {
+  const press = (button: number, isCollapsed: boolean) => {
+    const s = setup();
+    const removeAllRanges = vi.fn();
+    const currentTarget = {
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+      clientLeft: 0,
+      clientTop: 0,
+      setPointerCapture: () => undefined,
+      focus: () => undefined,
+      ownerDocument: { getSelection: () => ({ isCollapsed, removeAllRanges }) },
+    };
+    const event = { ...NO_KEYS, button, clientX: 50, clientY: 50, pointerId: 1 };
+    s.input.pointerDown({ ...event, currentTarget, preventDefault: () => undefined });
+    return removeAllRanges.mock.calls.length;
+  };
+
+  it('a press clears it, and leaves a collapsed selection, as a text field has, alone', () => {
+    expect(press(0, false)).toBe(1);
+    expect(press(0, true)).toBe(0);
+  });
+
+  it('a right press, which opens the menu, leaves it', () => {
+    expect(press(2, false)).toBe(0);
   });
 });
