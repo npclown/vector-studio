@@ -59,9 +59,8 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 
 ### Each rule taken out
 
-70 faults were put into the code of sections 3 to 7 one at a time, each in a copy of the repository, and the tests of V-175, V-129 and E41 were run against it. 66 make a test fail. Three gaps found on the way got tests (the isolation levels inside a boolean, a custom node without an outline as donor and in `canCombine`), and so did two from the reviews (a flat result, a flat boolean as donor). The four that no test shows change no result:
+70 faults were put into the code of sections 3 to 7 one at a time, each in a copy of the repository, and the tests of V-175, V-129 and E41 were run against it. 67 make a test fail. The runs went along with the last changes, so they are of several revisions; the faults in what changed were put in again. Four gaps found on the way got tests (the isolation levels inside a boolean, the dashes of a stroke without a width, a custom node without an outline as donor and in `canCombine`), and so did two from the reviews (a flat result, a flat boolean as donor). The three that no test shows make no difference to see:
 
-- `lineRegion` without its filter of strokes that draw: the region of a stroke of width 0 is empty anyway.
-- `union` computing the union of a single clean shape instead of keeping it: the same area, one engine call more.
+- `union` computing the union of a single clean shape instead of keeping it: the same area, with contours that can differ in rounding, and one engine call more.
 - `sourceAt` stopping at the first hit instead of looking for one in the boolean: the topmost hit at a double-click that enters a boolean is in it.
 - `booleanContainer` keeping the paint bindings of a line donor: a line has no `fill` binding, and the draft drops `stroke` and `strokeWidth` from a node without a stroke.

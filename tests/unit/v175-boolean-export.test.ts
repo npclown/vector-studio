@@ -129,11 +129,23 @@ describe('V175-A02 the state an editor names', () => {
       sourcesDocument({
         direct: bool({ r: box(0, 0, 20, 20), l: many }, wide),
         deep: bool({ q: box(0, 0, 20, 20), g: group(box(0, 0, 9000, 0), { m: many }) }, wide),
+        // Dashes of a stroke that draws nothing are no reason.
+        bare: bool(
+          {
+            b: box(0, 0, 20, 20),
+            n: {
+              ...many,
+              stroke: stroke(0, { dash: { pattern: [1, 1], phase: 0 } }),
+              moreStrokes: [stroke(4)],
+            },
+          },
+          wide,
+        ),
         fine: bool({ s: box(0, 0, 20, 20), k: line(box(0, 0, 9000, 0)) }, wide),
       }),
     );
-    const states = ['direct', 'deep', 'fine'].map((id) => editor.booleanState(id));
-    expect(states).toEqual(['too-large', 'too-large', 'ok']);
+    const states = ['direct', 'deep', 'bare', 'fine'].map((id) => editor.booleanState(id));
+    expect(states).toEqual(['too-large', 'too-large', 'ok', 'ok']);
   });
 });
 
