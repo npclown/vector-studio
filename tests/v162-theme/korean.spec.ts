@@ -109,17 +109,18 @@ test('V162-A03 a long Korean file name stays inside the dialog', async ({ page }
 
 test('V162-A03 the Korean top bar keeps its heights', async ({ page }) => {
   await open(page, KO);
-  // V46-A02's widths and heights; at 930 and 900 px the toolbar wraps with the Sides field alone.
+  // V46-A02's widths and heights; at 930 px the toolbar wraps with the Sides field alone.
   for (const [width, height, sides] of [
     [1920, 44, 44],
-    [1700, 44, 44],
-    [1600, 44, 44],
-    [1599, 64, 64],
+    [1740, 44, 44],
+    [1640, 44, 44],
+    [1639, 64, 64],
     [1280, 64, 64],
+    [1140, 64, 64],
     [1100, 64, 64],
     [1024, 64, 64],
     [930, 64, 98],
-    [900, 64, 98],
+    [900, 98, 98],
     [768, 98, 98],
     [640, 98, 98],
   ] as const) {

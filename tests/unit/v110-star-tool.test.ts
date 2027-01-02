@@ -277,6 +277,7 @@ describe('V110-A03 the toolbar button and the command search entry', () => {
       'star',
       'line',
       'frame',
+      'section',
       'path',
       'pencil',
       'text',

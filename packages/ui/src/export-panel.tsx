@@ -14,6 +14,7 @@ import {
 } from '@vector-studio/react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  artboards,
   batchButtonLabel,
   batchFileNames,
   batchName,
@@ -266,10 +267,8 @@ function ExportFields() {
   );
   /** V72-B1: the visible targets of a batch, in document or selection order. */
   const targets = (document: DocumentV8, page: string): readonly string[] => {
-    const nodes = document.nodes;
-    if (selection.length > 0) return selection.filter((id) => nodes[id]?.visible === true);
-    const children = document.pages.find(({ id }) => id === page)?.children ?? [];
-    return children.filter((id) => nodes[id]?.type === 'frame' && nodes[id].visible);
+    if (selection.length === 0) return artboards(document, page);
+    return selection.filter((id) => document.nodes[id]?.visible === true);
   };
   const targetCount = useEditorSelector(
     (snapshot) => targets(snapshot.document, snapshot.activePage).length,

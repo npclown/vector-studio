@@ -9,7 +9,7 @@ import type {
 import { flattenAction } from './boolean-model.js';
 import { clipboardChord } from './context-menu-model.js';
 import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
-import { layerCommandsEnabled } from './layer-command-model.js';
+import { layerCommandsEnabled, wrapsInSection } from './layer-command-model.js';
 import { EN_MESSAGES, formatMessage, nameOf, type MessageKey, type Messages } from './messages.js';
 import { SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
 import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
@@ -128,6 +128,19 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'stepTextSize',
 ]);
 
+/** V174-P1: the actions whose command refuses a selection that holds a section. */
+const REFUSES_SECTIONS: ReadonlySet<string> = new Set([
+  'group',
+  'frameSelection',
+  'maskGroup',
+  'boolean',
+  'outlineStroke',
+  'addAutoLayout',
+  'removeAutoLayout',
+]);
+const holdsSection = ({ document, selection }: CommandSearchInput): boolean =>
+  selection.some((id) => document.nodes[id]?.type === 'section');
+
 // V106-U2: the menu's "Select same ..." items come after the last searched name of Selection.
 const LAST_SELECTION = NAMED_ACTIONS.filter(
   ({ title, action }) => title === 'shortcuts.selection' && !NOT_SEARCHED.has(action),
@@ -139,6 +152,7 @@ const NO_PATH_COMMANDS: PathCommands = { cut: false, join: false };
 
 function disabled(input: CommandSearchInput, action: string, path: PathCommands): boolean {
   if (NEEDS_SELECTION.has(action) && input.selection.length === 0) return true;
+  if (REFUSES_SECTIONS.has(action) && holdsSection(input)) return true;
   switch (action) {
     case 'undo':
       return input.history.undoDepth === 0;
@@ -165,6 +179,11 @@ function disabled(input: CommandSearchInput, action: string, path: PathCommands)
       return !layerCommandsEnabled(input).fit;
     case 'goToMainComponent':
       return !layerCommandsEnabled(input).goToMain;
+    // V174-K3: the action leaves the sections of the selection out.
+    case 'flip':
+      return input.selection.every((id) => input.document.nodes[id]?.type === 'section');
+    case 'sectionSelection':
+      return !wrapsInSection(input.document, input.selection);
     default:
       return false;
   }
@@ -309,7 +328,7 @@ export function commandEntries(
         nameOf(EN_MESSAGES, 'action', button.testId),
       ),
       shortcut: actionShortcut(button.testId, keymap),
-      disabled: button.disabled,
+      disabled: button.disabled || holdsSection(input),
       run: (execute) => runAction(execute, button),
     });
   }

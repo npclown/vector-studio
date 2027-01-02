@@ -23,6 +23,7 @@ export const BUILT_IN_TOOLS: readonly ToolName[] = Object.freeze([
   'polygon',
   'line',
   'frame',
+  'section',
   'path',
   'pencil',
   'text',
@@ -34,12 +35,15 @@ export function toolbarTools(extensions: readonly ExtensionSummary[]): readonly 
   return [...BUILT_IN_TOOLS, ...extensions.flatMap((extension) => extension.tools)];
 }
 
+const NOT_IN_ROW: ReadonlySet<ToolId> = new Set<ToolName>(['scale', 'hand', 'section']);
+
 /**
- * The tools of the M8 row 1: `toolbarTools` without `scale` (V108-U1) and `hand` (V145-T2), since the row has
- * no room for another built-in tool (see `rowToolLabel`). The studio toolbar lists every tool.
+ * The tools of the M8 row 1: `toolbarTools` without `scale` (V108-U1), `hand` (V145-T2) and
+ * `section` (V174-P4), since the row has no room for another built-in tool (see `rowToolLabel`). The
+ * studio toolbar lists every tool.
  */
 export function rowTools(extensions: readonly ExtensionSummary[]): readonly ToolId[] {
-  return toolbarTools(extensions).filter((tool) => tool !== 'scale' && tool !== 'hand');
+  return toolbarTools(extensions).filter((tool) => !NOT_IN_ROW.has(tool));
 }
 
 /**

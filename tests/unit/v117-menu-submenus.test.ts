@@ -76,7 +76,13 @@ describe('V117-A01 the flat menu folds into submenus', () => {
     expect(ids(shown)).toEqual([
       ['context-copy', 'context-cut', 'context-paste', 'context-duplicate', 'context-delete'],
       ['context-sub-copy-paste-as', 'context-sub-arrange', 'context-sub-path'],
-      ['context-group', 'context-frame-selection', 'context-ungroup', 'context-mask'],
+      [
+        'context-group',
+        'context-frame-selection',
+        'context-section-selection',
+        'context-ungroup',
+        'context-mask',
+      ],
       ['context-auto-layout-add'],
       ['context-visibility', 'context-lock'],
       ['context-sub-component'],
@@ -139,7 +145,7 @@ describe('V117-A01 the flat menu folds into submenus', () => {
         'context-sub-path',
       ],
     ]);
-    expect(shown.flat().length).toBeLessThanOrEqual(18);
+    expect(shown.flat().length).toBeLessThanOrEqual(19);
   });
 
   it('disables a submenu item only when every item under it is disabled', () => {
@@ -186,7 +192,7 @@ describe('V117-A02 the markup of the menu', () => {
     expect(html).toContain('Copy/Paste as');
     expect(html).not.toContain('context-front');
     expect(html).not.toContain('vs-submenu');
-    expect(html.match(/role="menuitem"/gu)).toHaveLength(17);
+    expect(html.match(/role="menuitem"/gu)).toHaveLength(18);
     // A plain item carries no popup attributes.
     expect(html).toMatch(/data-testid="context-copy" tabindex="-1"><span>Copy</u);
   });

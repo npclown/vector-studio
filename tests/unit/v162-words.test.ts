@@ -416,10 +416,10 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     // names of the menus themselves are in the components above.
     expect([...read].filter((label) => !Object.hasOwn(EN_MESSAGES, label))).toEqual([]);
     const words = Object.keys(EN_MESSAGES).filter((key) => key.startsWith('menu.'));
-    // The menus show `menu.sectionSelection` from V-174 U3 on and the two path commands from V-177
-    // U3 on; until then the shortcut list and the command search do.
+    // The menus show the two path commands from V-177 U3 on; until then the shortcut list and the
+    // command search do.
     expect(words.filter((key) => !read.has(key))).toEqual([
-      ...['menu.canvas', 'menu.layer', 'menu.joinPaths', 'menu.cutPath', 'menu.sectionSelection'],
+      ...['menu.canvas', 'menu.layer', 'menu.joinPaths', 'menu.cutPath'],
     ]);
   });
 
@@ -432,7 +432,15 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     for (const type of ['rectangle', 'ellipse', 'line', 'path', 'text', 'frame', 'group']) {
       expect(kind(type), type).toBe(MARK);
     }
-    for (const type of ['maskGroup', 'boolean', 'symbol', 'symbolSet', 'instance', 'custom']) {
+    for (const type of [
+      'maskGroup',
+      'boolean',
+      'symbol',
+      'symbolSet',
+      'instance',
+      'custom',
+      'section',
+    ]) {
       expect(kind(type), type).toBe(MARK);
     }
     expect(kind('custom', { customType: 'ext.star' })).toBe(MARK);
