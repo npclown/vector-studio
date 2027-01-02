@@ -1,6 +1,6 @@
 # V-179 autosave cost (measurement, 2027-01-02, main 7329d5b)
 
-Not a performance claim: cloud container (Xeon 2.1 GHz, 4 cores), headless Chrome for Testing 159, production build, no WebGPU drawing, 5 saves per case, medians. Photos are generated 12 MP JPEGs of 3.4 MB. "Korean" means that the document holds one text layer with Hangul. Script: [measure-autosave.mjs.txt](measure-autosave.mjs.txt), kept as text as it was run (U2 of V-179 commits a linted copy).
+Not a performance claim: cloud container (Xeon 2.1 GHz, 4 cores), headless Chrome for Testing 159, production build, no WebGPU drawing, 5 saves per case, medians. Photos are generated 12 MP JPEGs of 3.4 MB. "Korean" means that the document holds one text layer with Hangul. Script: [measure-autosave.mjs.txt](measure-autosave.mjs.txt), kept as text as it was run (its linted successor is [measure-saves.mjs](measure-saves.mjs); results after the change are in the [record](record.md)).
 
 | Document | Text, Mi chars | Page blocked per save, ms | Edit-to-stored work, ms | Disk written per save, MiB |
 | --- | --- | --- | --- | --- |

@@ -217,6 +217,11 @@ export function persistQuery(
   return { persist, fixtureIgnored: persist && params.get('fixture') !== null };
 }
 
+/** V179-H3: `?images=inline` stores files whole again, for going back to an earlier build. */
+export function inlineImages(search: string): boolean {
+  return new URLSearchParams(search).get('images') === 'inline';
+}
+
 export type PersistenceOptions = {
   /** The IndexedDB factory; tests inject a fake. Absent, the adapter reads `globalThis.indexedDB`. */
   indexedDB?: IDBFactory;
@@ -229,6 +234,11 @@ export type PersistenceOptions = {
   baseDocument?: PersistenceEnvelope['document'];
   /** V43-S1; default true. The bench turns it off, so its writes keep the measured M5 path. */
   detectConflicts?: boolean;
+  /**
+   * V179-H1: whether images are stored apart from their document; default true. Without it a
+   * restored entry that has them apart is stored whole again at once (V179-H3).
+   */
+  splitImages?: boolean;
   onStatus?: (status: PersistStatus) => void;
   /** E26-U1b: the bench's write-start hook wraps the opened store (`?bench=1` only). */
   wrapStore?: (store: DocumentStore) => DocumentStore;
@@ -281,6 +291,7 @@ export function attachPersistence(
   editor: Editor,
   options: PersistenceOptions = {},
 ): PersistenceSession {
+  const { detectConflicts = true, splitImages = true } = options;
   const committed = (): PersistenceEnvelope['document'] =>
     editor.query({ type: 'committedDocument' });
   const baseDocument = options.baseDocument ?? committed();
@@ -295,6 +306,8 @@ export function attachPersistence(
   let choosing = false;
   // V121-H4: set once a write, a clear or a read met a newer version's entry.
   let detached = false;
+  // V179-H3: the restored entry has its images apart and is not stored whole yet.
+  let movingBack = false;
   let current: PersistStatus = { state: 'restoring' };
 
   const report = (status: PersistStatus): void => {
@@ -319,6 +332,7 @@ export function attachPersistence(
   ): void => {
     detach();
     writing = null;
+    movingBack = false;
     failed(stage, result);
   };
 
@@ -332,6 +346,7 @@ export function attachPersistence(
     if (result.ok && writing !== null) baseline = writing;
     writing = null;
     if (result.ok) {
+      movingBack = false;
       saved += 1;
       report({ state: 'saved', count: saved });
     } else failed('write', result);
@@ -371,6 +386,16 @@ export function attachPersistence(
     attach(target, edited());
   };
 
+  /** The entry `read` answered is on screen. */
+  const settleWith = (target: DocumentStore, read: ReadResult): void => {
+    baseline = committed();
+    report({ state: 'restored' });
+    movingBack = !splitImages && read.ok && read.split === true;
+    // V179-H3: the restore is over once the entry is whole again, so this follows at once.
+    if (movingBack) report({ state: 'restoring' });
+    attach(target, movingBack);
+  };
+
   /** V66-H5: the caller has done the open, the read and the load. */
   const adopt = ({ open, read }: OpenedStore): void => {
     if (!open.ok) {
@@ -382,9 +407,7 @@ export function attachPersistence(
       settleWithout(store, read ?? { ok: true, envelope: null });
       return;
     }
-    baseline = committed();
-    report({ state: 'restored' });
-    attach(store, false);
+    settleWith(store, read);
   };
 
   const place = {
@@ -392,7 +415,6 @@ export function attachPersistence(
     databaseName: options.databaseName ?? PERSIST_DATABASE_NAME,
     ...(options.key === undefined ? {} : { key: options.key }),
   };
-  const detectConflicts = options.detectConflicts ?? true;
 
   /** V158-H9: whether the file has named versions; true also when they cannot be listed. */
   const hasVersions = async (): Promise<boolean> => {
@@ -428,7 +450,7 @@ export function attachPersistence(
 
   const start = async (): Promise<void> => {
     report({ state: 'restoring' });
-    const opened = await openDocumentStore({ ...place, detectConflicts });
+    const opened = await openDocumentStore({ ...place, detectConflicts, splitImages });
     if (disposed) {
       if (opened.ok) opened.store.close();
       return;
@@ -454,9 +476,7 @@ export function attachPersistence(
       failed('restore', loaded);
       return;
     }
-    baseline = committed();
-    report({ state: 'restored' });
-    attach(store, false);
+    settleWith(store, read);
   };
 
   // A throw from the adapter or the editor ends the restore as a failure, never as an unhandled
@@ -477,6 +497,7 @@ export function attachPersistence(
     unsaved(): boolean {
       const document = committed();
       return (
+        movingBack ||
         document !== baseline ||
         (writing !== null && writing !== document) ||
         editor.query({ type: 'document' }) !== document

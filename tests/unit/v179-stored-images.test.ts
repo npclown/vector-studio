@@ -729,6 +729,34 @@ describe('V179-A06 a store without the option, and the clears (P2, P5, P6)', () 
     }
   });
 
+  it('without the conflict check, skips an equal text once a read has ended', async () => {
+    for (const fails of [false, true]) {
+      const page = await splitFile();
+      const store = await page.open({ splitImages: true });
+      expect(await store.write(page.held)).toEqual(WRITTEN);
+      if (fails) {
+        const { get } = methods;
+        vi.spyOn(methods, 'get').mockImplementation(function (this: IDBObjectStore, key) {
+          const request = get.call(this, key);
+          if (Array.isArray(key)) {
+            (this.transaction as unknown as { _abort(name: string): void })._abort('AbortError');
+          }
+          return request;
+        });
+      }
+      expect((await store.read()).ok).toBe(!fails);
+      vi.restoreAllMocks();
+      expect(await store.write(page.held)).toEqual(UNCHANGED);
+    }
+    // A store without the option has no such state, so a read under way changes nothing.
+    const page = await browser();
+    const store = await page.open({});
+    expect(await store.write(withImages([a]))).toEqual(WRITTEN);
+    const reading = store.read();
+    expect(await store.write(withImages([a]))).toEqual(UNCHANGED);
+    expect((await reading).ok).toBe(true);
+  });
+
   it('while unsure, takes an entry equal to its text for the known one', async () => {
     const page = await splitFile();
     const broken = '{"envelopeVersion":1}';
