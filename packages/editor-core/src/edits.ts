@@ -95,6 +95,7 @@ import { flattenNodes } from './flatten-command.js';
 import { outlineStrokes } from './outline-command.js';
 import { convertToPath, setNodeShape } from './shape-command.js';
 import { commandShape, shapePath } from './shape-recipe.js';
+import { joinPaths } from './join-command.js';
 import { simplifyPaths } from './simplify-command.js';
 import type { BooleanResults } from './boolean-result.js';
 import { commandExpansions, expansionFailure, type ExpansionCache } from './expansion.js';
@@ -126,8 +127,11 @@ import {
   rotatedBounds,
 } from './geometry.js';
 import {
+  bendPathSegment,
   closePathSubpath,
+  cutPathAnchors,
   insertPathAnchor,
+  joinPathEnds,
   movePathAnchors,
   openPathSubpath,
   removePathAnchors,
@@ -864,6 +868,14 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return closePathSubpath(document, command, context, finish);
     case 'openPathSubpath':
       return openPathSubpath(document, command, context, finish);
+    case 'bendPathSegment':
+      return bendPathSegment(document, command, context, finish);
+    case 'cutPathAnchors':
+      return cutPathAnchors(document, command, context, finish);
+    case 'joinPathEnds':
+      return joinPathEnds(document, command, context, finish);
+    case 'joinPaths':
+      return joinPaths(document, command, context, finish);
     case 'addPage': {
       if (command.name !== undefined && typeof command.name !== 'string') {
         return fail('editor.invalid-command', '/name');

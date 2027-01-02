@@ -91,12 +91,18 @@ export {
 export {
   ENVELOPE_ERROR_CODES,
   ENVELOPE_VERSION,
+  isSplitEnvelopeText,
   newerFormat,
+  openSplitEnvelope,
   parseEnvelope,
   serializeEnvelope,
+  serializeSplitEnvelope,
+  SPLIT_ENVELOPE_VERSION,
   type EnvelopeErrorCode,
   type EnvelopeResult,
+  type OpenedSplitEnvelope,
   type PersistenceEnvelope,
+  type SplitEnvelope,
 } from './envelope.js';
 export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-scan.js';
 export { serializeDocument } from './serialize.js';

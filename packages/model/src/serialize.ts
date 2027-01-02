@@ -563,12 +563,13 @@ function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6 | SectionNodeV6)
 export function orderedDocument(
   document: DocumentV8,
   rules: readonly RevisionRule[] = REVISION_RULES,
+  // V179-S2: the split text passes the revision of the document with its images.
+  revision = requiredRevision(document, rules),
 ): Ordered {
   const images = document.images;
-  // V121-F2: written only when a reader of revision 1 would not do.
-  const revision = requiredRevision(document, rules);
   return {
     schemaVersion: document.schemaVersion,
+    // V121-F2: written only when a reader of revision 1 would not do.
     ...(revision > 1 ? { formatRevision: revision } : {}),
     id: document.id,
     ...(document.colorStyles === undefined

@@ -1190,6 +1190,34 @@ export type DocumentCommand =
    * open subpath starts at the anchor after it.
    */
   | Readonly<{ type: 'openPathSubpath'; id: string; subpath: number; segment?: number }>
+  /**
+   * V-177 contract, V177-C1: curves segment `segment` so that its point at `0 < t < 1` moves by the
+   * page vector `(dx, dy)` while its two end anchors stay; a line becomes a cubic. Relative (S1).
+   */
+  | Readonly<{
+      type: 'bendPathSegment';
+      id: string;
+      subpath: number;
+      segment: number;
+      t: number;
+      dx: number;
+      dy: number;
+    }>
+  /**
+   * V-177 contract, V177-C2: opens a closed subpath at a listed anchor and splits an open one at
+   * its listed inner anchors; the pieces stay subpaths of the same path. Relative (S1).
+   */
+  | Readonly<{ type: 'cutPathAnchors'; id: string; anchors: readonly PathAnchorRef[] }>
+  /**
+   * V-177 contract, V177-C3: connects two ends of open subpaths with a straight segment, or makes
+   * them one anchor when they are at the same place; two ends of one subpath close it. Relative (S1).
+   */
+  | Readonly<{ type: 'joinPathEnds'; id: string; a: PathAnchorRef; b: PathAnchorRef }>
+  /**
+   * V-177 contract, V177-C4: puts the subpaths of two sibling paths into the lower one, joined at
+   * their nearest ends, and removes the upper one. Returns the lower one, which is selected.
+   */
+  | Readonly<{ type: 'joinPaths'; ids: readonly [string, string] }>
   // Text commands (MVP M6a contract, section 6.1). Offsets are UTF-16 units into the node text
   // and may not split a surrogate pair; a command on a node in an auto mode refits its auto
   // dimensions with the growth anchor (section 6.2) and needs the editor's `textLayout` port.

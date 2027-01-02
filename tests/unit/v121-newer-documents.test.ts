@@ -75,7 +75,7 @@ function newerDocumentText(shapes = 1): string {
 }
 /** An envelope text of a later envelope version, with a key unknown here. */
 function newerEnvelopeText(shapes = 1): string {
-  return `${JSON.stringify({ ...json(drawn(shapes).text), envelopeVersion: 2, camera: {} }, null, 2)}\n`;
+  return `${JSON.stringify({ ...json(drawn(shapes).text), envelopeVersion: 3, camera: {} }, null, 2)}\n`;
 }
 const NEWER = [
   ['a later format revision', newerDocumentText, NEWER_DOCUMENT],

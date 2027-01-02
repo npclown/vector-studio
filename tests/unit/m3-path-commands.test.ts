@@ -28,6 +28,7 @@ import {
   rotate,
 } from '../../packages/editor-core/src/geometry.js';
 import {
+  endsOf,
   handlesOf,
   inSegment,
   isMirrored,
@@ -1947,7 +1948,47 @@ function randomCommand(random: () => number, document: DocumentV8, id: string): 
   );
 }
 
-describe('M3-A07 grammar and history under seeded path commands', () => {
+/**
+ * V177-A05 (docs/plans/viz-v177-path-bend-cut-join-contract.md): a bend, cut or join in two of five
+ * steps, a command of M3 otherwise or where the model has no target for it.
+ */
+function randomWithV177(random: () => number, document: DocumentV8, id: string): DocumentCommand {
+  const model = readAnchorModel(stored(document, id).path);
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
+  const count = model.reduce((sum, sub) => sum + sub.anchors.length, 0);
+  const roll = random();
+  if (roll < 0.15) {
+    const segments = model.flatMap((sub, subpath) =>
+      sub.segments.map((_, segment) => ({ subpath, segment })),
+    );
+    if (segments.length > 0) {
+      const t = pick([0.1, 0.5, 0.9, 0.01 + 0.98 * random()]);
+      const [dx, dy] = [pick([0, 1, -7, 0.1, 40]), pick([0, -1, 2.5, 13.25])];
+      return { type: 'bendPathSegment', id, ...pick(segments), t, dx, dy };
+    }
+  } else if (roll < 0.25 && count < 40) {
+    const subpath = Math.floor(random() * model.length);
+    const anchors = model[subpath]!.anchors.flatMap((_, anchor) =>
+      random() < 0.4 ? [{ subpath, anchor }] : [],
+    );
+    if (anchors.length > 0) return { type: 'cutPathAnchors', id, anchors };
+  } else if (roll < 0.4) {
+    const ends = model.flatMap((sub, subpath) =>
+      endsOf(sub).map((anchor) => ({ subpath, anchor })),
+    );
+    if (ends.length > 1) {
+      const a = pick(ends);
+      const b = pick(ends.filter((end) => end !== a));
+      return { type: 'joinPathEnds', id, a, b };
+    }
+  }
+  return randomCommand(random, document, id);
+}
+
+describe.each([
+  ['M3-A07', randomCommand, []],
+  ['V177-A05', randomWithV177, ['bendPathSegment', 'cutPathAnchors', 'joinPathEnds']],
+] as const)('%s grammar and history under seeded path commands', (_, draw, added) => {
   const shapes = ['open', 'closed', 'tri', 'loop', 'dot', 'moves', 'multi'];
   const nodes = FIXTURE.nodes as unknown as Record<string, PathNodeV8>;
   /** One A01 shape page-root (`a`), rotated (`b`) and in a rotated group in a rotated frame (`c`). */
@@ -1995,7 +2036,7 @@ describe('M3-A07 grammar and history under seeded path commands', () => {
           const before = text(target);
           const depth = undoDepth(target);
           const subpathsBefore = subpaths();
-          const command = randomCommand(random, documentOf(target), id);
+          const command = draw(random, documentOf(target), id);
           const label = `step ${step}: ${JSON.stringify(command)}`;
           const result = target.execute(command);
           if (!result.ok) {
@@ -2031,14 +2072,17 @@ describe('M3-A07 grammar and history under seeded path commands', () => {
         // `multi` loses subpaths (its 1- and 2-anchor ones) while another remains.
         if (shape === 'multi') expect(drops).toBeGreaterThan(0);
         if (['open', 'closed', 'tri', 'loop', 'multi'].includes(shape)) {
-          expect([...kinds].sort()).toEqual([
-            'closePathSubpath',
-            'insertPathAnchor',
-            'movePathAnchors',
-            'openPathSubpath',
-            'removePathAnchors',
-            'setPathHandle',
-          ]);
+          expect([...kinds].sort()).toEqual(
+            [
+              ...added,
+              'closePathSubpath',
+              'insertPathAnchor',
+              'movePathAnchors',
+              'openPathSubpath',
+              'removePathAnchors',
+              'setPathHandle',
+            ].sort(),
+          );
         }
       }, 15_000);
     }

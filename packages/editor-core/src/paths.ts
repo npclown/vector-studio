@@ -9,9 +9,11 @@ import type { DocumentCommand, PagePoint, PathAnchorRef } from './types.js';
 // Path editing (MVP M3 contract, sections 2 and 3): the anchor model of stored path data
 // (M3-P1), its serializer (M3-P2), the re-normalization of section 3.1 with value provenance,
 // and the commands `movePathAnchors`, `setPathHandle` (section 3.2), `insertPathAnchor`,
-// `removePathAnchors` (section 3.3), `closePathSubpath` and `openPathSubpath` (section 3.4). The
-// commands act on one `path` node of the active page at any depth; groups above it refit through
-// the draft (M1 section 4.2), frames do not. Failures follow the order of section 3.5.
+// `removePathAnchors` (section 3.3), `closePathSubpath` and `openPathSubpath` (section 3.4), with
+// `bendPathSegment`, `cutPathAnchors` and `joinPathEnds` of the V-177 contract
+// (docs/plans/viz-v177-path-bend-cut-join-contract.md, section 3). The commands
+// act on one `path` node of the active page at any depth; groups above it refit through the draft
+// (M1 section 4.2), frames do not. Failures follow the order of section 3.5.
 
 /**
  * A coordinate of an edit with its provenance (sections 2 and 3.1): `stored` is a unit value
@@ -46,6 +48,9 @@ export type ModelSubpath = {
   anchors: EditPoint[];
   segments: ModelSegment[];
 };
+
+/** Tolerance factor of two points "at one place" (V-177 contract, section 2). */
+const PLACE_TOLERANCE = 1e-6;
 
 /** Tolerance factor of the mirrored test (section 2). */
 const MIRROR_TOLERANCE = 1e-9;
@@ -348,6 +353,20 @@ function unmoved(
   );
 }
 
+/** `node` with the edited points written by M3-P2 and re-normalized (section 3.1). */
+function repathed(
+  node: PathNodeV8,
+  { verbs, points }: ReturnType<typeof writeAnchorModel>,
+): PathNodeV8 {
+  const { frame, unit } = renormalize(points, node.frame, node.rotation);
+  return { ...plainPath(node), frame, path: { ...node.path, verbs, points: unit } };
+}
+
+/** `node` with the edited model written into it, its frame and points re-normalized. */
+export function withModel(node: PathNodeV8, model: readonly ModelSubpath[]): PathNodeV8 {
+  return repathed(node, writeAnchorModel(model));
+}
+
 /**
  * Writes the edited model back into the node (M3-P2, section 3.1); a success returns `[id]`
  * (section 3). A result equal to the stored node returns the document itself with nothing
@@ -359,9 +378,12 @@ function written(
   model: readonly ModelSubpath[],
   finish: Finish,
 ): EditResult {
-  const { verbs, points } = writeAnchorModel(model);
+  const edited = writeAnchorModel(model);
+  const { verbs, points } = edited;
   if (unmoved(node, verbs, points)) return unchanged(document);
-  const { frame, unit } = renormalize(points, node.frame, node.rotation);
+  const next = repathed(node, edited);
+  const { frame } = next;
+  const unit = next.path.points;
   const same =
     frame.x === node.frame.x &&
     frame.y === node.frame.y &&
@@ -373,7 +395,7 @@ function written(
     unit.every((value, i) => value === node.path.points[i]);
   if (same) return unchanged(document);
   const draft = new Draft(document);
-  draft.set({ ...plainPath(node), frame, path: { ...node.path, verbs, points: unit } });
+  draft.set(next);
   const result = success(finish(draft), draft, []);
   return result.ok ? { ...result, ids: [node.id] } : result;
 }
@@ -683,14 +705,7 @@ export function closePathSubpath(
   if (subpath.closed) return unchanged(document);
   const { anchors } = subpath;
   if (anchors.length < 2) return fail('editor.too-few-anchors');
-  subpath.closed = true;
-  if (sameStored(anchors[anchors.length - 1]!, anchors[0]!)) {
-    // The last anchor merges into anchor 0: its `in` handle becomes anchor 0's.
-    subpath.explicit = true;
-    anchors.pop();
-  } else {
-    subpath.segments.push({ kind: 'line' });
-  }
+  close(subpath, sameStored(anchors[anchors.length - 1]!, anchors[0]!));
   return written(document, node, model, finish);
 }
 
@@ -733,4 +748,228 @@ export function openPathSubpath(
     };
   }
   return written(document, node, model, finish);
+}
+
+/**
+ * `bendPathSegment` (V177-C1): moves the controls of a segment so that its point at `t` moves by
+ * the page vector `(dx, dy)`, by weights that favour the control near `t`; its ends stay. A line
+ * first becomes the cubic through its thirds. A relative command (S1).
+ */
+export function bendPathSegment(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'bendPathSegment' }>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const { id, subpath: s, segment: k, t, dx, dy } = command as Record<string, unknown>;
+  if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
+  if (!isNumber(s)) return fail('editor.invalid-command', '/subpath');
+  if (!isNumber(k)) return fail('editor.invalid-command', '/segment');
+  if (!isNumber(t) || !(t > 0 && t < 1)) return fail('editor.invalid-command', '/t');
+  if (!isNumber(dx)) return fail('editor.invalid-command', '/dx');
+  if (!isNumber(dy)) return fail('editor.invalid-command', '/dy');
+  const target = pathTarget(document, id, context);
+  if ('ok' in target) return target;
+  const { node, model } = target;
+  const subpath = subpathOf(model, s);
+  if ('ok' in subpath) return subpath;
+  if (!isIndex(k, subpath.segments.length)) return fail('editor.invalid-path-ref', '/segment');
+  const delta = target.toLocalVector(dx, dy);
+  if (delta.x === 0 && delta.y === 0) return unchanged(document);
+  const { width, height } = node.frame;
+  const segment = subpath.segments[k]!;
+  let { c1, c2 } = segment.kind === 'cubic' ? segment : { c1: null, c2: null };
+  if (c1 === null || c2 === null) {
+    const p0 = localOf(subpath.anchors[k]!, width, height);
+    const p3 = localOf(subpath.anchors[(k + 1) % subpath.anchors.length]!, width, height);
+    c1 = computed(lerp(p0, p3, 1 / 3));
+    c2 = computed(lerp(p0, p3, 2 / 3));
+  }
+  const w = Math.min(1, Math.max(0, (6 * t - 1) / 4));
+  // A share or component of 0 copies, also where the other factor is out of the number range.
+  const moved = (point: EditPoint, share: number, divisor: number): EditPoint => {
+    if (share === 0) return point;
+    const along = (d: number) => (d === 0 ? 0 : (share / divisor) * d);
+    return plus(point, { x: along(delta.x), y: along(delta.y) }, width, height);
+  };
+  subpath.segments[k] = {
+    kind: 'cubic',
+    c1: moved(c1, 1 - w, 3 * t * (1 - t) * (1 - t)),
+    c2: moved(c2, w, 3 * t * t * (1 - t)),
+  };
+  return written(document, node, model, finish);
+}
+
+/** A closed subpath with a segment, opened at anchor `c`: it starts there and ends at a copy. */
+function openedAt(subpath: ModelSubpath, c: number): ModelSubpath {
+  const n = subpath.anchors.length;
+  const order = subpath.anchors.map((_, i) => (c + i) % n);
+  return {
+    closed: false,
+    explicit: false,
+    anchors: [...order, c].map((a) => subpath.anchors[a]!),
+    segments: order.map((a) => subpath.segments[a]!),
+  };
+}
+
+/** The pieces of `subpath` cut at the anchors `cuts` (V177-C2), which are in rising order. */
+function cutAt(subpath: ModelSubpath, cuts: readonly number[]): ModelSubpath[] {
+  if (cuts.length === 0 || subpath.segments.length === 0) return [subpath];
+  if (subpath.closed) {
+    const [first, ...others] = cuts as readonly [number, ...number[]];
+    return cutAt(
+      openedAt(subpath, first),
+      others.map((a) => a - first),
+    );
+  }
+  const last = subpath.anchors.length - 1;
+  const inner = cuts.filter((a) => a > 0 && a < last);
+  const starts = [0, ...inner];
+  return starts.map((start, i) => {
+    const end = inner[i] ?? last;
+    return {
+      closed: false,
+      explicit: false,
+      anchors: subpath.anchors.slice(start, end + 1),
+      segments: subpath.segments.slice(start, end),
+    };
+  });
+}
+
+/**
+ * `cutPathAnchors` (V177-C2): opens a closed subpath at a listed anchor and splits an open one at
+ * its listed inner anchors; both sides keep a copy of the anchor and every segment. A relative
+ * command (S1).
+ */
+export function cutPathAnchors(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'cutPathAnchors' }>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const { id, anchors: refs } = command as Record<string, unknown>;
+  if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
+  const shape = refListShape(refs);
+  if (shape !== null) return shape;
+  const target = pathTarget(document, id, context);
+  if ('ok' in target) return target;
+  const { node, model } = target;
+  const list = refs as readonly PathAnchorRef[];
+  const bad = badRef(model, list);
+  if (bad !== null) return bad;
+  const next = model.flatMap((subpath, s) => {
+    const cuts = list.filter((ref) => ref.subpath === s).map(({ anchor }) => anchor);
+    return cutAt(
+      subpath,
+      cuts.sort((a, b) => a - b),
+    );
+  });
+  return written(document, node, next, finish);
+}
+
+/** Whether two points of a node of this size are at one place (V-177 contract, section 2). */
+function atOnePlace(a: EditPoint, b: EditPoint, width: number, height: number): boolean {
+  const [p, q] = [localOf(a, width, height), localOf(b, width, height)];
+  const near = (u: number, v: number) =>
+    Math.abs(u - v) <= PLACE_TOLERANCE * Math.max(1, Math.abs(u), Math.abs(v));
+  return near(p.x, q.x) && near(p.y, q.y);
+}
+
+/** The anchors that are ends of `subpath` (V-177 contract, section 2); none when it is closed. */
+export function endsOf(subpath: ModelSubpath): readonly number[] {
+  if (subpath.closed) return [];
+  const last = subpath.anchors.length - 1;
+  return last === 0 ? [0] : [0, last];
+}
+
+/** An open subpath run the other way. */
+function reversed(subpath: ModelSubpath): ModelSubpath {
+  return {
+    ...subpath,
+    anchors: [...subpath.anchors].reverse(),
+    segments: [...subpath.segments]
+      .reverse()
+      .map((entry) =>
+        entry.kind === 'line' ? entry : { kind: 'cubic', c1: entry.c2, c2: entry.c1 },
+      ),
+  };
+}
+
+/** An open subpath and one of its ends. */
+export type SubpathEnd = Readonly<{ subpath: ModelSubpath; anchor: number }>;
+
+/**
+ * The open subpath of `s` and `t` joined at their ends (V177-C3): `s` keeps its direction, and a
+ * line connects the ends unless they are at one place in a node of the size `frame`, where the
+ * first one's point stays alone.
+ */
+export function joinedSubpaths(s: SubpathEnd, t: SubpathEnd, frame: Frame): ModelSubpath {
+  const last = ({ subpath, anchor }: SubpathEnd) => anchor === subpath.anchors.length - 1;
+  const first = ({ anchor }: SubpathEnd) => anchor === 0;
+  let [a, b] = [s.subpath, t.subpath];
+  // One end of a one-anchor subpath is both, so the first case that fits counts.
+  if (!(last(s) && first(t))) {
+    if (first(s) && last(t)) [a, b] = [b, a];
+    else if (last(s)) b = reversed(b);
+    else [a, b] = [reversed(b), a];
+  }
+  const merged = atOnePlace(a.anchors.at(-1)!, b.anchors[0]!, frame.width, frame.height);
+  return {
+    closed: false,
+    explicit: false,
+    anchors: [...a.anchors, ...(merged ? b.anchors.slice(1) : b.anchors)],
+    segments: [...a.segments, ...(merged ? [] : [{ kind: 'line' } as const]), ...b.segments],
+  };
+}
+
+/** Closes an open subpath of two or more anchors; `merge` makes its last anchor anchor 0. */
+function close(subpath: ModelSubpath, merge: boolean): void {
+  subpath.closed = true;
+  if (merge) {
+    // The last anchor merges into anchor 0: its `in` handle becomes anchor 0's.
+    subpath.explicit = true;
+    subpath.anchors.pop();
+  } else {
+    subpath.segments.push({ kind: 'line' });
+  }
+}
+
+/**
+ * `joinPathEnds` (V177-C3): connects two ends of open subpaths of a path with a line, or makes
+ * them one anchor when they are at one place; the two ends of one subpath close it. A relative
+ * command (S1).
+ */
+export function joinPathEnds(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'joinPathEnds' }>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const { id, a: refA, b: refB } = command as Record<string, unknown>;
+  if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
+  const shape = refShape(refA, '/a') ?? refShape(refB, '/b');
+  if (shape !== null) return shape;
+  const [a, b] = [refA as PathAnchorRef, refB as PathAnchorRef];
+  if (a.subpath === b.subpath && a.anchor === b.anchor) return fail('editor.invalid-command', '/b');
+  const target = pathTarget(document, id, context);
+  if ('ok' in target) return target;
+  const { node, model } = target;
+  const isEnd = (ref: PathAnchorRef) =>
+    inRange(model, ref) && endsOf(model[ref.subpath]!).some((end) => end === ref.anchor);
+  if (!isEnd(a)) return fail('editor.invalid-path-ref', '/a');
+  if (!isEnd(b)) return fail('editor.invalid-path-ref', '/b');
+  const { width, height } = node.frame;
+  if (a.subpath === b.subpath) {
+    const subpath = model[a.subpath]!;
+    const { anchors } = subpath;
+    close(subpath, atOnePlace(anchors.at(-1)!, anchors[0]!, width, height));
+    return written(document, node, model, finish);
+  }
+  const [s, t] = a.subpath < b.subpath ? [a, b] : [b, a];
+  const end = ({ subpath, anchor }: PathAnchorRef) => ({ subpath: model[subpath]!, anchor });
+  const joined = joinedSubpaths(end(s), end(t), node.frame);
+  const next = model.flatMap((subpath, i) =>
+    i === s.subpath ? [joined] : i === t.subpath ? [] : [subpath],
+  );
+  return written(document, node, next, finish);
 }

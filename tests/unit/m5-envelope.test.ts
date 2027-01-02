@@ -239,6 +239,8 @@ describe('M5-A02 envelope codes and their order', () => {
       'envelope.unknown-page',
       // V-121.
       'envelope.newer-version',
+      // V-179.
+      'envelope.missing-image',
     ]);
     expect(
       ENVELOPE_ERROR_CODES.filter((code) =>
