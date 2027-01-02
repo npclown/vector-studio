@@ -255,31 +255,43 @@ test('V182-A6: a file with a photo', async ({ page }) => {
   near(colour, [32, 64, 192]);
 });
 
-test('V182-A4: the rows show and work while the browser refuses every save', async ({ page }) => {
-  await page.goto('/');
-  await expectSaved(page, 'empty');
-  await draw(page);
-  await page.getByTestId('new-file').click();
-  await expect(current(page)).toHaveText('Untitled 2');
-  await draw(page);
-  await expectSaved(page);
-  await page.evaluate(() => {
-    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its database below
-    const original = IDBDatabase.prototype.transaction;
-    IDBDatabase.prototype.transaction = function (this: IDBDatabase, names, mode, options) {
-      if (mode === 'readwrite') throw new Error('no room');
-      return original.call(this, names, mode, options);
-    };
+for (const fault of ['refuses', 'never ends'] as const) {
+  test(`V182-A4: the rows show and work while the browser ${fault} every save`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectSaved(page, 'empty');
+    await draw(page);
+    await page.getByTestId('new-file').click();
+    await expect(current(page)).toHaveText('Untitled 2');
+    await draw(page);
+    await expectSaved(page);
+    await page.evaluate((how) => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its database below
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (this: IDBDatabase, names, mode, options) {
+        if (mode === 'readwrite' && how === 'refuses') throw new Error('no room');
+        const tx = original.call(this, names, mode, options);
+        // The store is never told that its save has ended.
+        if (mode === 'readwrite') Object.defineProperty(tx, 'oncomplete', { set: () => {} });
+        return tx;
+      };
+    }, fault);
+    await draw(page, 130);
+    await openList(page);
+    await expect(rows(page)).toHaveCount(2);
+    if (fault === 'refuses') await expectSaved(page, 'error');
+    near((await picture(page, 'Untitled')).colour, GREEN);
+    await expect(dialog(page).getByRole('status')).toHaveText('');
+    if (fault === 'refuses') {
+      await row(page, 'Untitled').locator('.vs-file-open').click();
+      await expect(page.getByTestId('leave-dialog')).toBeVisible();
+    } else {
+      await closeList(page);
+      await expect(dialog(page)).toBeHidden();
+    }
   });
-  await draw(page, 130);
-  await openList(page);
-  await expect(rows(page)).toHaveCount(2);
-  await expectSaved(page, 'error');
-  near((await picture(page, 'Untitled')).colour, GREEN);
-  await expect(dialog(page).getByRole('status')).toHaveText('');
-  await row(page, 'Untitled').locator('.vs-file-open').click();
-  await expect(page.getByTestId('leave-dialog')).toBeVisible();
-});
+}
 
 for (const url of ['/?persist=0', '/?test=1', '/?test=1&persist=1']) {
   test(`V182-A6: ${url} keeps no previews`, async ({ page }) => {

@@ -34,7 +34,8 @@ export type ExportPngOptions = Readonly<{
   fit?: Readonly<{ width: number; height: number }>;
   /**
    * Awaited once after the images are decoded and before the painting, so that a host can choose
-   * the moment the painting occupies the page (V-182). A rejection ends the export with it.
+   * the moment the painting occupies the page (V-182). With it the images are decoded in a later
+   * task than the call's. A rejection ends the export with it.
    */
   beforePaint?: () => Promise<void>;
 }>;
@@ -98,6 +99,8 @@ async function paintExport(
     size.width = Math.min(size.width, fit.width);
     size.height = Math.min(size.height, fit.height);
   }
+  // V182-M4: reading the images' data is left to a later task, apart from the caller's.
+  if (options.beforePaint !== undefined) await new Promise((resolve) => setTimeout(resolve, 0));
   // V32-E4: the images decode first, so the painting stays synchronous.
   const images = await decodeImages(
     scene,

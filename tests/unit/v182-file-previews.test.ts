@@ -3,7 +3,7 @@
 // clean-up (A5). The pictures here are texts that name what was on the canvas.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createEditor, type Editor } from '@vector-studio/editor-core';
+import { createEditor, type Command, type Editor } from '@vector-studio/editor-core';
 import { OBJECT_STORE_NAME } from '@vector-studio/persistence-idb';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -100,11 +100,12 @@ const widths = (editor: Editor) => {
     .map((node) => ('frame' in node ? node.frame.width : 0))
     .join(' ');
 };
-const draw = (editor: Editor, width: number) => {
-  const frame = { x: 0, y: 0, width, height: 10 };
-  const result = editor.execute({ type: 'createRectangle', frame });
+const ok = (editor: Editor, command: Command) => {
+  const result = editor.execute(command);
   if (!result.ok) throw new Error(result.code);
 };
+const draw = (editor: Editor, width: number) =>
+  ok(editor, { type: 'createRectangle', frame: { x: 0, y: 0, width, height: 10 } });
 
 const open: Files[] = [];
 afterEach(() => open.splice(0).forEach((files) => files.dispose()));
@@ -252,6 +253,22 @@ describe('V182-A3 when the person pauses', () => {
     expect(painted).toEqual(['11']);
   });
 
+  it('takes nothing from the document during a press', async () => {
+    const { time, tab } = browser();
+    let taken = 0;
+    const { editor, files, state } = await tab({
+      paint: () => Promise.resolve(((taken += 1), null)),
+    });
+    draw(editor, 11);
+    await files.flush();
+    state.pressed = true;
+    await time.pass(20_000);
+    expect(taken).toBe(0);
+    state.pressed = false;
+    await time.pass(1_100);
+    expect(taken).toBe(1);
+  });
+
   it('does not repeat a failed try until something changes', async () => {
     const { time, tab, pictures } = browser();
     let tries = 0;
@@ -281,34 +298,94 @@ describe('V182-A3 when the person pauses', () => {
 });
 
 describe('V182-A3 only of stored work', () => {
-  it('none after a conflict, one met by a page change alone or undone included', async () => {
-    const { local, time, tab, pictures } = browser();
+  it.each(['a page change alone', 'an edit since undone'])(
+    'none after a conflict met by %s',
+    async (met) => {
+      const { local, time, tab, pictures } = browser();
+      const one = await tab();
+      draw(one.editor, 11);
+      ok(one.editor, { type: 'addPage' });
+      await one.files.flush();
+      const two = await tab();
+      draw(one.editor, 12);
+      await one.files.flush();
+      one.files.previews.update();
+      if (met === 'a page change alone') {
+        const other = two.editor.getSnapshot().document.pages[1]!.id;
+        ok(two.editor, { type: 'setActivePage', id: other });
+      } else draw(two.editor, 99);
+      await two.files.flush();
+      expect(two.files.status()).toMatchObject({ code: 'persistence.conflict' });
+      if (met !== 'a page change alone') ok(two.editor, { type: 'undo' });
+      expect(two.files.unsaved()).toBe(false);
+      // The `used` time is put back, so that the conflict alone has to hold the picture.
+      const record = 'vector-studio-next-host:file:default';
+      local.setItem(
+        record,
+        JSON.stringify({ ...(JSON.parse(local.getItem(record)!) as object), used: 0 }),
+      );
+      two.files.previews.update();
+      await time.pass(61_000);
+      expect(two.painted).toEqual([]);
+      expect(await pictures()).toEqual({ default: '11 12' });
+    },
+  );
+
+  it('none of unsaved work, nor of a blank file without an entry', async () => {
+    const { time, tab, pictures } = browser();
+    const { editor, files, painted } = await tab();
+    files.previews.update();
+    await time.pass(200);
+    expect(painted).toEqual([]);
+    draw(editor, 11);
+    files.previews.update();
+    await time.pass(200);
+    expect(painted).toEqual([]);
+    expect(await pictures()).toEqual({});
+  });
+
+  it('keeps a picture that this tab saves over while it is made', async () => {
+    const { time, tab, pictures } = browser();
+    const { editor, files } = await tab();
+    draw(editor, 11);
+    await files.flush();
+    files.previews.update();
+    draw(editor, 12);
+    await time.pass(10);
+    await files.flush();
+    await time.pass(200);
+    expect(await pictures()).toEqual({ default: '11' });
+  });
+
+  it('keeps one of a file that this tab leaves and opens again at once', async () => {
+    const { time, tab, pictures } = browser();
+    const { editor, files } = await tab();
+    draw(editor, 11);
+    await files.create();
+    await settle();
+    await time.pass(10);
+    expect(await files.open('default')).toEqual({ ok: true });
+    await time.pass(200);
+    expect(await pictures()).toMatchObject({ default: '11' });
+  });
+
+  it('drops one when another tab saves before this one opens the file again', async () => {
+    const { time, tab, pictures } = browser();
     const one = await tab();
     draw(one.editor, 11);
     await one.files.flush();
     const two = await tab();
-    await time.pass(5_200);
-    draw(one.editor, 12);
-    await time.pass(61_000);
-    expect(await pictures()).toEqual({ default: '11 12' });
-    // The `used` time is put back, so that the conflict alone has to hold the picture.
-    const record = 'vector-studio-next-host:file:default';
-    const unmet = () => {
-      const held = JSON.parse(local.getItem(record)!) as object;
-      local.setItem(record, JSON.stringify({ ...held, used: 0 }));
-    };
-    draw(two.editor, 99);
+    await one.files.create();
+    await time.pass(10);
+    draw(two.editor, 12);
     await two.files.flush();
-    expect(two.files.status()).toMatchObject({ code: 'persistence.conflict' });
-    unmet();
-    await time.pass(61_000);
-    two.editor.execute({ type: 'undo' });
-    expect(two.files.unsaved()).toBe(false);
-    unmet();
-    two.files.previews.update();
-    await time.pass(61_000);
-    expect(two.painted).not.toContain('11 99');
-    expect(await pictures()).toEqual({ default: '11 12' });
+    await time.pass(10);
+    expect(await one.files.open('default')).toEqual({ ok: true });
+    draw(one.editor, 13);
+    await one.files.flush();
+    await time.pass(200);
+    expect(one.painted).toContain('11');
+    expect((await pictures()).default).toBeUndefined();
   });
 
   it('none over the picture of a tab that saved meanwhile', async () => {
@@ -399,6 +476,35 @@ describe('V182-A3 when another file takes its place', () => {
     expect(painted).toEqual([]);
     await time.pass(200);
     expect(painted).toEqual(['11']);
+  });
+
+  it('holds it also after a press between two looks', async () => {
+    const { time, tab } = browser();
+    const { editor, files, painted } = await tab();
+    draw(editor, 11);
+    await files.create();
+    await time.pass(60);
+    files.release();
+    await time.pass(95);
+    expect(painted).toEqual([]);
+    await time.pass(100);
+    expect(painted).toEqual(['11']);
+  });
+
+  it('tells the open list of each picture as it is made', async () => {
+    const { time, tab } = browser();
+    const { editor, files } = await tab();
+    const told: string[] = [];
+    const stop = files.previews.subscribe(({ key }) => told.push(key));
+    draw(editor, 11);
+    await files.create();
+    await time.pass(200);
+    expect(told).toEqual(['default']);
+    stop();
+    draw(editor, 12);
+    await files.open('default');
+    await time.pass(200);
+    expect(told).toEqual(['default']);
   });
 
   it('makes none when the work is given up', async () => {
@@ -587,6 +693,58 @@ describe('V182-A5 order, delete, undo and clean-up', () => {
     await own.add('default', { image: new Blob(['11']), background: 'rgb(0 0 0)' });
     expect(await pictures()).toMatchObject({ default: '77' });
     expect(one.files.status().state).toBe('saved');
+  });
+
+  it('an Undo waits for the delete of the picture, and leaves one that is there again', async () => {
+    const picture = (text: string) => ({ image: new Blob([text]), background: 'rgb(0 0 0)' });
+    const kept = new Map<string, unknown>([['default', picture('11')]]);
+    let endTake = () => {};
+    const store: Store = {
+      all: () => Promise.resolve(new Map(kept)),
+      keys: () => Promise.resolve([...kept.keys()]),
+      put: (key, preview) => Promise.resolve(void kept.set(key, preview)),
+      add: (key, preview) => {
+        if (!kept.has(key)) kept.set(key, preview);
+        return Promise.resolve();
+      },
+      take: (key) =>
+        new Promise((resolve) => {
+          endTake = () => {
+            const value = kept.get(key);
+            kept.delete(key);
+            resolve(value);
+          };
+        }),
+      remove: () => Promise.resolve(),
+    };
+    const { editor, files } = await browser().tab({
+      store,
+      paint: () => Promise.reject(new Error()),
+    });
+    draw(editor, 11);
+    await files.create();
+    const remove = async () => {
+      const removal = await files.askRemoval('default');
+      if (!removal.ok) throw new Error(removal.code);
+      const removed = await removal.confirm();
+      if (!removed.ok || removed.undo === null) throw new Error('not deleted');
+      await settle();
+      return removed.undo;
+    };
+    const text = () => (kept.get('default') as { image: Blob } | undefined)?.image.text();
+    expect(await (await remove())()).toEqual({ ok: true });
+    await settle();
+    endTake();
+    await settle();
+    expect(await text()).toBe('11');
+    const undo = await remove();
+    endTake();
+    await settle();
+    expect(kept.size).toBe(0);
+    kept.set('default', picture('77'));
+    expect(await undo()).toEqual({ ok: true });
+    await settle();
+    expect(await text()).toBe('77');
   });
 
   it('a delete drops a picture still being made', async () => {

@@ -301,6 +301,11 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   let stored = false;
   /** V182-M1: the `used` time this tab last wrote for the file. */
   let used = 0;
+  /**
+   * V182-M1: by file, the first and last of the `used` times with no other tab's between them, so
+   * that a picture still being made outlives this tab's own saves.
+   */
+  const ours = new Map<string, Readonly<{ first: number; last: number }>>();
   let viewTimer: { handle: unknown } | null = null;
 
   const setName = (next: string): void => {
@@ -350,7 +355,11 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
       !session.unsaved()
         ? { key, used }
         : null,
-    usedSince: (file) => (records.get(file.key).used ?? 0) > file.used,
+    usedSince: (file) => {
+      const own = ours.get(file.key);
+      const known = own !== undefined && file.used >= own.first ? own.last : file.used;
+      return (records.get(file.key).used ?? 0) > known;
+    },
     entries: async () => {
       const listed = await listDocumentKeys(place);
       return listed.ok ? listed.keys : null;
@@ -360,16 +369,23 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     now: options.previewNow ?? Date.now,
   });
 
+  /** Takes the time of a restore or save; `alone`: no other tab had the file since the last. */
+  const markUsed = (alone: boolean): void => {
+    used = now();
+    ours.set(key, { first: (alone ? ours.get(key)?.first : undefined) ?? used, last: used });
+  };
+
   const onStatus = (status: PersistStatus): void => {
     if (status.state === 'restored') {
-      used = now();
+      markUsed((records.get(key).used ?? 0) <= (ours.get(key)?.last ?? -1));
       records.update(key, { used });
       exists = stored = true;
     } else if (status.state === 'saved') {
       // The first save of a document that was not restored: what the record says is about the
       // work it replaces, or about an entry that is gone.
       const nameless = !exists || records.get(key).name === undefined;
-      used = now();
+      // A save is refused when another tab has saved the file.
+      markUsed(true);
       records.update(key, {
         used,
         ...(nameless ? { name } : {}),

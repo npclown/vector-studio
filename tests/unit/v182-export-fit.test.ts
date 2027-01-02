@@ -135,6 +135,16 @@ describe('V182-A1 beforePaint', () => {
     expect(log.length).toBeGreaterThan(2);
   });
 
+  it('leaves the images to a later task than the call', async () => {
+    const read = vi.spyOn(globalThis, 'atob');
+    const done = exportPng(photo([64, 32]), { beforePaint: () => Promise.resolve() });
+    for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
+    expect(read).not.toHaveBeenCalled();
+    await done;
+    expect(read).toHaveBeenCalled();
+    read.mockRestore();
+  });
+
   it('ends the export when it rejects, and releases the images', async () => {
     const beforePaint = () => Promise.reject(new Error('no time'));
     await expect(exportPng(photo([64, 32]), { beforePaint })).rejects.toThrow('no time');
