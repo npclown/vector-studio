@@ -140,9 +140,9 @@ Linux container, 4 cores, no GPU, Node 24.22.1, geometry WASM built. Written on 
 | `pnpm test:v46-topbar` at the new widths | A15 | 23 passed |
 | `pnpm test:v146-panel-layout`, unchanged | A14 | 28 passed |
 | `pnpm test:v162-theme` | A15, A16 | 114 passed, 8 failed: the eight "Korean fits" panel tests, where the label "W" is 1 px wider than its column in the container's font. The same 8 fail on the base |
-| `pnpm check` and `pnpm build` | A16 | see the pull request |
+| `pnpm check` and `pnpm build` | A16 | passed in CI at 9f0ea1d, synced with main ce17589 |
 | other suites: `m8`, `v39`, `v42`, `v47`, `v48`, `v50`, `v62`, `v63`, `v93`, `v94`, `v95`, `v96`, `v97`, `v98`, `v99`, `v102`, `v104`, `v106`, `v108`, `v110`, `v129`, `v145`, `v151`, `v155`, `v156`, `v160`, `v164`, `v165` | A16 | all passed, after three counts in `v62` and `v96` took the new button and menu item |
-| headed Chrome and Edge on the main PC, tier 2 and the suites above | A16 | NOT RUN yet |
+| headed Chrome and Edge on the main PC, tier 2 and the suites above | A15, A16 | at dd355287: v174-sections 9+9, v46-topbar 23+23, v146-panel-layout 14+14, v162-theme 122+122 (the Korean fits tests pass with the PC's fonts) and v178-table-folders 17+17, 370 of 370 without a repeat. The counts of the other suites, of tier 2 and of the rerun at 9f0ea1d are in [#859](https://github.com/npclown/vector-studio/pull/859). All counts are the PC session's report |
 | the clipboard tests of `m2` (one) and `m6b` (two), `v122`, `v156`, `v157`, `v104`, V160-A6, headed on the main PC | A16 | NOT RUN: they use the system clipboard and wait for the user's yes |
 
 ### Width of the top bar (V174-P4)
