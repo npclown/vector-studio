@@ -113,6 +113,9 @@ describe('V174-A17 names and artboards', () => {
       frames: [{ id: outer, frame: { x: 200, y: -30, width: 600, height: 400 }, rotation: 0 }],
     });
     expect(place()).toMatchObject({ x: 900, y: -30 });
+    // A frame that hangs out of its section counts where it lies.
+    run(target, { type: 'createFrame', ...box(700, 0, 400, 80), parent: outer });
+    expect(place()).toMatchObject({ x: 1200, y: -30 });
   });
 
   it('writes a section name as an artboard name, without a row in the list', () => {

@@ -1,8 +1,8 @@
 import { defineConfig, devices, type Project } from '@playwright/test';
 import { headedReporter, headedWorkers } from './tooling/headed-run.mjs';
 
-// V-174 contract (docs/plans/viz-v174-sections-contract.md), V174-A12 to A15: sections in the
-// studio's layer list, property panel, toolbar and menus
+// V-174 contract (docs/plans/viz-v174-sections-contract.md), V174-A12 to A15 and A17: sections
+// in the studio's layer list, property panel, toolbar and menus, and their names on the canvas
 // (`?test=1&layout=studio`), in headed Chrome and Edge at 1280 × 900. Needs `pnpm build` and the
 // geometry kernel WASM. M8_NEXT_HOST_CHROMIUM names a Chromium
 // executable for one headless smoke project, which draws on SwiftShader.

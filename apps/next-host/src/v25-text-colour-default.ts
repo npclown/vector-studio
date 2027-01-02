@@ -15,9 +15,10 @@ import { nodePageCorners } from './m2-geometry';
 // black on a light one. The backdrop is the frontmost visible frame, rectangle or ellipse whose
 // outline (round corners included, V87-E5) holds the point and that has a mostly opaque fill (a
 // frame hides its children outside its outline unless `clipContent` is false, groups are searched
-// through, and so are sections, whose own fill counts behind what they hold (V174-L4); symbols, instances and other leaves are not), else the empty canvas, which the WebGPU
-// renderer clears to opaque black. Only the two automatic colours are switched: a colour the user
-// set some other way is kept. Host only; the editor is unchanged.
+// through, and so are sections, whose own fill counts behind what they hold (V174-L4); symbols,
+// instances and other leaves are not), else the empty canvas, which the WebGPU renderer clears to
+// opaque black. Only the two automatic colours are switched: a colour the user set some other way
+// is kept. Host only; the editor is unchanged.
 
 /** The canvas of a page without a background: the default page background (V41-S1). */
 export const CANVAS_BACKDROP: Color = DEFAULT_PAGE_BACKGROUND;
