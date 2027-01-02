@@ -559,9 +559,9 @@ describe('V175-A07 grouping in a boolean (E2) and its parent (E3, E4)', () => {
     expect(drawnNode).toMatchObject({ type: 'rectangle', parent: 'page-1' });
     // A layer dragged by the pointer does not fall into one either.
     const dropped = dropAdoption(document, 'page-1', 'g2', ['ok'], inside);
-    expect(dropped).toBeNull();
+    expect(dropped).toEqual([]);
     // One dragged inside its open scope stays there.
-    expect(dropAdoption(document, 'page-1', 'g2', ['k'], { x: 900, y: 900 })).toBeNull();
+    expect(dropAdoption(document, 'page-1', 'g2', ['k'], { x: 900, y: 900 })).toEqual([]);
   });
 
   it('edits a line and a group there as elsewhere', () => {
