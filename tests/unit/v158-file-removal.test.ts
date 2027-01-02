@@ -418,6 +418,7 @@ describe('V158-A09 discarding a damaged entry with versions (H9)', () => {
     const clears: unknown[][] = [];
     const { session } = await page.plain({
       detectConflicts: false,
+      splitImages: false,
       wrapStore: (store) => ({
         ...store,
         clear: (...args) => {

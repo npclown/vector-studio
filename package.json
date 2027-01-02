@@ -121,6 +121,7 @@
     "test:v164-field-keys": "playwright test --config playwright.v164-field-keys.config.ts",
     "test:v157-paste-tables": "playwright test --config playwright.v157-paste-tables.config.ts",
     "test:v158-versions": "playwright test --config playwright.v158-versions.config.ts",
+    "test:v179-stored-images": "playwright test --config playwright.v179-stored-images.config.ts",
     "test:v162-theme": "playwright test --config playwright.v162-theme.config.ts",
     "test:v170-corners": "playwright test --config playwright.v170-corners.config.ts",
     "test:v171-exposed-preferred": "playwright test --config playwright.v171-exposed-preferred.config.ts",
