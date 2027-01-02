@@ -6,6 +6,7 @@ import {
 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import type { Command, Editor } from '../../packages/editor-core/src/index.js';
+import { Draft } from '../../packages/editor-core/src/draft.js';
 import { boundsOf } from '../../packages/editor-core/src/hit-test.js';
 import { documentOf, fails, nodeOf, ok, oneStep, symbol } from '../support/v122-nested.js';
 import { box, fill, pathSpec, shadow, stroke } from '../support/v129-documents.js';
@@ -48,6 +49,10 @@ const VALUES: readonly Case[] = [
   ['auto layout off', (ids) => ({ type: 'removeAutoLayout', ids })],
   ['a mode', (ids) => ({ type: 'setNodeVariableMode', ids, mode: 'dark' })],
   ['no mode', (ids) => ({ type: 'setNodeVariableMode', ids, mode: null })],
+  ['a rotation', (ids) => ({ type: 'rotateNodes', ids, angle: 1 })],
+  ['a flip', (ids) => ({ type: 'flipNodes', ids, axis: 'horizontal' })],
+  ['a scale', (ids) => ({ type: 'scaleNodes', ids, factor: 2 })],
+  ['a fit', (ids) => ({ type: 'fitFrames', ids })],
   ['an effect style', (ids) => ({ type: 'updateEffectStyle', id: 'soft', ids })],
 ];
 /** C4: `editor.invalid-parent` at `/ids`. */
@@ -137,15 +142,30 @@ describe('V174-A09 what refuses a section', () => {
   });
 
   it('a value that a command has no case for (K1)', () => {
-    // A rotation passes the command's own checks and fails the draft's.
-    for (const ids of [['area'], ['one', 'area']]) {
-      const editor = studioEditor(beside());
-      const before = documentOf(editor);
-      const result = editor.execute({ type: 'rotateNodes', ids, angle: 1 });
-      expect(result).toEqual({
-        ...{ ok: false, code: 'document.invalid-field', path: '/nodes/area/rotation' },
-      });
-      expect(documentOf(editor)).toBe(before);
+    // No command writes one, so the draft is asked itself.
+    const document = beside();
+    const turned = (more: object) => {
+      const draft = new Draft(document);
+      draft.setChecked({ ...document.nodes.area!, ...more });
+      return draft.finish(() => null);
+    };
+    expect(turned({ rotation: 1 })).toEqual({
+      ...{ ok: false, code: 'document.invalid-field', path: '/nodes/area/rotation' },
+    });
+    expect(turned({ name: 'Other' })).toHaveProperty('nodes.area.name', 'Other');
+  });
+
+  it('a rotation by setFrames (E7)', () => {
+    const { frame: held } = box(5, 5, 50, 50);
+    const entry = (id: string, rotation: number) => ({ id, frame: held, rotation });
+    const frames = [entry('one', 1), entry('area', 1)];
+    refuses({ type: 'setFrames', frames }, 'editor.invalid-command', '/frames/1/rotation');
+    const editor = studioEditor(beside());
+    ok(editor, { type: 'setFrames', frames: [entry('one', 1), entry('area', 0)] });
+    // What is no finite number is refused as on any layer.
+    for (const rotation of [Number.NaN, Infinity, '1' as unknown as number]) {
+      const bad = { type: 'setFrames', frames: [entry('area', rotation)] };
+      refuses(bad, 'document.invalid-field', '/nodes/area/rotation');
     }
   });
 });
@@ -354,14 +374,8 @@ describe('V174-A09 the clipboard (C4, C5)', () => {
   it('no paste gives a section a frame as its parent', () => {
     const editor = copied('inner');
     select(editor, 'card');
-    const before = documentOf(editor);
-    const result = editor.execute({ type: 'paste' });
-    // U2 finds the nearest ground (C5); until then the draft's check refuses the paste.
-    if (result.ok) expect(nodeOf(editor, result.ids[0]!).parent).not.toBe('card');
-    else {
-      expect(result.code).toBe('editor.invalid-parent');
-      expect(documentOf(editor)).toBe(before);
-    }
+    const [root] = oneStep(editor, { type: 'paste' });
+    expect(nodeOf(editor, root!)).toMatchObject({ type: 'section', parent: 'outer' });
   });
 
   it('a section replaces a layer on a ground and none in a frame', () => {

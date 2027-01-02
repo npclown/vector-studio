@@ -869,8 +869,12 @@ function Surface({
         const corners = editor.query({ type: 'cornerHandles' });
         const arc = editor.query({ type: 'arcHandles' });
         const spacing = editor.query({ type: 'spacingHandles' });
+        // V174-E7: a selection with a section has no rotate zone.
+        const turns = !current.selection.some(
+          (id) => current.document.nodes[id]?.type === 'section',
+        );
         zone =
-          handleCursorAt(box, point, zoom) ??
+          handleCursorAt(box, point, zoom, turns) ??
           (corners === null ? null : cornerCursorAt(corners, point, zoom)) ??
           (arc === null ? null : arcCursorAt(arc, point, zoom)) ??
           (spacing === null ? null : spacingCursorAt(spacing, point, zoom));

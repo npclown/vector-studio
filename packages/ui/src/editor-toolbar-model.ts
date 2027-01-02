@@ -21,6 +21,7 @@ export const NAMED_TOOLS = [
   'ellipse',
   'line',
   'frame',
+  'section',
   'path',
   'text',
   'pencil',

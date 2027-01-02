@@ -110,6 +110,7 @@ const GROUPS: readonly (readonly [title: MessageKey, entries: readonly Entry[]])
       ['action.group', 'group'],
       ['action.ungroup', 'ungroup'],
       ['menu.frameSelection', 'frameSelection'],
+      ['menu.sectionSelection', 'sectionSelection'],
       ['action.mask', 'maskGroup'],
       ['menu.addAutoLayout', 'addAutoLayout'],
       ['menu.removeAutoLayout', 'removeAutoLayout'],

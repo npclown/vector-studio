@@ -126,6 +126,7 @@ export function handleCursorAt(
   handles: SelectionHandles,
   point: PagePoint,
   zoom: number,
+  turns = true,
 ): HandleCursor | null {
   // V31-E2: a selection with a locked node has no handles, so no resize or rotate cursor.
   if (handles.handles.length === 0) return null;
@@ -207,7 +208,7 @@ export function handleCursorAt(
       };
     }
   }
-  if (!inRotateZone(handles, point, zoom)) return null;
+  if (!turns || !inRotateZone(handles, point, zoom)) return null;
   // The nearest corner, whose outward diagonal the rotate cursor curls around.
   let corner = handles.corners[0];
   for (const candidate of handles.corners) {
