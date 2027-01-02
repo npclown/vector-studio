@@ -315,8 +315,15 @@ describe('V177-A02 cutPathAnchors', () => {
   it('refits an arc, whose points do not fill its frame, and ends its recipe', () => {
     const document = documentWith({ p: shaped(arc(0, 90), box(10, 20, 80, 60)) });
     const before = pagePoints(document, 'p');
-    const count = readAnchorModel(pathOf(document, 'p').path)[0]!.anchors.length;
-    for (let anchor = 0; anchor < count; anchor += 1) {
+    // The page points that each segment adds; the closing one ends at anchor 0.
+    const segments: PagePoint[][] = [];
+    let next = 1;
+    for (const { kind } of readAnchorModel(pathOf(document, 'p').path)[0]!.segments) {
+      const size = kind === 'cubic' ? 3 : 1;
+      segments.push(next < before.length ? before.slice(next, next + size) : [before[0]!]);
+      next += size;
+    }
+    for (let anchor = 0; anchor < segments.length; anchor += 1) {
       const result = after(document, cut('p', [0, anchor]));
       const points = pagePoints(result, 'p');
       const { frame, shape } = pathOf(result, 'p');
@@ -333,11 +340,9 @@ describe('V177-A02 cutPathAnchors', () => {
         ],
       );
       expect(frame.width).toBeLessThan(80);
-      for (const point of points) {
-        const near = Math.min(...before.map((p) => Math.hypot(p.x - point.x, p.y - point.y)));
-        expect(near).toBeLessThan(1e-7);
-      }
-      if (anchor === 0) expectNear(points.slice(0, before.length), before);
+      // The segments from the anchor on, then those before it.
+      const order = [...segments.slice(anchor), ...segments.slice(0, anchor)];
+      expectNear(points, [segments.at(anchor - 1)!.at(-1)!, ...order.flat()]);
     }
   });
 
@@ -393,6 +398,24 @@ describe('V177-A03 joinPathEnds', () => {
     expect(pathOf(after(near(5.1e-7), join('p', [1, 1], [2, 0])), 'p').path.verbs).toEqual([
       ...['move', 'line', 'move', 'cubic', 'line', 'cubic'],
     ]);
+    // The tolerance holds for y too.
+    for (const [off, verbs] of [
+      [4.9e-7, 4],
+      [5.1e-7, 5],
+    ] as const) {
+      const apart = page(`M 0 0 L 1 1 M 0.1 0.1 L 0.5 0.5 M 0.5 ${0.5 + off} L 0.8 0.9`);
+      const joined = pathOf(after(apart, join('p', [1, 1], [2, 0])), 'p');
+      expect(joined.path.verbs.slice(2)).toHaveLength(verbs - 1);
+    }
+    // Two last ends: the handles are those of the upper piece after its reversal.
+    const last = page(
+      'M 0 0 L 1 1 M 0.1 0.1 C 0.2 0.1 0.3 0.4 0.5 0.5 M 0.8 0.9 C 0.7 0.7 0.6 0.5 0.5 0.5',
+    );
+    expectPath(
+      after(last, join('p', [1, 1], [2, 1])),
+      'p',
+      'M 0 0 L 1 1 M 0.1 0.1 C 0.2 0.1 0.3 0.4 0.5 0.5 C 0.6 0.5 0.7 0.7 0.8 0.9',
+    );
     // Two first ends: the reversed upper piece comes first, and its point stays.
     const first = page('M 0 0 L 1 1 M 0.5 0.5 C 0.6 0.5 0.7 0.7 0.8 0.9 M 0.5000001 0.5 L 0.2 0.3');
     expectPath(

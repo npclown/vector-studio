@@ -1,6 +1,7 @@
 import { requiredRevision, serializeDocument, type DocumentV8 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import { internalsOf } from '../../packages/editor-core/src/editor.js';
+import { ExpansionCache } from '../../packages/editor-core/src/expansion.js';
 import type { DocumentCommand } from '../../packages/editor-core/src/index.js';
 import { documentOf, editorOn, instance, ok, oneStep, symbol } from '../support/v122-nested.js';
 import {
@@ -14,8 +15,8 @@ import {
   shadow,
   stroke,
 } from '../support/v129-documents.js';
-import { arc, shaped } from '../support/v131-shapes.js';
-import { drawn, expectNear, expectPath, pagePoints, pathOf } from '../support/v177-paths.js';
+import { arc, copies, shaped } from '../support/v131-shapes.js';
+import { data, drawn, expectNear, expectPath, pagePoints, pathOf } from '../support/v177-paths.js';
 
 // V-177 U1 (docs/plans/viz-v177-path-bend-cut-join-contract.md, section 4): `joinPaths` (A04), and
 // the format revision after the four commands (A10).
@@ -56,6 +57,15 @@ describe('V177-A04 joinPaths', () => {
     const points = pagePoints(after(tie, join('a', 'b')), 'a');
     const [a, b] = [pagePoints(tie, 'a'), pagePoints(tie, 'b')];
     expectNear(points, [...b.reverse(), ...a]);
+    // The one nearest end of `a` is as far from both ends of `b`: its first wins.
+    const fork = documentWith({
+      a: drawn('M 0 0.5 L 1 0.5', box(0, 0, 100, 0)),
+      b: drawn('M 0 0 L 1 0.5 L 0 1', box(200, -50, 100, 100)),
+    });
+    expectNear(pagePoints(after(fork, join('a', 'b')), 'a'), [
+      ...pagePoints(fork, 'a'),
+      ...pagePoints(fork, 'b'),
+    ]);
     const touching = documentWith({
       a: drawn('M 0 0 L 1 1'),
       b: drawn('M 0 1 L 1 0', box(100, 0, 100, 100)),
@@ -111,14 +121,14 @@ describe('V177-A04 joinPaths', () => {
       ...{ opacity: 0.5, blendMode: 'multiply', startArrow: 'triangle', locked: true },
     };
     const document = documentWith({
-      a: drawn('M 0 0 L 1 1', style),
+      a: drawn('M 0 0 L 1 1', { ...style, path: { ...data('M 0 0 L 1 1'), fillRule: 'evenodd' } }),
       b: drawn('M 0 0 L 1 1', { ...RIGHT, fills: [fill(0)], name: 'Other' }),
       pie: shaped(arc(0, 90, 0.5), box(0, 300, 80, 60)),
     });
     const before = pathOf(document, 'a');
     const result = pathOf(after(document, join('b', 'a')), 'a');
     expect(result).toEqual({ ...before, frame: result.frame, path: result.path });
-    expect(result.path.fillRule).toBe(before.path.fillRule);
+    expect(result.path.fillRule).toBe('evenodd');
     // A recipe ends; an arc is closed, so it is opened first.
     const open = after(document, { type: 'openPathSubpath', id: 'pie', subpath: 0 });
     expect(pathOf(after(open, join('pie', 'a')), 'a').shape).toBeUndefined();
@@ -163,6 +173,13 @@ describe('V177-A04 joinPaths', () => {
     const deleted = after(document, { type: 'deleteNodes', ids: ['b'] });
     expect(result.nodes.i).toMatchObject({ overrides: { a: { opacity: 0.5 } } });
     expect(result.nodes.i).toEqual(deleted.nodes.i);
+    // The instance shows the joined path alone, where the component has it.
+    const shown = new ExpansionCache().expand(result, 'i');
+    if (shown?.ok !== true) throw new Error('the instance does not expand');
+    const paths = [...copies(shown.expansion)].filter((node) => node.type === 'path');
+    expect(paths).toMatchObject([
+      { frame: pathOf(result, 'a').frame, path: pathOf(result, 'a').path, opacity: 0.5 },
+    ]);
     expect(oneStep(editorOn(document), join('a', 'b'))).toEqual(['a']);
   });
 
