@@ -1414,6 +1414,21 @@ export type DocumentCommand =
    */
   | Readonly<{ type: 'setNodeVariableMode'; ids: readonly string[]; mode: string | null }>
   /**
+   * Writes a table in the order of `ids`, which holds every ID of it exactly once (V-178
+   * contract, V178-C1).
+   */
+  | Readonly<{
+      type: 'reorderTable';
+      table: 'colorStyles' | 'textStyles' | 'effectStyles' | 'gridStyles' | 'variables';
+      ids: readonly string[];
+    }>
+  /** Gives 1 to 1,000 entries of a table new names, all together or none (V178-C2). */
+  | Readonly<{
+      type: 'renameTableEntries';
+      table: 'colorStyles' | 'textStyles' | 'effectStyles' | 'gridStyles' | 'variables';
+      names: readonly Readonly<{ id: string; name: string }>[];
+    }>
+  /**
    * Binds `key` of the listed nodes (active page, any depth) to a style or variable, setting the
    * property to its resolved value, or with `ref: null` detaches it (V39-E2). Returns the IDs it
    * changed.
