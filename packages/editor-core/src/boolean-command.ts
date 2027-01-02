@@ -214,13 +214,14 @@ export function booleanInputs(
   }
   const misplaced = misplacedSection(document, ids);
   if (misplaced !== null) return misplaced;
-  // V175-E1: a group by the type of everything in it, visible or not.
+  // V175-E1: by type, a group by everything in it, visible or not. A rectangle, ellipse or path
+  // always has an outline, which is not built here: the studio asks at every change (V175-L1).
   const tree = documentTree(document);
   const qualifies = (node: NodeV8) =>
     node.visible &&
-    (['boolean', 'line', 'group'].includes(node.type)
-      ? unfitSource(tree, node.id) === undefined
-      : inputOutline(node, custom) !== null);
+    (node.type === 'custom'
+      ? inputOutline(node, custom) !== null
+      : unfitSource(tree, node.id) === undefined);
   if (!ids.every((id) => qualifies(document.nodes[id]!))) {
     return fail('editor.boolean-unsupported');
   }
@@ -238,6 +239,15 @@ export function canCombine(document: DocumentV8, ids: readonly string[]): boolea
     { type: 'booleanNodes', ids, op: 'union' },
     { geometry: () => outline },
   ).ok;
+}
+
+/**
+ * V175-L3: whether the layers `ids` may lie in a boolean, or in a group in one: every one exists, and
+ * it and everything in it, visible or not, is of a source type. `moveNodes` into one asks the same.
+ */
+export function canLieInBoolean(document: DocumentV8, ids: readonly string[]): boolean {
+  const tree = documentTree(document);
+  return ids.every((id) => tree.node(id) !== undefined && unfitSource(tree, id) === undefined);
 }
 
 /**

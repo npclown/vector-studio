@@ -7,7 +7,7 @@ import type {
   PagePoint,
   SelectionHandles,
 } from '@vector-studio/react';
-import { booleanActions, flattenAction } from './boolean-model.js';
+import { anyInBoolean, booleanActions, flattenAction } from './boolean-model.js';
 import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { flipActions } from './flip-model.js';
 import {
@@ -187,7 +187,8 @@ function pasteItem(
  * selected node is visible) and lock or unlock (lock when any
  * selected node is unlocked, V31-U2), symbols (the toolbar's symbol,
  * instance and detach rules, V-37's "Combine as variants" and V-156's "Go to main component") and zoom to selection.
- * With a section selected the items whose command refuses one are disabled. Without a selection (empty canvas): paste here,
+ * With a section, or a layer in a boolean (V175-L2), selected the items whose command refuses one
+ * are disabled. Without a selection (empty canvas): paste here,
  * select all (the scope's visible unlocked children, else the page's), zoom to fit and zoom to 100%.
  */
 export function contextMenuItems(
@@ -248,6 +249,9 @@ export function contextMenuItems(
   // V174-P1: what the commands refuse for a section, alone or beside other layers (C4, E7, K3).
   const section = types.includes('section');
   const unlessSection = (run: ContextMenuItem['run']) => (section ? null : run);
+  // V175-L2: what they refuse for a layer in a boolean.
+  const sources = anyInBoolean(document, ids);
+  const unlessSource = (run: ContextMenuItem['run']) => (sources ? null : unlessSection(run));
   const unlocked = ids.filter((id) => !lockedInTree(document, id));
   /** An item that runs a keymap action, disabled where that does nothing. */
   const actionItem = (
@@ -281,7 +285,9 @@ export function contextMenuItems(
       first.type === 'section');
   const anyVisible = nodes.some((node) => node?.visible !== false);
   const anyUnlocked = nodes.some((node) => node?.locked !== true);
-  const symbols = new Map(symbolActions(ids, types).map((button) => [button.testId, button]));
+  const symbols = new Map(
+    symbolActions(ids, types, messages, sources).map((button) => [button.testId, button]),
+  );
   const booleans = booleanActions(document, ids, keymap, messages);
   const flatten = flattenAction(document, ids, keymap);
   const combine = combineAction(document, ids, messages);
@@ -421,7 +427,7 @@ export function contextMenuItems(
         'frame-selection',
         messages['menu.frameSelection'],
         shortcut('frameSelection'),
-        unlessSection(thenSelect({ type: 'groupNodes', ids, kind: 'frame' })),
+        unlessSource(thenSelect({ type: 'groupNodes', ids, kind: 'frame' })),
       ),
       ...(wrapsInSection(document, ids)
         ? [
@@ -451,7 +457,7 @@ export function contextMenuItems(
         messages['action.mask'],
         shortcut('maskGroup'),
         ids.length >= 2
-          ? unlessSection(thenSelect({ type: 'groupNodes', ids, kind: 'maskGroup' }))
+          ? unlessSource(thenSelect({ type: 'groupNodes', ids, kind: 'maskGroup' }))
           : null,
       ),
     ],
@@ -483,11 +489,9 @@ export function contextMenuItems(
         `auto-layout-${layoutAction.kind}`,
         layoutAction.label,
         shortcut(layoutAction.action),
-        unlessSection(
-          layoutAction.kind === 'add'
-            ? (execute) => runAddAutoLayout(execute, ids)
-            : single({ type: 'removeAutoLayout', ids }),
-        ),
+        layoutAction.kind === 'add'
+          ? unlessSource((execute) => runAddAutoLayout(execute, ids))
+          : unlessSection(single({ type: 'removeAutoLayout', ids })),
       ),
     ],
     [

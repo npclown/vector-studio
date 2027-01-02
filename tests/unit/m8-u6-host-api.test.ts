@@ -121,6 +121,7 @@ const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = 
   react: [
     'ARROWS',
     'canCombine',
+    'canLieInBoolean',
     'extensionCommand',
     'imageAdjustCoefficients',
     'isTextLink',
@@ -146,6 +147,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'pathEnds',
     // V-175 (lines and groups in booleans, L1).
     'canCombine',
+    'canLieInBoolean',
     // V-172 (text styles in instances) adds the look of a text layer.
     'LayerTypography',
     'layerTypography',
@@ -251,6 +253,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'pathEnds',
     // V-175 (lines and groups in booleans, L1).
     'canCombine',
+    'canLieInBoolean',
     // V-104 adds the copy of an export to the system clipboard.
     'CopyAsFormat',
     'CopyAsNotice',

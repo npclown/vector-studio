@@ -6,7 +6,7 @@ import type {
   JsonValue,
   PathCommands,
 } from '@vector-studio/react';
-import { flattenAction } from './boolean-model.js';
+import { anyInBoolean, booleanTarget, flattenAction } from './boolean-model.js';
 import { clipboardChord } from './context-menu-model.js';
 import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { layerCommandsEnabled, wrapsInSection } from './layer-command-model.js';
@@ -138,6 +138,12 @@ const REFUSES_SECTIONS: ReadonlySet<string> = new Set([
   'addAutoLayout',
   'removeAutoLayout',
 ]);
+/** V175-L2: the actions whose command refuses a layer in a boolean. */
+const REFUSES_SOURCES: ReadonlySet<string> = new Set([
+  'frameSelection',
+  'maskGroup',
+  'addAutoLayout',
+]);
 const holdsSection = ({ document, selection }: CommandSearchInput): boolean =>
   selection.some((id) => document.nodes[id]?.type === 'section');
 
@@ -150,10 +156,21 @@ const CLIPBOARD_KEYS: Readonly<Record<string, string>> = { copy: 'C', cut: 'X', 
 
 const NO_PATH_COMMANDS: PathCommands = { cut: false, join: false };
 
-function disabled(input: CommandSearchInput, action: string, path: PathCommands): boolean {
+function disabled(
+  input: CommandSearchInput,
+  action: string,
+  path: PathCommands,
+  args: Args = {},
+): boolean {
   if (NEEDS_SELECTION.has(action) && input.selection.length === 0) return true;
   if (REFUSES_SECTIONS.has(action) && holdsSection(input)) return true;
+  if (REFUSES_SOURCES.has(action) && anyInBoolean(input.document, input.selection)) return true;
   switch (action) {
+    // V175-L1, greyed as in the menus.
+    case 'boolean': {
+      const target = booleanTarget(input.document, input.selection);
+      return target === null || (target.type === 'change' && target.op === args.op);
+    }
     case 'undo':
       return input.history.undoDepth === 0;
     case 'redo':
@@ -292,7 +309,7 @@ export function commandEntries(
         key === undefined
           ? exactShortcut(input, action, args)
           : clipboardChord(keymap, action, key),
-      disabled: disabled(input, action, path),
+      disabled: disabled(input, action, path, args),
       run: (execute) =>
         execute({ type: 'runAction', action, ...(args === undefined ? {} : { args }) }),
     });
@@ -319,7 +336,8 @@ export function commandEntries(
     }
   }
   const types = selection.map((id) => document.nodes[id]?.type ?? '');
-  for (const button of symbolActions(selection, types)) {
+  const sources = anyInBoolean(document, selection);
+  for (const button of symbolActions(selection, types, EN_MESSAGES, sources)) {
     entries.push({
       id: button.testId,
       ...words(

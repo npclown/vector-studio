@@ -1,5 +1,6 @@
+import { canLieInBoolean } from '@vector-studio/react';
 import type { Command, DocumentV8, NodeV8 } from '@vector-studio/react';
-import { isBooleanSource } from './boolean-model.js';
+import { inBoolean } from './boolean-model.js';
 import { isGround } from './layer-command-model.js';
 import type { LayerRow } from './layer-model.js';
 
@@ -112,8 +113,9 @@ const remaining = (document: DocumentV8, moved: ReadonlySet<string>, parent: str
   childrenOf(document, parent).filter((id) => !moved.has(id));
 
 /**
- * `drop`, or null when a component set would take a non-symbol, a boolean a layer that cannot be
- * combined (V129-L1), a section would leave the pages and sections (V174-P2), or nothing would change.
+ * `drop`, or null when a component set would take a non-symbol, a boolean, or a group
+ * in one, a layer that cannot lie there (V129-L1, V175-L3), a section would leave the pages and
+ * sections (V174-P2), or nothing would change.
  */
 function checked(
   document: DocumentV8,
@@ -123,7 +125,12 @@ function checked(
   const nodes = [...moved].map((id) => nodeOf(document, id));
   const parent = nodeOf(document, drop.parent)?.type;
   if (parent === 'symbolSet' && nodes.some((node) => node?.type !== 'symbol')) return null;
-  if (parent === 'boolean' && !nodes.every(isBooleanSource)) return null;
+  if (
+    (parent === 'boolean' || inBoolean(document, drop.parent)) &&
+    !canLieInBoolean(document, [...moved])
+  ) {
+    return null;
+  }
   if (!isGround(document, drop.parent) && nodes.some((node) => node?.type === 'section'))
     return null;
   if (nodes.every((node) => node?.parent === drop.parent)) {

@@ -25,7 +25,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
-import { booleanCommand, booleanNotice, booleanTarget } from './boolean-model.js';
+import { anyInBoolean, booleanCommand, booleanNotice, booleanTarget } from './boolean-model.js';
 import { componentNotice } from './component-model.js';
 import {
   actionName,
@@ -87,6 +87,9 @@ const ACTION_GROUPS: readonly (readonly [MessageKey, readonly string[]])[] = [
 
 const selectedTypes = (snapshot: EditorSnapshot): readonly string[] =>
   snapshot.selection.map((id) => snapshot.document.nodes[id]?.type ?? '');
+/** V175-L2. */
+const selectsSources = ({ document, selection }: EditorSnapshot): boolean =>
+  anyInBoolean(document, selection);
 const sameTypes = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((type, index) => type === b[index]);
 
@@ -256,6 +259,7 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
   const first = useNode(selection[0] ?? '');
   const types = useEditorSelector(selectedTypes, sameTypes);
   const pathOverlay = useEditorQuery(PATH_OVERLAY);
+  const sources = useEditorSelector(selectsSources);
   const extensions = useEditorQuery(EXTENSIONS);
   const keymap = useEditorQuery(KEYMAP);
   const [refusal, show] = useRefusal();
@@ -264,9 +268,12 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
   const picked = usePickNotice();
   const imageNotice = useImageNotice();
   const copyNotice = useCopyAsNotice();
-  const edits = editActions({ selection, history, first, pathOverlay });
+  const edits = editActions({ selection, history, first, pathOverlay, sources });
   const byId = new Map(
-    [...edits, ...symbolActions(selection, types)].map((button) => [button.testId, button]),
+    [...edits, ...symbolActions(selection, types, messages, sources)].map((button) => [
+      button.testId,
+      button,
+    ]),
   );
   const tools = editorToolbarTools(extensions);
   const run = (button: ActionButton) => show(runAction(execute, button));

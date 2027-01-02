@@ -1,3 +1,4 @@
+import { canCombine } from '@vector-studio/react';
 import type {
   BooleanOp,
   BooleanState,
@@ -5,7 +6,6 @@ import type {
   CommandResult,
   DocumentV8,
   KeyBinding,
-  NodeV8,
 } from '@vector-studio/react';
 import { shortcutFor } from './editor-toolbar-model.js';
 import { EN_MESSAGES, type MessageKey, type Messages } from './messages.js';
@@ -31,47 +31,52 @@ export const booleanOps = (messages: Messages): readonly (readonly [BooleanOp, s
     messages[`menu.${op}`],
   ]);
 
-const SOURCE_TYPES: ReadonlySet<NodeV8['type']> = new Set([
-  'rectangle',
-  'ellipse',
-  'path',
-  'custom',
-  'boolean',
-]);
+/** V175-N1: whether a boolean is among the ancestors of `id`, at any depth. */
+export function inBoolean(document: DocumentV8, id: string): boolean {
+  let node = document.nodes[id];
+  while (node !== undefined) {
+    node = document.nodes[node.parent];
+    if (node?.type === 'boolean') return true;
+  }
+  return false;
+}
 
-/** Whether a node can be combined, and so lie in a boolean (V129-S1). */
-export const isBooleanSource = (node: NodeV8 | undefined): boolean =>
-  node !== undefined && SOURCE_TYPES.has(node.type);
+/**
+ * V175-L2: whether one of `ids` is in a boolean, where no frame, mask, component or auto layout can
+ * be made and no instance detached.
+ */
+export const anyInBoolean = (document: DocumentV8, ids: readonly string[]): boolean =>
+  ids.some((id) => inBoolean(document, id));
 
 /** What the boolean buttons do for a selection (V129-L4). */
 export type BooleanTarget = Readonly<
   { type: 'create' } | { type: 'change'; id: string; op: BooleanOp }
 >;
 
+/** The last answer for a document: a group is walked through once, not at every pan. */
+const TARGETS = new WeakMap<
+  DocumentV8,
+  Readonly<{ selection: readonly string[]; target: BooleanTarget | null }>
+>();
+
 /**
- * V129-L4: `change` for exactly one boolean, `create` for a selection that qualifies (E41 section
- * 2.1): two or more visible rectangles, ellipses, paths, custom nodes or booleans with one parent,
- * none a mask group's source. Null for any other. A custom node without a path still reaches the
- * command, which refuses it with `editor.boolean-unsupported`.
+ * V129-L4, V175-L1: `change` for exactly one boolean, `create` for a selection that `booleanNodes`
+ * takes. Null for any other. A custom node without a path still reaches the command, which refuses
+ * it with `editor.boolean-unsupported`.
  */
 export function booleanTarget(
   document: DocumentV8,
   selection: readonly string[],
 ): BooleanTarget | null {
-  const nodes = selection.map((id) => document.nodes[id]);
-  const [first] = nodes;
-  if (first === undefined) return null;
-  if (nodes.length === 1) {
-    return first.type === 'boolean' ? { type: 'change', id: first.id, op: first.op } : null;
+  if (selection.length === 1) {
+    const only = document.nodes[selection[0]!];
+    return only?.type === 'boolean' ? { type: 'change', id: only.id, op: only.op } : null;
   }
-  const { parent } = first;
-  if (!nodes.every((node) => isBooleanSource(node) && node!.parent === parent && node!.visible)) {
-    return null;
-  }
-  const owner = document.nodes[parent];
-  return owner?.type === 'maskGroup' && selection.includes(owner.children[0]!)
-    ? null
-    : { type: 'create' };
+  const last = TARGETS.get(document);
+  if (last?.selection === selection) return last.target;
+  const target = canCombine(document, selection) ? ({ type: 'create' } as const) : null;
+  TARGETS.set(document, { selection, target });
+  return target;
 }
 
 /** The command of the button for `op`. */
