@@ -5,6 +5,7 @@ import type {
   EditorSnapshot,
   KeyBinding,
   PagePoint,
+  PathCommands,
   SelectionHandles,
 } from '@vector-studio/react';
 import { anyInBoolean, booleanActions, flattenAction } from './boolean-model.js';
@@ -63,6 +64,11 @@ export type ContextMenuInput = Readonly<{
   snapshot: EditorSnapshot;
   /** The page point the menu was opened at: where "Paste here" puts the paste. */
   point: PagePoint;
+  /**
+   * The `pathCommands` query's value (V177-K4); without it "Cut path at points", "Join" and "Join
+   * paths" are disabled.
+   */
+  pathCommands?: PathCommands;
 }>;
 
 /**
@@ -159,6 +165,29 @@ function deleteItem(
   );
 }
 
+/**
+ * V177-U1: the cut at the selected points and the join of two selected ends, in path edit mode
+ * only. Both run their keymap action.
+ */
+function pathEditItems(
+  { keymap, pathEdit }: EditorSnapshot,
+  commands: PathCommands | undefined,
+  messages: Messages,
+): ContextMenuItem[] {
+  if (pathEdit === null) return [];
+  const entry = (id: string, label: string, action: string, enabled: boolean | undefined) =>
+    item(
+      id,
+      label,
+      shortcutFor(keymap, action),
+      single(enabled === true ? { type: 'runAction', action } : null),
+    );
+  return [
+    entry('cut-path', messages['menu.cutPath'], 'cutPath', commands?.cut),
+    entry('join-points', messages['menu.joinPoints'], 'joinPaths', commands?.join),
+  ];
+}
+
 /** The paste item: the in-memory clipboard pasted with its bounds centred on `point`. */
 function pasteItem(
   keymap: readonly KeyBinding[],
@@ -180,7 +209,8 @@ function pasteItem(
  * style (V-54), paste to replace (V-156), select same fill, stroke, effects, font, text
  * properties or component (V-102, for one selected layer), arrange (bring to
  * front, forward, send backward, to back), flip horizontal and vertical (V-53), quarter turns and resize to fit (V-156), outline
- * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
+ * stroke and simplify path (V-75, only for a stroke or a path), join paths (V-177, only for two
+ * paths), grouping (group,
  * frame, section for layers on the page or in a section (V174-P1), ungroup for one selected group,
  * mask group, boolean or section, mask for two or more), booleans (union, subtract, intersect, exclude, only when the selection qualifies or is
  * one boolean, E41, V-129) and flatten (only with a selected boolean), show or hide (hide when any
@@ -190,9 +220,11 @@ function pasteItem(
  * With a section, or a layer in a boolean (V175-L2), selected the items whose command refuses one
  * are disabled. Without a selection (empty canvas): paste here,
  * select all (the scope's visible unlocked children, else the page's), zoom to fit and zoom to 100%.
+ * In path edit mode "Delete points" stands for delete, followed by "Cut path at points" and "Join"
+ * (V-177).
  */
 export function contextMenuItems(
-  { snapshot, point }: ContextMenuInput,
+  { snapshot, point, pathCommands }: ContextMenuInput,
   messages: Messages = EN_MESSAGES,
 ): ContextMenuModel {
   const { selection, keymap, document } = snapshot;
@@ -292,6 +324,7 @@ export function contextMenuItems(
   const flatten = flattenAction(document, ids, keymap);
   const combine = combineAction(document, ids, messages);
   const { outline, simplify } = pathActions(document, ids, keymap, snapshot.viewport.zoom);
+  const twoPaths = types.length === 2 && types.every((type) => type === 'path');
   const layoutAction = autoLayoutMenuAction(nodes, messages);
   const sames = selectSameActions(document, snapshot.activePage, ids, messages);
   const symbolItem = (id: 'create-symbol' | 'create-instance' | 'detach') =>
@@ -326,6 +359,7 @@ export function contextMenuItems(
         single({ type: 'runAction', action: 'duplicate' }),
       ),
       deleteItem(snapshot, shortcut('delete'), messages),
+      ...pathEditItems(snapshot, pathCommands, messages),
     ],
     // V-104 contract, V104-M1: the chord is the canvas's own key (V104-K1), not a keymap action.
     [
@@ -388,8 +422,9 @@ export function contextMenuItems(
         ? [actionItem('fit-frame', messages['menu.fitFrame'], 'fitFrame', able.fit && !section)]
         : []),
     ],
-    // V-75 contract, V75-U1: each only when the selection holds a layer it takes.
-    ...(outline === null && simplify === null
+    // V-75 contract, V75-U1: each only when the selection holds a layer it takes. V177-U2: "Join
+    // paths" only for two paths.
+    ...(outline === null && simplify === null && !twoPaths
       ? []
       : [
           [
@@ -413,6 +448,16 @@ export function contextMenuItems(
                     single(simplify.command),
                   ),
                 ]),
+            ...(twoPaths
+              ? [
+                  actionItem(
+                    'join-paths',
+                    messages['menu.joinPaths'],
+                    'joinPaths',
+                    pathCommands?.join === true,
+                  ),
+                ]
+              : []),
           ],
         ]),
     [
@@ -540,16 +585,20 @@ export function contextMenuItems(
  * here" (a row names no place on the page), and after the first group "Rename"
  * (`context-rename`), enabled for exactly one selected layer, with the chord of the keymap's
  * `rename` action; it calls `rename` with the layer's ID and sends no command. Empty without a
- * selection.
+ * selection. `pathCommands` is as in `ContextMenuInput`.
  */
 export function layerMenuItems(
   snapshot: EditorSnapshot,
   rename: (id: string) => void,
   messages: Messages = EN_MESSAGES,
+  pathCommands?: PathCommands,
 ): ContextMenuModel {
   const { selection } = snapshot;
   if (selection.length === 0) return [];
-  const [edit, ...rest] = contextMenuItems({ snapshot, point: { x: 0, y: 0 } }, messages);
+  const [edit, ...rest] = contextMenuItems(
+    { snapshot, point: { x: 0, y: 0 }, ...(pathCommands === undefined ? {} : { pathCommands }) },
+    messages,
+  );
   const only = selection.length === 1 ? selection[0]! : null;
   return [
     edit!.filter((entry) => entry.clipboard !== 'paste'),
@@ -587,7 +636,7 @@ const SUBMENUS: readonly Readonly<{ id: string; label: MessageKey; match: RegExp
   {
     id: 'path',
     label: 'menu.path',
-    match: /^context-(?:outline-stroke|simplify|flatten|boolean-.+)$/u,
+    match: /^context-(?:outline-stroke|simplify|join-paths|flatten|boolean-.+)$/u,
   },
   {
     id: 'component',

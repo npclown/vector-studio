@@ -236,6 +236,7 @@ export const EN_WORDS = {
   'menu.path': 'Path',
   'menu.outlineStroke': 'Outline stroke',
   'menu.joinPaths': 'Join paths',
+  'menu.joinPoints': 'Join',
   'menu.cutPath': 'Cut path at points',
   'menu.simplify': 'Simplify path',
   'menu.union': 'Union',

@@ -307,6 +307,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
           rect1: { ...box(300, 0, 40, 40), fills: [fill(1)], stroke: stroke(3), locked: true },
           rect2: { ...box(320, 0, 40, 40), fills: [fill(1)], stroke: stroke(3), visible: false },
           path: pathSpec(box(400, 0, 40, 40)),
+          path2: pathSpec(box(450, 0, 40, 40)),
           frame: { type: 'frame', ...box(0, 400, 50, 50), children: { c: {} } },
           auto: {
             type: 'frame',
@@ -416,11 +417,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     // names of the menus themselves are in the components above.
     expect([...read].filter((label) => !Object.hasOwn(EN_MESSAGES, label))).toEqual([]);
     const words = Object.keys(EN_MESSAGES).filter((key) => key.startsWith('menu.'));
-    // The menus show the two path commands from V-177 U3 on; until then the shortcut list and the
-    // command search do.
-    expect(words.filter((key) => !read.has(key))).toEqual([
-      ...['menu.canvas', 'menu.layer', 'menu.joinPaths', 'menu.cutPath'],
-    ]);
+    expect(words.filter((key) => !read.has(key))).toEqual(['menu.canvas', 'menu.layer']);
   });
 
   it('in the rows of the layer list, and why a boolean draws nothing', () => {
