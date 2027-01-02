@@ -11,6 +11,7 @@ import {
   type EditorSnapshot,
 } from '@vector-studio/react';
 import { useState, type ReactNode } from 'react';
+import { anyInBoolean } from './boolean-model.js';
 import { componentNotice } from './component-model.js';
 import { useMessageTable, useMessages } from './locale.js';
 import {
@@ -38,6 +39,9 @@ const GROUP = { display: 'flex', gap: 8 } as const;
 /** The selected nodes' types, '' for a missing node, compared element by element. */
 const selectedTypes = (snapshot: EditorSnapshot): readonly string[] =>
   snapshot.selection.map((id) => snapshot.document.nodes[id]?.type ?? '');
+/** V175-L2. */
+const selectsSources = ({ document, selection }: EditorSnapshot): boolean =>
+  anyInBoolean(document, selection);
 const sameTypes = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((type, index) => type === b[index]);
 
@@ -89,6 +93,7 @@ export function ToolbarPrimaryRow({ children }: ToolbarRowProps) {
   const selection = useSelection();
   const first = useNode(selection[0] ?? '');
   const pathOverlay = useEditorQuery(PATH_OVERLAY);
+  const sources = useEditorSelector(selectsSources);
   const extensions = useEditorQuery(EXTENSIONS);
   const [refusal, show] = useRefusal();
   const t = useMessages();
@@ -107,7 +112,7 @@ export function ToolbarPrimaryRow({ children }: ToolbarRowProps) {
         </button>
       ))}
       <Actions
-        buttons={editActions({ selection, history, first, pathOverlay }, messages)}
+        buttons={editActions({ selection, history, first, pathOverlay, sources }, messages)}
         onRun={(button) => show(runAction(execute, button))}
       />
       {children}
@@ -131,6 +136,7 @@ export function ToolbarSecondaryRow({ children }: ToolbarRowProps) {
   const zoom = useViewport().zoom;
   const selection = useSelection();
   const types = useEditorSelector(selectedTypes, sameTypes);
+  const sources = useEditorSelector(selectsSources);
   const [refusal, show] = useRefusal();
   const t = useMessages();
   const messages = useMessageTable();
@@ -144,7 +150,7 @@ export function ToolbarSecondaryRow({ children }: ToolbarRowProps) {
         </output>
       </span>
       <span role="group" aria-label={t('toolbar.components')} style={GROUP}>
-        <Actions buttons={symbolActions(selection, types, messages)} onRun={onRun} />
+        <Actions buttons={symbolActions(selection, types, messages, sources)} onRun={onRun} />
       </span>
       {children}
       {refusal === null ? null : (

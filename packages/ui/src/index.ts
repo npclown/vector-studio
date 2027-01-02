@@ -15,6 +15,7 @@ export {
   EditorCanvas,
   EditorProvider,
   canCombine,
+  canLieInBoolean,
   copyAs,
   createImageSource,
   crossAlignOf,

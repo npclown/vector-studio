@@ -195,7 +195,7 @@ Linux container, 4 cores, no GPU, Node 24.22.1, geometry WASM built. Written on 
 | `pnpm test:v58-rename-pages` | A16 | 6 passed |
 | `pnpm test:v162-theme` | A16 | 114 passed, 8 failed: the same eight "Korean fits" tests as on the base (the container's font, see U3) |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16 | passed |
-| headed Chrome and Edge on the main PC, tier 2 and the suites above | A16, A17 | pending |
+| headed Chrome and Edge on the main PC, at e6ceef1 | A16, A17 | v174-sections 13+13, v162-theme 122+122, v58-rename-pages 6+6 and v46-topbar 23+23: 328 of 328 without a repeat. The counts of tier 2 are in [#865](https://github.com/npclown/vector-studio/pull/865). All counts are the PC session's report |
 | the clipboard tests of `m2` (one) and `m6b` (two), `v122`, `v156`, `v157`, `v104`, V160-A6, headed on the main PC | A16 | NOT RUN: they use the system clipboard and wait for the user's yes |
 
 ### Screenshots of U4
