@@ -1,15 +1,22 @@
 import {
+  isSplitEnvelopeText,
   newerFormat,
+  openSplitEnvelope,
   parseEnvelope,
   serializeEnvelope,
+  serializeSplitEnvelope,
   type PersistenceEnvelope,
+  type SplitEnvelope,
 } from '@vector-studio/model';
 import { fail, type PersistenceErrorCode, type StoreFailure } from './codes.js';
+import { deleteImages, imageKey, storeImages } from './image-layout.js';
 import { clearWithVersions, type ClearOptions, type TakenVersions } from './version-layout.js';
 
 // MVP M5 contract, section 4.2 (M5-Q10 (a)): one database at IndexedDB version 1, one object
 // store `envelopes`, one record under the host's key holding the envelope text of
-// `serializeEnvelope`, so a store entry and a saved file share one format and one parser.
+// `serializeEnvelope`, so a store entry and a saved file share one format and one parser. V-179
+// contract, section 2: the entry of a document with images may instead be the split text, with
+// each image under an array key of its own (`image-layout.ts`), changed in one transaction.
 
 export const DEFAULT_DATABASE_NAME = 'vector-studio';
 export const DEFAULT_KEY = 'default';
@@ -29,10 +36,17 @@ export type DocumentStoreOptions = {
    * `clear` refused over it answers its newer-version code, so it is never replaced or cleared.
    */
   detectConflicts?: boolean;
+  /**
+   * V179-P1: write a document with images in the split form, each image once under a key of its
+   * own, so that a later write puts the small text and only the images that came. Every store
+   * reads both forms. Default false: the whole text is written, as a saved file has it.
+   */
+  splitImages?: boolean;
 };
 
+/** V179-P1: `split` is there exactly when the entry read was a split text. */
 export type ReadResult =
-  Readonly<{ ok: true; envelope: PersistenceEnvelope | null }> | StoreFailure;
+  Readonly<{ ok: true; envelope: PersistenceEnvelope | null; split?: true }> | StoreFailure;
 export type WriteResult = Readonly<{ ok: true; written: boolean }> | StoreFailure;
 /** V158-P6: `taken` is there when the versions were asked for with `'take'`. */
 export type ClearResult = Readonly<{ ok: true; taken?: TakenVersions }> | StoreFailure;
@@ -62,7 +76,8 @@ export async function openDocumentStore(options: DocumentStoreOptions = {}): Pro
   const database = await openDatabase(options);
   if (database === null) return fail('persistence.unavailable');
   const key = options.key ?? DEFAULT_KEY;
-  return { ok: true, store: createStore(database, key, options.detectConflicts ?? false) };
+  const { detectConflicts = false, splitImages = false } = options;
+  return { ok: true, store: createStore(database, key, detectConflicts, splitImages) };
 }
 
 /**
@@ -143,19 +158,33 @@ export function openDatabase(
 }
 
 /** V43-S1: an entry as compared; `undefined` is an absent entry and null one that is not a string. */
-function comparable(value: unknown): string | null | undefined {
+type Entry = string | null | undefined;
+function comparable(value: unknown): Entry {
   return value === undefined || typeof value === 'string' ? value : null;
 }
 
 const isNewer = (code: string): boolean =>
   code === 'envelope.newer-version' || code === 'document.newer-version';
 
-/** V121-F5: the answer to a write or clear over an entry that is not the known one. */
-function refused(entry: string | null | undefined): StoreFailure {
-  return (typeof entry === 'string' ? newerFormat(entry) : null) ?? fail('persistence.conflict');
+const isSplit = (entry: Entry): entry is string =>
+  typeof entry === 'string' && isSplitEnvelopeText(entry);
+
+/** V121-F5 and V179-P2: the newer-version answer of an entry in either form, or null. */
+function newerEntry(entry: Entry): StoreFailure | null {
+  if (!isSplit(entry)) return typeof entry === 'string' ? newerFormat(entry) : null;
+  const opened = openSplitEnvelope(entry);
+  return !opened.ok && isNewer(opened.code) ? opened : null;
 }
 
-function createStore(database: IDBDatabase, key: string, detectConflicts: boolean): DocumentStore {
+/** V121-F5: the answer to a write or clear over an entry that is not the known one. */
+const refused = (entry: Entry): StoreFailure => newerEntry(entry) ?? fail('persistence.conflict');
+
+function createStore(
+  database: IDBDatabase,
+  key: string,
+  detectConflicts: boolean,
+  splitImages: boolean,
+): DocumentStore {
   let closed = false;
   // The last text known to be the entry's value; null means unknown, so the next write runs.
   let lastText: string | null = null;
@@ -163,7 +192,10 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
   // pending, so a write is never skipped against a value a pending transaction may replace.
   let pending = 0;
   // V43-S1: the entry this store last read or wrote; absent at first.
-  let known: string | null | undefined;
+  let known: Entry;
+  // V179-P2: the entry could not be read, so a stored image may be damaged; the next write puts
+  // every image, and only its success ends this. Only ever true with `splitImages`.
+  let unsure = false;
 
   const close = (): void => {
     if (closed) return;
@@ -183,9 +215,20 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
       return new Promise<ReadResult>((resolve) => {
         let request: IDBRequest;
         let tx: IDBTransaction;
+        let opened: ReturnType<typeof openSplitEnvelope> | null = null;
+        let images: readonly IDBRequest<unknown>[] = [];
         try {
           tx = transaction('readonly');
-          request = tx.objectStore(OBJECT_STORE_NAME).get(key);
+          const entries = tx.objectStore(OBJECT_STORE_NAME);
+          request = entries.get(key);
+          // V179-P2: the images of a split text are asked for while the transaction is alive. An
+          // exception here aborts it, which reports a failed read.
+          request.onsuccess = () => {
+            const entry = comparable(request.result);
+            if (!isSplit(entry)) return;
+            opened = openSplitEnvelope(entry);
+            if (opened.ok) images = opened.images.map((hash) => entries.get(imageKey(key, hash)));
+          };
         } catch {
           resolve(fail('persistence.read-failed'));
           return;
@@ -204,8 +247,13 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
           const value: unknown = request.result;
           // V121-F5: a newer entry stays someone else's, so no write or clear replaces it.
           const text = typeof value === 'string' ? value : null;
-          const parsed = text === null ? null : parseEnvelope(text);
-          if (parsed === null || parsed.ok || !isNewer(parsed.code)) known = comparable(value);
+          const parsed = opened?.ok
+            ? opened.finish(images.map(({ result }) => result))
+            : (opened ?? (text === null ? null : parseEnvelope(text)));
+          if (parsed === null || parsed.ok || !isNewer(parsed.code)) {
+            known = comparable(value);
+            if (splitImages && value !== undefined && !parsed?.ok) unsure = true;
+          }
           if (value === undefined) {
             // No record: nothing is known to be stored.
             if (pending === 0) lastText = null;
@@ -221,44 +269,65 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
             return;
           }
           if (pending === 0) lastText = text;
-          resolve({ ok: true, envelope: parsed.envelope });
+          const { envelope } = parsed;
+          resolve(opened === null ? { ok: true, envelope } : { ok: true, envelope, split: true });
         };
       });
     },
 
     write(envelope: PersistenceEnvelope): Promise<WriteResult> {
       if (closed) return Promise.resolve(fail('persistence.unavailable'));
-      let text: string;
+      let form: SplitEnvelope;
       try {
-        text = serializeEnvelope(envelope);
+        // V179-P3: split only for a document with images.
+        form =
+          splitImages && Object.keys(envelope.document.images ?? {}).length > 0
+            ? serializeSplitEnvelope(envelope)
+            : { text: serializeEnvelope(envelope), images: {} };
       } catch {
         // A value the serializer cannot write fails like a write, without a transaction.
         lastText = null;
         return Promise.resolve(fail('persistence.write-failed'));
       }
-      if (!detectConflicts && pending === 0 && lastText !== null && text === lastText) {
+      const { text, images } = form;
+      if (!detectConflicts && !unsure && pending === 0 && lastText !== null && text === lastText) {
         return Promise.resolve({ ok: true, written: false });
       }
       return new Promise<WriteResult>((resolve) => {
         let tx: IDBTransaction;
         let outcome: 'written' | 'unchanged' | 'conflict' = 'written';
-        let found: string | null | undefined;
+        let found: Entry;
+        let everyImage = false;
         try {
           tx = transaction('readwrite');
           const entries = tx.objectStore(OBJECT_STORE_NAME);
+          // V179-P3 and P5: the images and the text go in together. A store without `splitImages`
+          // has images to delete only where the entry it replaces is split.
+          const put = (): void => {
+            if (!splitImages && !isSplit(known)) {
+              entries.put(text, key);
+              return;
+            }
+            const listing = entries.getAllKeys();
+            listing.onsuccess = () => {
+              everyImage = unsure;
+              storeImages(entries, key, listing.result, images, everyImage);
+              entries.put(text, key);
+            };
+          };
           if (detectConflicts) {
             const current = entries.get(key);
             // An exception here aborts the transaction, which reports a failed write.
             current.onsuccess = () => {
               const entry = comparable(current.result);
-              if (entry === text) outcome = 'unchanged';
-              else if (entry === known) entries.put(text, key);
+              if (entry === text && !unsure) outcome = 'unchanged';
+              else if (entry === known || entry === text) put();
               else {
                 outcome = 'conflict';
                 found = entry;
               }
             };
-          } else entries.put(text, key);
+          } else put();
         } catch {
           lastText = null;
           resolve(fail('persistence.write-failed'));
@@ -284,6 +353,7 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
             return;
           }
           known = text;
+          if (everyImage) unsure = false;
           // Read-write transactions on one store complete in creation order, so the last one
           // to complete leaves its text in the cache.
           if (!closed) lastText = text;
@@ -298,15 +368,22 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
       return new Promise<ClearResult>((resolve) => {
         let tx: IDBTransaction;
         let conflict = false;
-        let found: string | null | undefined;
+        let found: Entry;
         let refusal: PersistenceErrorCode | null = null;
         const taken: { key: IDBValidKey; value: unknown }[] = [];
         try {
           tx = transaction('readwrite');
           const entries = tx.objectStore(OBJECT_STORE_NAME);
           const remove = (): void => {
-            if (options === undefined) entries.delete(key);
-            else clearWithVersions(entries, key, options, taken, (code) => (refusal = code));
+            if (options !== undefined) {
+              clearWithVersions(entries, key, options, taken, (code) => (refusal = code));
+              return;
+            }
+            entries.delete(key);
+            // V179-P6: its images go with it.
+            if (!splitImages && !isSplit(known)) return;
+            const listing = entries.getAllKeys();
+            listing.onsuccess = () => deleteImages(entries, key, listing.result);
           };
           if (detectConflicts) {
             const current = entries.get(key);
