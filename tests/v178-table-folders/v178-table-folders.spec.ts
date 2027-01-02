@@ -518,7 +518,7 @@ test('V178-P1 a folder without siblings stands where one with a grip does', asyn
 
 const BASE = JSON.parse(readFileSync(path.join(import.meta.dirname, 'base.json'), 'utf8')) as {
   controls: readonly string[];
-  lines: Readonly<Record<string, number>>;
+  rows: readonly string[];
 };
 
 test('V178-A9 without "/" the panel has its controls and lines of before', async ({ page }) => {
@@ -528,16 +528,16 @@ test('V178-A9 without "/" the panel has its controls and lines of before', async
   const names = await controls(page);
   // The grips, each just before the name of its row, are all that came.
   const grips = names.filter((name) => name.startsWith('Move '));
-  expect(grips).toHaveLength(Object.keys(BASE.lines).length);
+  expect(grips).toHaveLength(BASE.rows.length);
   for (const grip of grips) {
     const next = names[names.indexOf(grip) + 1]!;
     expect(next.toLowerCase()).toBe(`${grip.slice('Move '.length)} name`);
   }
   expect(names.filter((name) => !grips.includes(name))).toEqual(BASE.controls);
   const found = await rows(page);
-  expect(found.map(({ name }) => name)).toEqual(Object.keys(BASE.lines));
-  for (const { name, lines, width } of found) {
-    expect.soft(lines, name).toBeLessThanOrEqual(BASE.lines[name]!);
+  expect(found.map(({ name }) => name)).toEqual(BASE.rows);
+  for (const { name, lines, linesBefore, width } of found) {
+    expect.soft(lines, name).toBeLessThanOrEqual(linesBefore);
     expect.soft(width, name).toBeGreaterThanOrEqual(64);
   }
   const spill = () =>

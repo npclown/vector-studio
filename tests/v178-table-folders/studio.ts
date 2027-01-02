@@ -102,15 +102,16 @@ export const controls = async (page: Page): Promise<readonly string[]> => {
   );
 };
 
-/** Every entry's row: the lines it takes, and the width of its name field in px. */
+/**
+ * Every entry's row: the lines it takes, the lines it took before V-178 in this browser's fonts (no
+ * grip, and the name field without `NAME_STYLE`), and the width of its name field in px.
+ */
 export const rows = (page: Page) =>
   page.getByTestId('styles-panel').evaluate((root) => {
     const named = [...root.querySelectorAll('input')].filter((input) =>
       /^(Style|Text style|Effect style|Grid style|Variable) \d+ name$/u.test(input.ariaLabel ?? ''),
     );
-    return named.map((input) => {
-      let row = input.parentElement!;
-      while (getComputedStyle(row).flexWrap !== 'wrap') row = row.parentElement!;
+    const linesOf = (row: HTMLElement) => {
       let lines = 0;
       let bottom = -Infinity;
       for (const part of row.children) {
@@ -119,7 +120,20 @@ export const rows = (page: Page) =>
         if (box.top >= bottom) lines += 1;
         bottom = box.top >= bottom ? box.bottom : Math.max(bottom, box.bottom);
       }
-      return { name: input.ariaLabel!, lines, width: input.getBoundingClientRect().width };
+      return lines;
+    };
+    return named.map((input) => {
+      let row = input.parentElement!;
+      while (getComputedStyle(row).flexWrap !== 'wrap') row = row.parentElement!;
+      const now = { lines: linesOf(row), width: input.getBoundingClientRect().width };
+      const grip = row.querySelector<HTMLElement>('[data-drag-handle]');
+      const styles = [input.style.cssText, grip?.style.cssText];
+      for (const name of ['flex', 'min-width', 'box-sizing']) input.style.removeProperty(name);
+      if (grip !== null) grip.style.display = 'none';
+      const linesBefore = linesOf(row);
+      input.style.cssText = styles[0]!;
+      if (grip !== null) grip.style.cssText = styles[1]!;
+      return { name: input.ariaLabel!, ...now, linesBefore };
     });
   });
 

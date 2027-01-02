@@ -73,20 +73,20 @@
     "Add text variable",
     "Add boolean variable"
   ],
-  "lines": {
-    "Style 1 name": 2,
-    "Style 2 name": 2,
-    "Style 3 name": 1,
-    "Text style 1 name": 2,
-    "Text style 2 name": 2,
-    "Effect style 1 name": 2,
-    "Effect style 2 name": 2,
-    "Grid style 1 name": 2,
-    "Grid style 2 name": 2,
-    "Variable 1 name": 2,
-    "Variable 2 name": 2,
-    "Variable 3 name": 3,
-    "Variable 4 name": 3,
-    "Variable 5 name": 2
-  }
+  "rows": [
+    "Style 1 name",
+    "Style 2 name",
+    "Style 3 name",
+    "Text style 1 name",
+    "Text style 2 name",
+    "Effect style 1 name",
+    "Effect style 2 name",
+    "Grid style 1 name",
+    "Grid style 2 name",
+    "Variable 1 name",
+    "Variable 2 name",
+    "Variable 3 name",
+    "Variable 4 name",
+    "Variable 5 name"
+  ]
 }
