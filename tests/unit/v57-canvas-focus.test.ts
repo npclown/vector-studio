@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   returnsFocus as decide,
   takesFocusOnOpen,
+  takesSelectAll,
   type FocusSituation,
 } from '../../apps/next-host/src/v57-canvas-focus.js';
 import { textHost } from '../support/m6b-text-host.js';
@@ -40,6 +41,32 @@ describe('takesFocusOnOpen', () => {
     ['page text is selected', null, { ...still, textSelected: true }, own, false],
   ] as const)('%s', (_, active, situation, page, takes) => {
     expect(takesFocusOnOpen(active, situation, page)).toBe(takes);
+  });
+});
+
+// V-181 contract (docs/plans/viz-v181-page-selection-rows-contract.md), V181-A6.
+describe('takesSelectAll', () => {
+  const still = { menuOpen: false, modalOpen: false, guideShown: false };
+
+  test.each([
+    ['nothing has focus', null, still, true],
+    ['a button has focus', element(['button']), still, true],
+    [
+      'a button has focus while the guide is shown',
+      element(['button']),
+      { guideShown: true },
+      true,
+    ],
+    ['a text area has focus', element(['textarea']), still, false],
+    ['the canvas has focus', element(['canvas']), still, false],
+    ['a button of a dialog', element(['button'], ['dialog']), { modalOpen: true }, false],
+    ['a slider of the colour picker', element([], ['[role="dialog"]']), still, false],
+    ['nothing has focus under a modal dialog', null, { modalOpen: true }, false],
+    ['a button of the guide', element(['button'], ['.vs-guide']), { guideShown: true }, false],
+    ['nothing has focus while the guide is shown', null, { guideShown: true }, false],
+    ['a menu is open', element(['button']), { menuOpen: true }, false],
+  ] as const)('%s', (_, active, situation, takes) => {
+    expect(takesSelectAll(active, { ...still, ...situation })).toBe(takes);
   });
 });
 

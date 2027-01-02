@@ -32,6 +32,7 @@ import { Icon } from './icons.js';
 import { useMessages } from './locale.js';
 import type { MessageKey } from './messages.js';
 import { NUMBERS, type NumberRule } from './number-input.js';
+import { clearPageSelection } from './page-selection.js';
 import { paintCss } from './styles-model.js';
 
 // V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), P2 to P5 and P7: the colour picker
@@ -471,6 +472,7 @@ function PickerParts({
         // the press then starts from that colour.
         written.current = null;
         (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+        clearPageSelection(event.currentTarget);
         const now = written.current as Readonly<{ hsv: Hsv; change: ColourChange }> | null;
         event.currentTarget.setPointerCapture(event.pointerId);
         held.current.clear();

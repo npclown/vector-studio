@@ -43,7 +43,7 @@ A press belongs to the pointer (`pointerId`) and the button that started it. It 
 
 **V44-I6 press state.** `onPressChange(false)` follows the `pointerup` of I2 or I3 as it follows any release, also when the editor throws, so a due autosave write stays held until then.
 
-**V44-I7 selected page text** (V-180, 2027-01-02). A primary or middle press on the canvas clears the page's text selection, as a press elsewhere on a page does. Without this, a press inside selected text that spans the canvas (`Ctrl+A` while a control outside the canvas has the focus, or a text selection drawn across the canvas) starts the browser's own drag of that text, whose `pointercancel` cancels the press, and no press clears the selection. A selection inside a text field, the canvas's text input included, is not the page's and stays.
+**V44-I7 selected page text** (V-180, 2027-01-02). A primary or middle press on the canvas clears the page's text selection, as a press elsewhere on a page does. Without this, a press inside selected text that spans the canvas (`Ctrl+A` while a control outside the canvas has the focus, or a text selection drawn across the canvas) starts the browser's own drag of that text, whose `pointercancel` cancels the press, and no press clears the selection. A selection inside a text field, the canvas's text input included, is not the page's and stays. Since [V-181](viz-v181-page-selection-rows-contract.md) (2027-01-02) `Ctrl+A` outside the canvas selects the layers in the studio, so only another layout, a dialog or a text selection drawn by mouse leads here.
 
 ## 4. Acceptance criteria
 
@@ -55,7 +55,7 @@ A press belongs to the pointer (`pointerId`) and the button that started it. It 
 | V44-A4 | I4 to I6: another pointer neither moves nor ends a drag; listeners are removed at cleanup; the press ends once, after the editor handled the release | the same file |
 | V44-A5 | In a browser, on the next-host page with real mouse input: a drag with a dispatched window blur, a real canvas blur (`canvas.blur()`) and a released capture (`releasePointerCapture`) in the middle is applied at the release point; after a blur, a CDP `mouseMoved` with `buttons: 0` applies it at its last point | `tests/m2-next-host`, headed Chrome and Edge on the main PC |
 | V44-A6 | On the main PC in Chrome, a real focus change: another window takes focus from a held drag, which goes on; and a release over that window, after which the drag is applied on return. Recorded with the commit and the node's position before, during and after | a run on the main PC, recorded in section 6 |
-| V44-A7 | I7: with the page's text selected by `Ctrl+A` on a panel's checkbox, by `Ctrl+A` with the focus nowhere, or by a text selection drawn from the left panel over the canvas, the next drag moves the layer and the next draws one; a text edited on the canvas is still selected by a drag. A collapsed selection and a right press are left alone | `test:v57-canvas-focus` (`v180-page-selection.spec.ts`), headed Chrome and Edge on the main PC; `tests/unit/v44-drag-focus-loss.test.ts` |
+| V44-A7 | I7: with the page's text selected by `Ctrl+A` on a panel's checkbox, by `Ctrl+A` with the focus nowhere, or by a text selection drawn from the left panel over the canvas, the next drag moves the layer and the next draws one; a text edited on the canvas is still selected by a drag. A collapsed selection and a right press are left alone. Since [V-181](viz-v181-page-selection-rows-contract.md) the cases select the page's text through its `Selection`, because `Ctrl+A` there is the editor's; the headed result of section 6 is for the keys | `test:v57-canvas-focus` (`v180-page-selection.spec.ts`), headed Chrome and Edge on the main PC; `tests/unit/v44-drag-focus-loss.test.ts` |
 
 I3 lives in the window listeners, so a second `pointerdown` sent to the canvas handler alone does not end a press. An event without a `pointerId` (older test fakes) counts as the press's own.
 
@@ -69,7 +69,7 @@ Tests in `tests/unit/m2-input.test.ts` that assert the replaced rules change wit
 - A touch or pen that returns with a new ID ends the old press only with its `pointerdown`, not by hovering.
 - V-38's guide drag has its own blur rule (a blur ends it unwritten) and is unchanged.
 - A blur without a press still drops a pen path that has pending anchors, as M2 specifies. It is listed for a separate decision.
-- I7 covers presses on the canvas. With the page's text selected, a drag of a layer row or a page row is still lost to the browser's drag until a press on the canvas clears the selection (the grips of the style and variable lists start a drag the same way and were not tried), and `Ctrl+A` on a panel's control still selects the page's text and not the layers. Both are follow-ups of V-180.
+- I7 covers presses on the canvas. The drags of rows, grips and the colour picker, and `Ctrl+A` on a control outside the canvas, were repaired by [V-181](viz-v181-page-selection-rows-contract.md).
 - Touch and pen are covered by unit tests only. NOT RUN on hardware.
 
 ## 6. Record

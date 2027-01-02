@@ -296,7 +296,7 @@ export class CanvasInput {
     if (this.text === null || !this.text.active) {
       event.currentTarget.focus({ preventScroll: true });
     }
-    // V44-I7: selected page text that spans the canvas (Ctrl+A on a panel's control, say) would
+    // V44-I7: selected page text that spans the canvas (drawn by the mouse, say) would
     // make the browser drag that text from here and cancel the press. The selection of a text
     // field, the textarea's included, is collapsed here and stays.
     const selected = event.currentTarget.ownerDocument?.getSelection();

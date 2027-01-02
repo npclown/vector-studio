@@ -134,7 +134,7 @@ The studio calls them components everywhere (since 2026-12-28; [V-145 contract](
 
 ## Editing behavior
 
-- Click, additive, and marquee selection, with an outline that shows on any colour (since 2026-12-24; [V-65 contract](plans/viz-v65-selection-outline-contract.md))
+- Click, additive, and marquee selection, with an outline that shows on any colour (since 2026-12-24; [V-65 contract](plans/viz-v65-selection-outline-contract.md)); in the studio `Ctrl+A` selects the layers also while a control without text has the focus (since 2027-01-02, [V-181 contract](plans/viz-v181-page-selection-rows-contract.md))
 - Selecting an inner layer directly with Ctrl+click (Cmd on a Mac), its container with Shift+Enter and its siblings with Tab and Shift+Tab (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-93 contract](plans/viz-v93-select-inner-contract.md)); `Ctrl+M` lets Tab leave the canvas with the selection kept
 - Selecting, from one selected layer, the other layers of the page with the same fill, stroke, effects, font, text properties or component, from the right click menus (since 2026-12-25, picked from the feature inventory under the user's request for new work; [V-102 contract](plans/viz-v102-select-same-contract.md))
 - Move, resize, and rotate

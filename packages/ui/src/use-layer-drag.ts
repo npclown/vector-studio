@@ -18,6 +18,7 @@ import {
   type LayerDrop,
 } from './layer-drag.js';
 import type { LayerRow } from './layer-model.js';
+import { clearPageSelection } from './page-selection.js';
 
 // V-48 contract, V48-D1 to D6: the pointer half of dragging layer rows. The listeners sit on the
 // window, so the drag outlives its row when the windowed list unmounts it (V-20).
@@ -123,6 +124,7 @@ export function useLayerDrag(tree: Tree): Readonly<{
       const row = index == null ? undefined : latest.current.rows[Number(index)];
       if (row === undefined) return;
       stop.current?.();
+      clearPageSelection(press.currentTarget);
 
       const { pointerId, clientX: startX, clientY: startY } = press;
       const page = latest.current.page;

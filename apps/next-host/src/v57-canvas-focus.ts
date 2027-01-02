@@ -1,3 +1,5 @@
+import { eventChord } from '@vector-studio/editor-core';
+import { useEditor } from '@vector-studio/react';
 import { useEffect, useRef, type RefObject } from 'react';
 
 // V-57 (docs/plans/viz-v57-canvas-focus-contract.md): the editor reads its shortcuts from the
@@ -15,8 +17,14 @@ const DIALOG = 'dialog, [role="dialog"]';
 const GUIDE = '.vs-guide';
 /** Controls that a pointer goes on using after the press; they give focus back on `change`. */
 const PICKERS = 'select, input[type="color"], input[type="range"]';
+/** An open menu, or the button of one that has nothing to show (as V173-K3). */
+const OPEN_MENU = '[role="menu"], [aria-haspopup="menu"][aria-expanded="true"]';
 /** What a repeated mouse press does something in; elsewhere it only selects text. */
 const PRESSABLE = 'button, summary, label, input, select, textarea, canvas';
+
+/** What takes a text, whose Ctrl+A is its own. */
+const TEXT =
+  'textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="file"])';
 
 /** What `returnsFocus` reads of an element. */
 type FocusedLike = Readonly<{
@@ -249,4 +257,77 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
       element.removeEventListener('change', onChange, true);
     };
   }, [root]);
+}
+
+/** What else decides whether the studio takes the key for "select all". */
+export type SelectAllSituation = Readonly<{
+  menuOpen: boolean;
+  modalOpen: boolean;
+  /** V-50's guide is shown. */
+  guideShown: boolean;
+}>;
+
+/**
+ * V-181 (docs/plans/viz-v181-page-selection-rows-contract.md), K1 and K3: whether the key for
+ * "select all", pressed with the focus on `active` of the studio or nowhere (`null`), is the
+ * editor's.
+ */
+export function takesSelectAll(
+  active: FocusedLike | null,
+  { menuOpen, modalOpen, guideShown }: SelectAllSituation,
+): boolean {
+  if (menuOpen) return false;
+  if (active === null) return !modalOpen && !guideShown;
+  // The canvas reads its keys itself.
+  return !active.matches(`canvas, ${TEXT}`) && active.closest(`${DIALOG}, ${GUIDE}`) === null;
+}
+
+/**
+ * V-181: outside the canvas too, the key for "select all" selects the layers and not the page's
+ * text, once `ready` holds as for `useCanvasFocusOnOpen`. The focus goes to the canvas (K2).
+ */
+export function useSelectAllKey(root: RefObject<HTMLElement | null>, ready: boolean): void {
+  const editor = useEditor();
+  useEffect(() => {
+    const element = root.current;
+    if (element === null || !ready) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      const keydown = {
+        kind: 'keydown',
+        key: event.key,
+        code: event.code,
+        repeat: event.repeat,
+        composing: false,
+        modifiers: {
+          shift: event.shiftKey,
+          alt: event.altKey,
+          meta: event.metaKey,
+          ctrl: event.ctrlKey,
+        },
+      } as const;
+      const chord = eventChord(keydown, keydown.modifiers);
+      const { keymap } = editor.getSnapshot();
+      if (keymap.find((binding) => binding.chord === chord)?.action !== 'selectAll') return;
+      const active = focusedIn(document);
+      const canvas = canvasIn(element);
+      if (canvas === null || (active !== null && !element.contains(active))) return;
+      const situation = {
+        menuOpen: element.querySelector(OPEN_MENU) !== null,
+        modalOpen: document.querySelector('dialog:modal') !== null,
+        guideShown: element.querySelector(GUIDE) !== null,
+      };
+      if (!takesSelectAll(active, situation)) return;
+      event.preventDefault();
+      // A pointer holds a slider, whose release would write to the new selection (as V173-K1).
+      if (element.querySelector('input[type="range"]:active') !== null) return;
+      document.getSelection()?.removeAllRanges();
+      // First, so that a value not written yet goes to the layers selected until now.
+      canvas.focus({ preventScroll: true });
+      editor.execute({ type: 'input', event: keydown });
+    };
+    // The bubble phase comes after React's handlers, the canvas's included.
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editor, root, ready]);
 }

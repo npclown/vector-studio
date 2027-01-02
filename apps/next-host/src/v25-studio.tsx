@@ -25,7 +25,7 @@ import { studioDebug } from './v25-layout';
 import { PathDebugPanel } from './v25-path-debug';
 import { ViewToggles } from './v38-rulers';
 import { WebGpuGuidePanel } from './v50-webgpu-guide';
-import { useCanvasFocusOnOpen, useCanvasFocusReturn } from './v57-canvas-focus';
+import { useCanvasFocusOnOpen, useCanvasFocusReturn, useSelectAllKey } from './v57-canvas-focus';
 import { useShortcutsDialog } from './v94-shortcuts';
 import { useCommandSearchDialog } from './v98-command-search';
 import { COLOUR_PICKER_CSS } from './v149-colour-picker-css';
@@ -230,6 +230,7 @@ export function StudioShell({
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
   useCanvasFocusOnOpen(root, size !== null && !opening);
+  useSelectAllKey(root, size !== null && !opening);
   const shortcuts = useShortcutsDialog();
   const commands = useCommandSearchDialog();
   const preferences = usePreferencesDialog();
