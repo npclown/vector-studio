@@ -85,7 +85,7 @@ describe('V133-A01 the kinds in a document (S1, S3)', () => {
 
   it('gives no document committed before this revision the new one', () => {
     const earlier = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.json') && !/^v1(?:3[34]|69)/u.test(file))
+      .filter((file) => file.endsWith('.json') && !/^v1(?:3[34]|69|75)/u.test(file))
       .flatMap((file) => {
         const read = parseDocument(readFileSync(path.join(FIXTURES, file), 'utf8'));
         return read.ok ? [read.document] : [];

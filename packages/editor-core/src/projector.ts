@@ -91,7 +91,7 @@ import { drawnStrokes, layerStrokes, nodeStrokes } from './strokes.js';
 import { displayText } from './text-case.js';
 import { layoutMarkers } from './text-lists.js';
 import type { TextLayouter } from './text.js';
-import { instancesReaching, isOpen } from './tree.js';
+import { inBoolean, instancesReaching, isOpen } from './tree.js';
 import type { DiagnosticEvent } from './types.js';
 
 // The scene projector (P5 plan, section 4.5; MVP M1 contract, section 5): maps the active page of
@@ -3571,9 +3571,9 @@ export class SceneProjector {
         if (!candidate.fills.some((fill) => fillDraws(fill) && isImagePaint(fill.paint))) {
           return false;
         }
+        // A node in a boolean is not drawn (V129-S3, V175-N1).
+        if (inBoolean({ node: nodes }, candidate.id)) return false;
         const parent = nodes(candidate.parent);
-        // A source of a boolean is not drawn (V129-S3).
-        if (parent?.type === 'boolean') return false;
         return !(parent?.type === 'maskGroup' && parent.children[0] === candidate.id);
       };
       const own = (key: string) =>

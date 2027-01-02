@@ -14,6 +14,7 @@ export {
   ARROWS,
   EditorCanvas,
   EditorProvider,
+  canCombine,
   copyAs,
   createImageSource,
   crossAlignOf,

@@ -156,6 +156,8 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'EditorProvider',
       // V-33 (SVG import contract, V33-P3).
       'SVG_FILE_OFFSET',
+      // V-175 (lines and groups in booleans, L1).
+      'canCombine',
       // V-104 (copy as PNG or SVG).
       'copyAs',
       // V-32 (image contract, V32-H1 to H3).
@@ -216,6 +218,7 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
     const values = reach.exports.filter((entry) => entry.isValue);
     expect(values.filter((entry) => entry.owner !== REACT).map((entry) => entry.name)).toEqual([
       'ARROWS',
+      'canCombine',
       'crossAlignOf',
       'extensionCommand',
       'imageAdjustCoefficients',

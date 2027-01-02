@@ -247,7 +247,7 @@ describe('V138-A05 the format revision', () => {
   it('gives no document committed before this revision the new one', () => {
     const root = path.resolve(import.meta.dirname, '../fixtures');
     const earlier = readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.json') && !/^v1(?:38|69)/u.test(file))
+      .filter((file) => file.endsWith('.json') && !/^v1(?:38|69|75)/u.test(file))
       .flatMap((file) => {
         const result = parseDocument(readFileSync(path.join(root, file), 'utf8'));
         return result.ok ? [result.document] : [];

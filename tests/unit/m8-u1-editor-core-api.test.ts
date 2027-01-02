@@ -135,6 +135,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'ZOOM_MIN',
       // V-170 (corner smoothing, G1).
       'boxOutline',
+      // V-175 (lines and groups in booleans, L1).
+      'canCombine',
       'createCounterIdSource',
       'createEditor',
       // V-169 (baseline, S1): the alignment in effect.

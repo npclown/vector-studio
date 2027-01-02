@@ -136,6 +136,11 @@ export {
    */
   layerTypography,
   /**
+   * Whether `booleanNodes` takes the layers `ids` of a document (V-175 contract, V175-L1). A custom
+   * node counts as one with an outline, which only the editor's extensions can tell.
+   */
+  canCombine,
+  /**
    * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
    * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
    */

@@ -4,7 +4,6 @@ import {
   OLDER_ARROWS,
   MAX_TREE_DEPTH,
   cyclicReference,
-  isBooleanSource,
   isOverridePath,
   isValidId,
   scanJson,
@@ -90,6 +89,7 @@ import { overrideNeeds } from './strokes.js';
 import {
   childrenOf,
   documentTree,
+  holdsSources,
   isContainer,
   outsideBooleans,
   isFrameLike,
@@ -102,6 +102,7 @@ import {
   subtree,
   treeDepthViolation,
   type TreeView,
+  unfitSource,
 } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
@@ -1046,6 +1047,10 @@ function pasteTarget(tree: TreeView, context: EditContext, symbolsOnly = false):
   return activePage;
 }
 
+/** The nodes of `fragment`, its roots on no page. */
+const fragmentTree = ({ nodes }: Fragment): TreeView =>
+  documentTree({ schemaVersion: 8, id: '', pages: [], nodes });
+
 /** The node objects of the subtree of `root` in `nodes`, in pre-order. */
 function subtreeOf(nodes: Readonly<Record<string, NodeV8>>, root: string): NodeV8[] {
   const out: NodeV8[] = [];
@@ -1376,13 +1381,8 @@ function prepare(
   times = 1,
   leaving: ReadonlySet<string> = new Set(),
 ): Prepared | Failure {
-  const fragmentTree = documentTree({
-    schemaVersion: 8,
-    id: '',
-    pages: [],
-    nodes: fragment.nodes,
-  });
-  const originals = fragment.roots.flatMap((root) => subtree(fragmentTree, root));
+  const tree = fragmentTree(fragment);
+  const originals = fragment.roots.flatMap((root) => subtree(tree, root));
   // Rule (1) of section 6: this editor's own clipboard text, in the generation it was copied in,
   // for the carried IDs no command has drawn since the copy.
   const own = typeof context.clipboard === 'string' && source === context.clipboard;
@@ -1670,13 +1670,17 @@ export function paste(
   return 'ok' in drawn ? drawn : build(drawn.nodes, drawn.entries);
 }
 
-/** Whether a node of `type` may be a child of `parent`, by the rules `moveNodes` applies. */
-const takes = (parent: NodeV8 | undefined, type: NodeV8['type']): boolean =>
-  type === 'section'
-    ? parent === undefined || isSection(parent)
-    : parent?.type === 'symbolSet'
-      ? type === 'symbol'
-      : parent?.type !== 'boolean' || isBooleanSource(type);
+/**
+ * Whether the root `root` of the tree `from` may be a child of `owner`, a page or a container, by
+ * the rules `moveNodes` applies.
+ */
+function takes(tree: TreeView, owner: string, from: TreeView, root: string): boolean {
+  const parent = tree.node(owner);
+  const { type } = from.node(root)!;
+  if (type === 'section') return parent === undefined || isSection(parent);
+  if (parent?.type === 'symbolSet') return type === 'symbol';
+  return !holdsSources(tree, owner) || unfitSource(from, root) === undefined;
+}
 
 /**
  * The copy `node` of a root in the place of `target`, a child of an auto-layout frame (V156-C2): it
@@ -1724,12 +1728,11 @@ export function pasteReplace(
   const fragment = parseFragment(source, custom);
   if ('ok' in fragment) return fragment;
   const { tree } = checked;
+  const content = fragmentTree(fragment);
   const refused = command.ids.findIndex(
     (id) =>
       checked.roots.includes(id) &&
-      fragment.roots.some(
-        (root) => !takes(tree.node(tree.node(id)!.parent), fragment.nodes[root]!.type),
-      ),
+      fragment.roots.some((root) => !takes(tree, tree.node(id)!.parent, content, root)),
   );
   if (refused >= 0) return fail('editor.invalid-parent', `/ids/${refused}`);
 

@@ -14,7 +14,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 29;
+export const FORMAT_REVISION = 30;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -361,6 +361,22 @@ function holdsSection({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V175-S3: whether a line or a group lies in a boolean, at any depth. */
+function holdsLineOrGroupSource({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    // A line or group further down is in a group that is a child of the boolean.
+    if (
+      node.type === 'boolean' &&
+      node.children.some((child) => ['line', 'group'].includes(nodes[child]!.type))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -403,6 +419,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   },
   { revision: 28, item: 'V-172 text style of an instance text', uses: holdsTypography },
   { revision: 29, item: 'V-174 sections', uses: holdsSection },
+  { revision: 30, item: 'V-175 lines and groups in booleans', uses: holdsLineOrGroupSource },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */
