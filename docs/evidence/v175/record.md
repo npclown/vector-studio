@@ -20,9 +20,15 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 | `pnpm test:unit`, before the changes after the review | A10, A16 | 14,115 of 14,149 passed, 23 skipped, 11 failed: the lists named under "Earlier tests changed"; after their update those 10 files and all files of V-129, V-162 and V-175 passed (1,008, 9 skipped). `v135-paint-sets` passed unchanged. CI runs the whole suite at every head |
 | `format:check`, `lint`, `typecheck`, `check:boundaries` | A16 | passed |
 | Each rule taken out of the code alone | A16 | see [below](#each-rule-taken-out) |
-| `test:v30-export` | A08 | NOT RUN in the cloud, where it takes over ten minutes and some of its blur tests fail on main too: with the headed run |
-| The headed suites of A15 | A15 | see the pull request until they have run |
+| The headed suites of A15 and `test:v30-export`, main PC, Chrome and Edge | A08, A15 | 402 passed, 2 skipped, none failed or repeated, see [the headed run](#headed-run-main-pc) |
 | The clipboard tests of `m2` and `m6b`, `test:v122-nested-instances`, `test:v156-layer-commands`, `test:v157-paste-tables`, `test:v104-copy-as`, V160-A6 | none of U1 | NOT RUN: they use the system clipboard and wait for the user's yes |
+
+### Headed run, main PC
+
+2027-01-02 KST, fresh clone and build, port 4196, `--trace off`, the geometry WASM of the main checkout. The counts (Chrome + Edge) are the PC session's report; its logs are not in the repository.
+
+- At 6a2bcf37: v129-editable-booleans 6+6, e41-next-host 8+8, m8-next-host 18+18, v93-select-inner 4+4, v96-layer-search-menu 9+9, v48-layer-drag 12+12, v75-outline-simplify 5+5, v168-arrowheads 6+6 (1+1 skipped: the screenshot test that needs `V168_SHOTS`), v30-export 133+133.
+- At 62fb317d, which changes how a gradient is re-mapped for a flat boolean: v129 6+6, e41 8+8, v96 9+9. The other suites were not run again there. After it only tests and documents changed.
 
 ### Choices and differences from the contract
 
