@@ -13,6 +13,8 @@ import {
   type PersistenceEnvelope,
 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
+import { serializeSplitEnvelope as serializeFromSource } from '../../packages/model/src/envelope.js';
+import { REVISION_RULES, type RevisionRule } from '../../packages/model/src/format-revision.js';
 import { image, withImages } from '../support/v179-images.js';
 
 // V-179 U1 (docs/plans/viz-v179-stored-images-contract.md), V179-A01 and the text half of A07.
@@ -80,6 +82,19 @@ describe('V179-A01 serializeSplitEnvelope (M1, M2)', () => {
     } as unknown as typeof envelope.document;
     const { text } = serializeSplitEnvelope({ ...envelope, document });
     expect(JSON.parse(text)).toMatchObject({ document: { formatRevision: 15 } });
+  });
+
+  it('writes a revision that only the image table asks for', () => {
+    const rules = REVISION_RULES as RevisionRule[];
+    const later = FORMAT_REVISION + 1;
+    rules.push({ revision: later, item: 'later', uses: (held) => 'images' in held });
+    try {
+      const { text } = serializeFromSource(withImages(many(1)));
+      expect(JSON.parse(text)).toMatchObject({ document: { formatRevision: later } });
+      expect(text).not.toContain('"data"');
+    } finally {
+      rules.pop();
+    }
   });
 
   it('throws for a document without images', () => {
@@ -301,6 +316,6 @@ describe('V179-A01 and A07 a split text for the whole readers', () => {
   it('leaves the numbers of the whole text and of the document', () => {
     // The literal is main's revision when this was written; a later format change raises it.
     expect(ENVELOPE_VERSION).toBe(1);
-    expect(FORMAT_REVISION).toBeGreaterThanOrEqual(29);
+    expect(FORMAT_REVISION).toBeGreaterThanOrEqual(30);
   });
 });

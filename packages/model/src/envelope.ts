@@ -1,3 +1,4 @@
+import { REVISION_RULES, requiredRevision } from './format-revision.js';
 import { MAX_DEPTH, scanJson } from './json-scan.js';
 import { isValidId, newerDocument, validateAnyDocument, type ModelErrorCode } from './parse.js';
 import { orderedDocument } from './serialize.js';
@@ -167,11 +168,13 @@ export function serializeSplitEnvelope(envelope: PersistenceEnvelope): SplitEnve
   if (images === undefined || keys.length === 0) {
     throw new Error('a document without images has no split form');
   }
+  // The image table counts for the format revision, though it is not in the text.
+  const revision = requiredRevision(envelope.document);
   const ordered = {
     envelopeVersion: SPLIT_ENVELOPE_VERSION,
     lastOpenPageId: envelope.lastOpenPageId,
     images: keys,
-    document: orderedDocument(document),
+    document: orderedDocument(document, REVISION_RULES, revision),
   };
   return { text: `${JSON.stringify(ordered, null, 2)}\n`, images };
 }

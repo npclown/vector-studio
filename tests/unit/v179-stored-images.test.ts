@@ -712,6 +712,50 @@ describe('V179-A06 a store without the option, and the clears (P2, P5, P6)', () 
     }
   });
 
+  it('puts every image in a store without the conflict check too, during and after a failing read', async () => {
+    for (const during of [true, false]) {
+      const page = await browser();
+      const held = withImages([a, b]);
+      const store = await page.open({ splitImages: true });
+      expect(await store.write(held)).toEqual(WRITTEN);
+      await page.remove(imageKey(first));
+      const reading = store.read();
+      if (!during) await reading;
+      // The text is the last one this store wrote.
+      expect(await store.write(held)).toEqual(WRITTEN);
+      expect((await reading).ok).toBe(false);
+      await page.invariant();
+      expect(await envelopeIn(store)).toEqual(held);
+    }
+  });
+
+  it('while unsure, takes an entry equal to its text for the known one', async () => {
+    const page = await splitFile();
+    const broken = '{"envelopeVersion":1}';
+    await page.put(broken, FILE);
+    const store = await page.splitting();
+    expect((await store.read()).ok).toBe(false);
+    // Another tab repairs the file with the same document.
+    await page.put(split(page.held), FILE);
+    await page.put({ broken: true }, imageKey(first));
+    expect(await store.write(page.held)).toEqual(WRITTEN);
+    await page.invariant();
+    expect(await envelopeIn(store)).toEqual(page.held);
+  });
+
+  it('removes images no entry lists in the next write or clear of a store with the option', async () => {
+    for (const ends of ['write', 'clear'] as const) {
+      const page = await browser();
+      const store = await page.splitting();
+      await store.write(withImages([]));
+      await page.put(a[1], imageKey(a[0]));
+      const next = withImages([], { name: 'Other' });
+      const answer = await (ends === 'write' ? store.write(next) : store.clear());
+      expect(answer.ok).toBe(true);
+      await page.invariant();
+    }
+  });
+
   it('is not made unsure by a newer entry', async () => {
     const page = await splitFile();
     const text = split(page.held);

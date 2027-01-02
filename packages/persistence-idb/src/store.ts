@@ -196,6 +196,8 @@ function createStore(
   // V179-P2: the entry could not be read, so a stored image may be damaged; the next write puts
   // every image, and only its success ends this. Only ever true with `splitImages`.
   let unsure = false;
+  // Reads not yet ended, any of which may turn out to leave the store unsure.
+  let reading = 0;
 
   const close = (): void => {
     if (closed) return;
@@ -233,10 +235,12 @@ function createStore(
           resolve(fail('persistence.read-failed'));
           return;
         }
+        reading += 1;
         let settled = false;
         const failed = (): void => {
           if (settled) return;
           settled = true;
+          reading -= 1;
           resolve(fail('persistence.read-failed'));
         };
         tx.onerror = failed;
@@ -244,6 +248,7 @@ function createStore(
         tx.oncomplete = () => {
           if (settled) return;
           settled = true;
+          reading -= 1;
           const value: unknown = request.result;
           // V121-F5: a newer entry stays someone else's, so no write or clear replaces it.
           const text = typeof value === 'string' ? value : null;
@@ -290,7 +295,14 @@ function createStore(
         return Promise.resolve(fail('persistence.write-failed'));
       }
       const { text, images } = form;
-      if (!detectConflicts && !unsure && pending === 0 && lastText !== null && text === lastText) {
+      const mayBeUnsure = splitImages && (unsure || reading > 0);
+      if (
+        !detectConflicts &&
+        !mayBeUnsure &&
+        pending === 0 &&
+        lastText !== null &&
+        text === lastText
+      ) {
         return Promise.resolve({ ok: true, written: false });
       }
       return new Promise<WriteResult>((resolve) => {
