@@ -70,6 +70,28 @@ const near = (actual: readonly number[], wanted: readonly number[]) =>
   wanted.forEach((value, at) => expect(Math.abs(actual[at]! - value)).toBeLessThanOrEqual(3));
 const databases = (page: Page) =>
   page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name));
+/** How many pictures are stored. Opens the database only once the page has made it. */
+const stored = async (page: Page) =>
+  (await databases(page)).includes(PREVIEWS)
+    ? page.evaluate(
+        (name) =>
+          new Promise<number>((resolve, reject) => {
+            const request = indexedDB.open(name);
+            request.onerror = () => reject(new Error('not opened'));
+            request.onsuccess = () => {
+              const keys = request.result
+                .transaction('previews')
+                .objectStore('previews')
+                .getAllKeys();
+              keys.onsuccess = () => {
+                request.result.close();
+                resolve(keys.result.length);
+              };
+            };
+          }),
+        PREVIEWS,
+      )
+    : 0;
 
 test('V182-A6: each row shows its file, after a reload too, and the picture opens it', async ({
   page,
@@ -165,28 +187,9 @@ test('V182-A6: a file without a picture has the page symbol, and a picture once 
   await row(page, 'Untitled').locator('.vs-file-open').click();
   await expect(current(page)).toHaveText('Untitled');
   // Nothing is done; the pause makes it.
-  const stored = () =>
-    page.evaluate(
-      (name) =>
-        new Promise<number>((resolve, reject) => {
-          const request = indexedDB.open(name);
-          request.onerror = () => reject(new Error('not opened'));
-          request.onsuccess = () => {
-            const keys = request.result
-              .transaction('previews')
-              .objectStore('previews')
-              .getAllKeys();
-            keys.onsuccess = () => {
-              request.result.close();
-              resolve(keys.result.length);
-            };
-          };
-        }),
-      PREVIEWS,
-    );
   // The picture of the file just left is painted in a task of its own, a moment after the switch.
-  await expect.poll(stored).toBe(1);
-  await expect.poll(stored, { timeout: 15_000 }).toBe(2);
+  await expect.poll(() => stored(page)).toBe(1);
+  await expect.poll(() => stored(page), { timeout: 15_000 }).toBe(2);
 });
 
 test('V182-A6: Delete takes the picture, Undo brings it back, and names stay as they were', async ({
@@ -267,6 +270,8 @@ for (const fault of ['refuses', 'never ends'] as const) {
     await expect(current(page)).toHaveText('Untitled 2');
     await draw(page);
     await expectSaved(page);
+    // The picture of the file just left is stored a moment after the switch: before the fault.
+    await expect.poll(() => stored(page)).toBe(1);
     await page.evaluate((how) => {
       // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its database below
       const original = IDBDatabase.prototype.transaction;
