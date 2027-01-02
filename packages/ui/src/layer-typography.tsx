@@ -8,6 +8,7 @@ import { Choice, NARROW_FIELD, Row, TextField } from './fields.js';
 import { FontField } from './font-field.js';
 import { typographyCommand, typographyControls } from './layer-typography-model.js';
 import { useMessages } from './locale.js';
+import { shownEntries } from './name-folders.js';
 import { NUMBERS } from './number-input.js';
 import {
   choiceOf,
@@ -51,7 +52,7 @@ export function LayerTypography({
   const { family, size, weight, italic } = textRunStyle(texts, null);
   const spacing = letterSpacingScope(texts, null);
   const lineHeight = lineHeightScope(texts);
-  const styles = document.textStyles ?? [];
+  const styles = shownEntries(document.textStyles ?? []);
   const names = Object.fromEntries(styles.map((entry) => [entry.id, entry.name]));
   const identity = `${id}/${layer}`;
   const set = (typography: OverrideTypographyInput | null) =>

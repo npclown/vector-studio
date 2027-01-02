@@ -13,7 +13,7 @@ import {
   type TypographyInput,
   type Variable,
 } from '@vector-studio/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   changedColour,
   colorHex,
@@ -34,6 +34,7 @@ import { FontField } from './font-field.js';
 import { useMessages, useMessageTable } from './locale.js';
 import { parseFontSize, refusalText, TEXT_WEIGHT_NAMES, TEXT_WEIGHTS } from './property-model.js';
 import { PickerHost } from './picker-host.js';
+import { useRowFocus, type RowPlace } from './row-focus.js';
 import { LetterSpacingField, LineHeightField } from './spacing-field.js';
 import { BindingChip, BindMenu } from './style-controls.js';
 import {
@@ -54,6 +55,7 @@ import {
   typographyText,
   type StyleTables,
 } from './styles-model.js';
+import { NAME_STYLE, TableList } from './table-list.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), U4: the Local styles panel.
 // It lists the document's colour styles, text styles (V-81), effect styles (V-88), grid
@@ -68,6 +70,9 @@ const SWATCH = {
   border: '1px solid var(--vs-edge, rgba(128, 128, 128, 0.6))',
   flex: 'none',
 } as const;
+
+/** A table the document has not, the same at every render. */
+const NO_ENTRIES: readonly never[] = [];
 
 /**
  * One variable's value in one mode (U4, V147-U2): its field, or the chip of the
@@ -179,6 +184,19 @@ function ValueField({
   );
 }
 
+/** What the rows with an `Edit` button share. */
+type RowProps = Readonly<{
+  /** The entry's number from 1 in shown order (V178-P1). */
+  index: number;
+  /** The button that moves the row, or nothing. */
+  handle: ReactNode;
+  run: (command: Command) => boolean;
+  /** Runs a command that gives the style a new name, which can move its row. */
+  rename: (command: Command) => boolean;
+  editing: boolean;
+  onEdit: () => void;
+}>;
+
 /** V81-U2: a text style's row, and its fields while `Edit` is on; each edit is one command. */
 function TextStyleRow({
   style,
@@ -186,17 +204,18 @@ function TextStyleRow({
   document,
   run,
   exitTextEdit,
-}: {
+  handle,
+  rename,
+  editing,
+  onEdit,
+}: RowProps & {
   style: NamedTextStyle;
-  index: number;
   document: DocumentV8;
-  run: (command: Command) => boolean;
   /** Ends the edit mode of a text still being created, which the font field alone keeps. */
   exitTextEdit: () => void;
 }) {
   const t = useMessages();
   const messages = useMessageTable();
-  const [editing, setEditing] = useState(false);
   const label = t('styles.text.nameOf', { n: index });
   const testId = `text-style-${index}`;
   const set = (patch: Partial<TypographyInput>) =>
@@ -204,11 +223,13 @@ function TextStyleRow({
   return (
     <>
       <Row>
+        {handle}
         <TextField
           identity={style.id}
           label={t('styles.nameFieldOf', { name: label })}
           value={style.name}
-          commit={(name) => run({ type: 'updateTextStyle', id: style.id, name })}
+          inputStyle={NAME_STYLE}
+          commit={(name) => rename({ type: 'updateTextStyle', id: style.id, name })}
         />
         <span data-testid={`${testId}-summary`} style={{ opacity: 0.7 }}>
           {typographyText(style, messages)}
@@ -218,7 +239,7 @@ function TextStyleRow({
           aria-label={t('styles.text.edit', { n: index })}
           aria-expanded={editing}
           data-testid={`${testId}-edit`}
-          onClick={() => setEditing((value) => !value)}
+          onClick={onEdit}
         >
           {t('styles.edit')}
         </button>
@@ -307,15 +328,16 @@ function EffectStyleRow({
   index,
   offered,
   run,
-}: {
+  handle,
+  rename,
+  editing,
+  onEdit,
+}: RowProps & {
   style: EffectStyle;
-  index: number;
   offered: readonly Effect['kind'][];
-  run: (command: Command) => boolean;
 }) {
   const t = useMessages();
   const messages = useMessageTable();
-  const [editing, setEditing] = useState(false);
   const owner = { label: t('styles.effect.nameOf', { n: index }), testId: `effect-style-${index}` };
   const holders = [style];
   const rows = effectRows(holders);
@@ -327,11 +349,13 @@ function EffectStyleRow({
   return (
     <>
       <Row>
+        {handle}
         <TextField
           identity={style.id}
           label={t('styles.nameFieldOf', { name: owner.label })}
           value={style.name}
-          commit={(name) => run({ type: 'updateEffectStyle', id: style.id, name })}
+          inputStyle={NAME_STYLE}
+          commit={(name) => rename({ type: 'updateEffectStyle', id: style.id, name })}
         />
         <span data-testid={`${owner.testId}-summary`} style={{ opacity: 0.7 }}>
           {effectsText(style.effects, messages)}
@@ -341,7 +365,7 @@ function EffectStyleRow({
           aria-label={t('styles.effect.edit', { n: index })}
           aria-expanded={editing}
           data-testid={`${owner.testId}-edit`}
-          onClick={() => setEditing((value) => !value)}
+          onClick={onEdit}
         >
           {t('styles.edit')}
         </button>
@@ -384,14 +408,15 @@ function GridStyleRow({
   style,
   index,
   run,
-}: {
+  handle,
+  rename,
+  editing,
+  onEdit,
+}: RowProps & {
   style: GridStyle;
-  index: number;
-  run: (command: Command) => boolean;
 }) {
   const t = useMessages();
   const messages = useMessageTable();
-  const [editing, setEditing] = useState(false);
   const owner = { label: t('styles.grid.nameOf', { n: index }), testId: `grid-style-${index}` };
   const holder = { id: style.id, layoutGrids: style.grids };
   // The rows build a frame's commands; they become updates of the style's whole list.
@@ -402,11 +427,13 @@ function GridStyleRow({
   return (
     <>
       <Row>
+        {handle}
         <TextField
           identity={style.id}
           label={t('styles.nameFieldOf', { name: owner.label })}
           value={style.name}
-          commit={(name) => run({ type: 'updateGridStyle', id: style.id, name })}
+          inputStyle={NAME_STYLE}
+          commit={(name) => rename({ type: 'updateGridStyle', id: style.id, name })}
         />
         <span data-testid={`${owner.testId}-summary`} style={{ opacity: 0.7 }}>
           {gridsText(style.grids, messages)}
@@ -416,7 +443,7 @@ function GridStyleRow({
           aria-label={t('styles.grid.edit', { n: index })}
           aria-expanded={editing}
           data-testid={`${owner.testId}-edit`}
-          onClick={() => setEditing((value) => !value)}
+          onClick={onEdit}
         >
           {t('styles.edit')}
         </button>
@@ -460,7 +487,8 @@ function GridStyleRow({
  * (V88-U2: the same, with the Effects section's controls) and `+` (a drop shadow); the grid styles
  * (V138-C-U2: with the Layout grid section's controls) and `+` (a uniform grid); the variables with
  * an active-mode selector, add, rename and remove mode, a row per variable (name, type, one value
- * per mode, delete), and add colour, number, text or boolean variable. next-host's studio mounts it in its right
+ * per mode, delete), and add colour, number, text or boolean variable. A list shows "/" in its names as
+ * folders, and its rows are moved by their handles (V-178). next-host's studio mounts it in its right
  * column when nothing is selected.
  */
 export function StylesPanel() {
@@ -490,12 +518,29 @@ function LocalStyles() {
     setLast(result);
     return result.ok;
   };
+  const root = useRef<HTMLElement | null>(null);
+  const focus = useRowFocus(root);
+  const rename = (command: Command, placeOf?: RowPlace) => focus.keep(() => run(command), placeOf);
+  /** The IDs of the styles whose `Edit` is on, which are unique across the tables (V81-S1). */
+  const [edited, setEdited] = useState<readonly string[]>([]);
+  const present = edited.filter((id) =>
+    [tables.textStyles, tables.effectStyles, tables.gridStyles].some((styles) =>
+      styles?.some((style) => style.id === id),
+    ),
+  );
+  // An undo of a style's removal does not open its fields again.
+  if (present.length < edited.length) setEdited(present);
+  const editing = (id: string) => ({
+    editing: edited.includes(id),
+    onEdit: () =>
+      setEdited((ids) => (ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id])),
+  });
   const exitTextEdit = () => {
     if (textEdit !== null && globalThis.document?.hasFocus() === true) {
       execute({ type: 'exitTextEdit' });
     }
   };
-  const styles = tables.colorStyles ?? [];
+  const styles = tables.colorStyles ?? NO_ENTRIES;
   const set = tables.variables;
   const modes = set?.modes ?? [];
   const active = modes.find((mode) => mode.id === set?.mode);
@@ -503,55 +548,64 @@ function LocalStyles() {
     <section
       aria-label={t('styles.title')}
       data-testid="styles-panel"
+      ref={root}
       style={{ fontSize: 13 }}
-      {...keys}
+      onKeyDown={keys.onKeyDown}
+      onBlurCapture={focus.onBlurCapture}
+      onBlur={() => {
+        keys.onBlur();
+        focus.onBlur();
+      }}
     >
       <h2 style={{ fontSize: 13, margin: '8px 0 4px' }}>{t('styles.title')}</h2>
       <fieldset>
         <legend>{t('colour.styles')}</legend>
         {styles.length === 0 && <p style={{ margin: 0, opacity: 0.7 }}>{t('styles.none')}</p>}
-        {styles.map((style, i) => {
-          const n = i + 1;
-          const name = t('styles.colour.nameOf', { n });
-          return (
-            <Row key={style.id}>
-              <span
-                aria-hidden="true"
-                data-testid={`style-${n}-swatch`}
-                style={{ ...SWATCH, background: paintCss(style.paint) }}
-              />
-              <TextField
-                identity={style.id}
-                label={t('styles.nameFieldOf', { name })}
-                value={style.name}
-                commit={(name) => run({ type: 'updateColorStyle', id: style.id, name })}
-              />
-              {!isGradient(style.paint) && (
-                <ColorWell
-                  label={t('paint.colourOf', { name })}
-                  testId={`style-${n}-colour`}
-                  target={style.id}
-                  value={colorHex(style.paint)}
-                  alpha={style.paint.a}
-                  command={(change) => {
-                    const paint = isGradient(style.paint)
-                      ? null
-                      : changedColour(change, style.paint);
-                    return paint && { type: 'updateColorStyle', id: style.id, paint };
-                  }}
-                  run={run}
+        <TableList table="colorStyles" entries={styles} run={run} rename={rename}>
+          {(style, n, handle) => {
+            const name = t('styles.colour.nameOf', { n });
+            return (
+              <Row>
+                {handle}
+                <span
+                  aria-hidden="true"
+                  data-testid={`style-${n}-swatch`}
+                  style={{ ...SWATCH, background: paintCss(style.paint) }}
                 />
-              )}
-              <button
-                type="button"
-                aria-label={t('styles.colour.delete', { n })}
-                onClick={() => void run({ type: 'removeColorStyle', id: style.id })}
-              >
-                ×
-              </button>
-            </Row>
-          );
-        })}
+                <TextField
+                  identity={style.id}
+                  label={t('styles.nameFieldOf', { name })}
+                  value={style.name}
+                  inputStyle={NAME_STYLE}
+                  commit={(name) => rename({ type: 'updateColorStyle', id: style.id, name })}
+                />
+                {!isGradient(style.paint) && (
+                  <ColorWell
+                    label={t('paint.colourOf', { name })}
+                    testId={`style-${n}-colour`}
+                    target={style.id}
+                    value={colorHex(style.paint)}
+                    alpha={style.paint.a}
+                    command={(change) => {
+                      const paint = isGradient(style.paint)
+                        ? null
+                        : changedColour(change, style.paint);
+                      return paint && { type: 'updateColorStyle', id: style.id, paint };
+                    }}
+                    run={run}
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-label={t('styles.colour.delete', { n })}
+                  onClick={() => void run({ type: 'removeColorStyle', id: style.id })}
+                >
+                  ×
+                </button>
+              </Row>
+            );
+          }}
+        </TableList>
         <Row>
           <button
             type="button"
@@ -574,16 +628,25 @@ function LocalStyles() {
         {tables.textStyles === undefined && (
           <p style={{ margin: 0, opacity: 0.7 }}>{t('styles.text.none')}</p>
         )}
-        {(tables.textStyles ?? []).map((style, i) => (
-          <TextStyleRow
-            key={style.id}
-            style={style}
-            index={i + 1}
-            document={document}
-            run={run}
-            exitTextEdit={exitTextEdit}
-          />
-        ))}
+        <TableList
+          table="textStyles"
+          entries={tables.textStyles ?? NO_ENTRIES}
+          run={run}
+          rename={rename}
+        >
+          {(style, n, handle) => (
+            <TextStyleRow
+              style={style}
+              index={n}
+              handle={handle}
+              document={document}
+              run={run}
+              rename={rename}
+              {...editing(style.id)}
+              exitTextEdit={exitTextEdit}
+            />
+          )}
+        </TableList>
         <Row>
           <button
             type="button"
@@ -600,9 +663,24 @@ function LocalStyles() {
         {tables.effectStyles === undefined && (
           <p style={{ margin: 0, opacity: 0.7 }}>{t('styles.effect.none')}</p>
         )}
-        {(tables.effectStyles ?? []).map((style, i) => (
-          <EffectStyleRow key={style.id} style={style} index={i + 1} offered={offered} run={run} />
-        ))}
+        <TableList
+          table="effectStyles"
+          entries={tables.effectStyles ?? NO_ENTRIES}
+          run={run}
+          rename={rename}
+        >
+          {(style, n, handle) => (
+            <EffectStyleRow
+              style={style}
+              index={n}
+              handle={handle}
+              offered={offered}
+              run={run}
+              rename={rename}
+              {...editing(style.id)}
+            />
+          )}
+        </TableList>
         {offered.length > 0 && (
           <Row>
             <button
@@ -621,9 +699,23 @@ function LocalStyles() {
         {tables.gridStyles === undefined && (
           <p style={{ margin: 0, opacity: 0.7 }}>{t('styles.grid.none')}</p>
         )}
-        {(tables.gridStyles ?? []).map((style, i) => (
-          <GridStyleRow key={style.id} style={style} index={i + 1} run={run} />
-        ))}
+        <TableList
+          table="gridStyles"
+          entries={tables.gridStyles ?? NO_ENTRIES}
+          run={run}
+          rename={rename}
+        >
+          {(style, n, handle) => (
+            <GridStyleRow
+              style={style}
+              index={n}
+              handle={handle}
+              run={run}
+              rename={rename}
+              {...editing(style.id)}
+            />
+          )}
+        </TableList>
         <Row>
           <button
             type="button"
@@ -680,15 +772,16 @@ function LocalStyles() {
             {t('variables.removeModeButton')}
           </button>
         </Row>
-        {(set?.items ?? []).map((variable, i) => {
-          const n = i + 1;
-          return (
-            <Row key={variable.id}>
+        <TableList table="variables" entries={set?.items ?? NO_ENTRIES} run={run} rename={rename}>
+          {(variable, n, handle) => (
+            <Row>
+              {handle}
               <TextField
                 identity={variable.id}
                 label={t('variables.nameOf', { n })}
                 value={variable.name}
-                commit={(name) => run({ type: 'updateVariable', id: variable.id, name })}
+                inputStyle={NAME_STYLE}
+                commit={(name) => rename({ type: 'updateVariable', id: variable.id, name })}
               />
               <span data-testid={`variable-${n}-type`} style={{ opacity: 0.7 }}>
                 {t(`variables.type.${variable.type}`)}
@@ -712,8 +805,8 @@ function LocalStyles() {
                 ×
               </button>
             </Row>
-          );
-        })}
+          )}
+        </TableList>
         <Row>
           <button
             type="button"
