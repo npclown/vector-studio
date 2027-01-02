@@ -77,9 +77,9 @@ Linux container, 4 cores, no GPU, Node 24.22.1, geometry WASM built. Written on 
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/unit/v175-boolean-ui.test.ts`: what is offered for 13 selections by the toolbar, both menus, the command search and the panel; the rules of L2 beside the commands' own answers; drops of 15 sets of layers on six places up to three levels deep beside `moveNodes` | A11 | 11 passed |
+| `tests/unit/v175-boolean-ui.test.ts`: what is offered for 13 selections by the toolbar, both menus, the command search and the panel; the rules of L2 beside the commands' own answers; drops of 15 sets of layers on six places up to three levels deep beside `moveNodes` | A11 | 13 passed |
 | `pnpm test:v175-boolean-sources` | A12 | 2 passed headless; headed on the main PC: NOT RUN yet, and so are the suites of A15 |
-| `pnpm test:unit`, whole | A10, A16 | 14,550 of 14,576 passed, 23 skipped, 3 failed: `e41-u3b-boolean-ui`, whose expectation this unit changes, a wrong fixture of the new test, and the 5 s limit of one case of `m7-u2-expansion` under the load of a browser suite beside it. All three files passed afterwards. `v135-paint-sets` passed unchanged |
+| `pnpm test:unit`, whole, before the changes after the review; CI runs it at every head | A10, A16 | 14,550 of 14,576 passed, 23 skipped, 3 failed: `e41-u3b-boolean-ui`, whose expectation this unit changes, a wrong fixture of the new test, and the 5 s limit of one case of `m7-u2-expansion` under the load of a browser suite beside it. All three files passed afterwards. `v135-paint-sets` passed unchanged |
 | `lint`, `typecheck`, `check:boundaries`, `format:check` | A16 | passed |
 | 16 faults put into the rules of L1 to L3 one at a time | A16 | each makes a test fail. The `disabled` attribute of the panel's "Detach instance" button has no test, since no document can show it before U3 |
 | The clipboard tests of `m2` and `m6b`, `v122`, `v156`, `v157`, `v104`, V160-A6 | none of U2 | NOT RUN: they use the system clipboard and wait for the user's yes |
@@ -109,3 +109,5 @@ Every step from an empty canvas with the Korean words on screen, as attached to 
 ### Review of U2
 
 The independent code review at cb96b65 was READY WITH FOLLOW-UPS, with no blocking finding. It compared the menu, the command search and the editor's answer for every layer and pair of layers of a document with nested booleans, and ran every drop that about 760,000 positions in the layer list offer. Applied: the cost of `booleanTarget` above; "Remove auto layout" was greyed in the menus for an auto layout frame selected beside a layer in a boolean, which the command takes; two clearer steps in the hand check. Left: a test of the panel's greyed "Detach instance", which U3 can write.
+
+A second review looked at 180c7f1 alone, the product changes made for the first: READY, no finding in the code.
