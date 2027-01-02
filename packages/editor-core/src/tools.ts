@@ -113,6 +113,7 @@ import {
 import { contentBox, hasInnerContentBox } from './content-box.js';
 import { freehandPath, freehandPreview, type PathData } from './freehand.js';
 import {
+  ancestors,
   childrenOf,
   documentTree,
   groundAt,
@@ -1683,7 +1684,7 @@ export function createSelectTool(
     context: ToolContext,
   ): string[] {
     const tree = documentTree(document);
-    const hit = hitsAt(
+    const hits = hitsAt(
       document,
       context.query({ type: 'activePage' }),
       point,
@@ -1692,8 +1693,14 @@ export function createSelectTool(
       expansions,
       results,
       openScopes(document, boolean),
-    ).find((id) => tree.node(id)?.parent === boolean);
-    return hit === undefined ? [] : [hit];
+    );
+    // V175-H1: a hit in a group gives the group.
+    for (const hit of hits) {
+      const chain = [hit, ...ancestors(tree, hit).map((node) => node.id)];
+      const source = chain.find((id) => tree.node(id)?.parent === boolean);
+      if (source !== undefined) return [source];
+    }
+    return [];
   }
 
   /**

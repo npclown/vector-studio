@@ -110,7 +110,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
 
   // Sentences for refused commands.
   'refusal.booleanUnsupported':
-    '부울 연산에는 상위 레이어가 같고 화면에 보이는 도형(사각형, 타원, 패스, 별, 부울)이 두 개 이상 필요하며, 마스크는 포함할 수 없습니다',
+    '부울 연산에는 상위 레이어가 같고 화면에 보이는 레이어(사각형, 타원, 패스, 별, 선, 부울 또는 이들로 이루어진 그룹)가 두 개 이상 필요하며, 마스크는 포함할 수 없습니다',
   'refusal.booleanEmpty': '부울 연산의 결과가 비어 있어 아무것도 바꾸지 않았습니다',
   'refusal.booleanTooLarge':
     '부울 연산을 하기에는 너무 복잡합니다(세그먼트 4,096개 또는 교차점 16,384개 초과)',

@@ -62,7 +62,7 @@ const booleanQualifies = (document: DocumentV8, ids: readonly string[]) =>
   booleanTarget(document, ids)?.type === 'create';
 
 describe('E41-U3b which selections qualify (section 2.1)', () => {
-  it('two or more visible shapes with one parent', () => {
+  it('two or more visible layers with one parent', () => {
     const target = editor();
     const a = rect(target, 0, 0);
     const b = ok(target, {
@@ -213,7 +213,7 @@ describe('E41-U3b notices', () => {
     const empty = target.execute({ type: 'flattenNodes', ids: made });
     expect(booleanNotice(empty)).toBe('The boolean result is empty, so nothing changed');
     expect(refusalText(empty)).toBe('The boolean result is empty, so nothing changed');
-    expect(refusalText(unsupported)).toContain('two or more visible shapes');
+    expect(refusalText(unsupported)).toContain('two or more visible layers');
     const other = target.execute({ type: 'ungroupNodes', id: a });
     expect(booleanNotice(other)).toBeNull();
     expect(refusalText(other)).toBe('editor.not-a-group');

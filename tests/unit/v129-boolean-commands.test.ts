@@ -252,7 +252,7 @@ describe('V129-E1 booleanNodes', () => {
       gone: { ...box(5, 5, 10, 10), visible: false },
       hidden: { ...two(), visible: false, children: { h: {} } },
       card: { type: 'frame', children: {} },
-      inner: { type: 'group', children: { c: {} } },
+      inner: { type: 'group', children: { c: {}, held: { type: 'frame', children: {} } } },
       mask: { type: 'maskGroup', children: { source: pathSpec(), d: {} } },
     });
     const refused = (ids: readonly string[], op: unknown = 'union') =>

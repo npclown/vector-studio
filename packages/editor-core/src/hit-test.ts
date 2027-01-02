@@ -37,7 +37,7 @@ import { clampedRadii } from './projector.js';
 import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
 import { sideReach, strokeBand } from './stroke-band.js';
-import { drawnStrokes, layerStrokes, nodeStrokes, withStrokes } from './strokes.js';
+import { drawnStrokes, hasWidth, layerStrokes, nodeStrokes, withStrokes } from './strokes.js';
 import {
   ancestors,
   childrenOf,
@@ -622,8 +622,15 @@ export function openScopes(document: DocumentV8, scope: string | null): Readonly
   return new Set([scope, ...ancestors(documentTree(document), scope).map((node) => node.id)]);
 }
 
-/** A source of a boolean with an opaque fill and no stroke: its style is not drawn (V129-S3). */
-function filled(node: NodeV8): NodeV8 {
+/**
+ * A node in a boolean with an opaque fill and no stroke: its style is not drawn (V129-S3). A line
+ * keeps the strokes that give its region (V175-G2), and is null without one.
+ */
+function filled(node: NodeV8): NodeV8 | null {
+  if (node.type === 'line') {
+    const drawn = layerStrokes(node).filter(hasWidth);
+    return drawn.length === 0 ? null : withStrokes(node, drawn);
+  }
   const paint = { r: 0, g: 0, b: 0, a: 1 };
   const fill = { paint, visible: true, opacity: 1, blendMode: 'normal' as const };
   return { ...withStrokes(node, []), fills: [fill] } as NodeV8;
@@ -671,7 +678,7 @@ function visitHits(
     id: string,
     parentPoint: PagePoint,
     clip: Clip,
-    /** V129-D2: a source of a boolean that the hit looks inside, hit as if filled. */
+    /** V129-D2, V175-H1: in a boolean that the hit looks inside, hit as if filled. */
     asSource = false,
   ): boolean => {
     const node = view.node(id);
@@ -704,8 +711,9 @@ function visitHits(
           results.result(node, (key) => view.node(key)),
         );
       }
+      if (leaf !== null && asSource) leaf = filled(leaf);
       if (leaf === null) return false;
-      const found = hitLeaf(asSource ? filled(leaf) : leaf, parentPoint, zoom, custom, paint);
+      const found = hitLeaf(leaf, parentPoint, zoom, custom, paint);
       if (found === null) return false;
       const p = intoFrame(node, parentPoint);
       return hit(node, found, unitOf(p.x - node.frame.x, p.y - node.frame.y, node.frame));
@@ -725,7 +733,7 @@ function visitHits(
       under: readonly string[],
     ): boolean => {
       for (let i = ids.length - 1; i >= from; i -= 1) {
-        if (visit(within, as, under, ids[i]!, local, inner)) return true;
+        if (visit(within, as, under, ids[i]!, local, inner, asSource)) return true;
       }
       return false;
     };

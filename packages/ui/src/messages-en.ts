@@ -105,7 +105,7 @@ export const EN_WORDS = {
 
   // Sentences for refused commands.
   'refusal.booleanUnsupported':
-    'Boolean needs two or more visible shapes (rectangle, ellipse, path, star, boolean) with the same parent, none of them a mask',
+    'Boolean needs two or more visible layers (rectangle, ellipse, path, star, line, boolean, or a group of these) with the same parent, none of them a mask',
   'refusal.booleanEmpty': 'The boolean result is empty, so nothing changed',
   'refusal.booleanTooLarge':
     'Too complex for a boolean (over 4,096 segments or 16,384 intersections)',

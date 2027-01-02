@@ -5,6 +5,7 @@ import type { BooleanOp, BPoint, BSegment } from '../../packages/editor-core/src
 import type { BooleanView, SourceLookup } from '../../packages/editor-core/src/boolean-result.js';
 import { ExtensionRegistry } from '../../packages/editor-core/src/extensions.js';
 import { starExtension } from '../../packages/editor-core/src/index.js';
+import { lineRegions } from './v175-line-region.js';
 import { closedSegments, distanceTo, inside, rowCrossings, rowWindings } from './boolean-oracle.js';
 
 // V-129 (docs/plans/viz-v129-editable-booleans-contract.md, section 11): source sets as plain node
@@ -174,23 +175,32 @@ function mapped(s: BSegment, f: (q: BPoint) => BPoint): BSegment {
     : { kind: 'cubic', p0: f(s.p0), c1: f(s.c1), c2: f(s.c2), p1: f(s.p1) };
 }
 
-type Region = Readonly<{ segs: BSegment[]; rule: 'nonzero' | 'evenodd' }> | Combined;
-type Combined = Readonly<{ op: BooleanOp; inputs: readonly Region[] }>;
+export type Region = Readonly<{ segs: BSegment[]; rule: 'nonzero' | 'evenodd' }> | Combined;
+export type Combined = Readonly<{ op: BooleanOp; inputs: readonly Region[] }>;
+
+/** A group gives the union of its visible children (V175-G3). */
+type Holder = BooleanView | (Omit<BooleanView, 'type' | 'op'> & Readonly<{ type: 'group' }>);
 
 /** The regions that R1 combines, every curve in the space of the outermost boolean. */
-function regionsOf(set: SourceSet, node: BooleanView, f: (q: BPoint) => BPoint): Combined {
+function regionsOf(set: SourceSet, node: Holder, f: (q: BPoint) => BPoint): Combined {
   const inputs = node.children.flatMap((id): Region[] => {
     const source = set.nodes[id]!;
     if (!source.visible) return [];
     const own = placed(source);
     const inner = (q: BPoint) => f(own(q));
-    if (source.type === 'boolean') return [regionsOf(set, source, inner)];
+    if (source.type === 'boolean' || source.type === 'group') {
+      return [regionsOf(set, source as Holder, inner)];
+    }
+    if (source.type === 'line') {
+      const pieces = lineRegions(source).map((segs) => segs.map((s) => mapped(s, inner)));
+      return [{ op: 'union', inputs: pieces.map((segs) => ({ segs, rule: 'nonzero' })) }];
+    }
     const outline = ownOutline(source);
     return outline === null
       ? []
       : [{ segs: outline.segs.map((s) => mapped(s, inner)), rule: outline.rule }];
   });
-  return { op: node.op, inputs };
+  return { op: node.type === 'group' ? 'union' : node.op, inputs };
 }
 
 const curvesOf = (region: Region): BSegment[] =>
@@ -226,12 +236,13 @@ function rowIn(region: Region, xs: readonly number[], y: number): boolean[] {
 /**
  * Oracle (1): how many points of a `grid` × `grid` raster over the sources `contours` puts on the
  * wrong side, under either fill rule. A point within the engine's snapping distance of a source's
- * curve decides nothing. It stops counting at ten.
+ * curve, or `within` page units of one, decides nothing. It stops counting at ten.
  */
 export function wrongPoints(
   set: SourceSet,
   contours: readonly (readonly BSegment[])[],
   grid = 256,
+  within = 0,
 ): number {
   const region = regionsOf(set, rootOf(set), (q) => q);
   const curves = curvesOf(region);
@@ -244,7 +255,7 @@ export function wrongPoints(
     ([a, b, c, d], q) => [Math.min(a, q.x), Math.max(b, q.x), Math.min(c, q.y), Math.max(d, q.y)],
     [Infinity, -Infinity, Infinity, -Infinity],
   );
-  const near = 8e-7 * Math.hypot(maxX - minX, maxY - minY);
+  const near = Math.max(within, 8e-7 * Math.hypot(maxX - minX, maxY - minY));
   const xs = Array.from(
     { length: grid },
     (_, i) => minX + ((i + 0.5 + 0.0137 * Math.sin(i)) / grid) * (maxX - minX),
@@ -277,8 +288,11 @@ export function wrongPoints(
 
 const OPS: readonly BooleanOp[] = ['union', 'subtract', 'intersect', 'exclude'];
 
-/** A random boolean of two to four sources: every type of source, hidden ones, nested booleans. */
-export function randomSet(rand: () => number): SourceSet {
+/**
+ * A random boolean of two to four sources: every type of source, hidden ones, nested booleans; with
+ * `lines`, also lines, and groups and booleans three deep (V175-A02).
+ */
+export function randomSet(rand: () => number, lines = false): SourceSet {
   const nodes: Record<string, SourceNode> = {};
   let count = 0;
   const op = () => OPS[Math.floor(rand() * 4)]!;
@@ -286,9 +300,15 @@ export function randomSet(rand: () => number): SourceSet {
     const id = `n${(count += 1)}`;
     const box = frame(rand() * 60, rand() * 60, 10 + rand() * 60, 10 + rand() * 60);
     const rotation = rand() < 0.4 ? rand() * 2 * Math.PI : 0;
+    const extra = lines ? Math.floor(rand() * (depth < 3 ? 4 : 2)) : 0;
     const kind = Math.floor(rand() * (depth < 2 ? 6 : 5));
     let node: SourceNode;
-    if (kind === 0) {
+    if (extra === 1) {
+      node = randomLine(rand, box, rotation);
+    } else if (extra > 1) {
+      const children = Array.from({ length: 1 + Math.floor(rand() * 3) }, () => add(depth + 1));
+      node = leaf('group', box, rotation, { children });
+    } else if (kind === 0) {
       const radius = () => (rand() < 0.5 ? 0 : rand() * 40);
       node = leaf('rectangle', box, rotation, {
         cornerRadii: [radius(), radius(), radius(), radius()],
@@ -318,6 +338,39 @@ export function randomSet(rand: () => number): SourceSet {
   const children = Array.from({ length: 2 + Math.floor(rand() * 3) }, () => add(0));
   nodes.root = booleanNode(op(), children);
   return { root: 'root', nodes };
+}
+
+const ARROWS = ['none', 'line', 'triangle', 'reversedTriangle', 'circle', 'diamond'] as const;
+
+/** A line with up to two strokes, of any cap, join, dash and heads, some of them of width 0. */
+function randomLine(rand: () => number, box: Frame, rotation: number): SourceNode {
+  const pick = <T>(from: readonly T[]): T => from[Math.floor(rand() * from.length)]!;
+  const stroke = () => ({
+    color: { r: 0, g: 0, b: 0, a: rand() },
+    width: rand() < 0.1 ? 0 : 0.5 + rand() * 7,
+    cap: pick(['butt', 'round', 'square']),
+    join: pick(['miter', 'round', 'bevel']),
+    miterLimit: 1 + rand() * 9,
+    dash:
+      rand() < 0.5
+        ? null
+        : {
+            pattern: Array.from({ length: 1 + Math.floor(rand() * 4) }, () => 2 + rand() * 20),
+            phase: rand() * 40,
+          },
+  });
+  const count = Math.floor(rand() * 2.9);
+  return leaf('line', box, rotation, {
+    points: pick([
+      [0, 0, 1, 1],
+      [1, 0, 0, 1],
+      [0, 0.5, 1, 0.5],
+    ]),
+    startArrow: rand() < 0.5 ? 'none' : pick(ARROWS),
+    endArrow: rand() < 0.5 ? 'none' : pick(ARROWS),
+    stroke: count === 0 ? null : stroke(),
+    ...(count === 2 ? { moreStrokes: [stroke()] } : {}),
+  });
 }
 
 function randomPath(rand: () => number) {

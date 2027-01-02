@@ -42,7 +42,7 @@ const FIXTURES = path.resolve(import.meta.dirname, '../fixtures');
 function documents(): [string, DocumentV8][] {
   const files = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
     .map((name) => name.replaceAll('\\', '/'))
-    .filter((name) => name.endsWith('.json') && !/^v16[89]\//u.test(name))
+    .filter((name) => name.endsWith('.json') && !/^v1(?:6[89]|75)\//u.test(name))
     .sort();
   return files.flatMap((name) => {
     const read = parseDocument(readFileSync(path.join(FIXTURES, name), 'utf8'));

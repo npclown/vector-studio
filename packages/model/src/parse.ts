@@ -1484,9 +1484,11 @@ const BOOLEAN_SOURCES: ReadonlySet<string> = new Set([
   'path',
   'custom',
   'boolean',
+  'line',
+  'group',
 ]);
 
-/** V129-S1: whether a boolean can hold a node of `type`. */
+/** V129-S1, V175-S1: whether a node of `type` can lie in a boolean, at any depth. */
 export function isBooleanSource(type: string): boolean {
   return BOOLEAN_SOURCES.has(type);
 }
@@ -3728,9 +3730,15 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
     if (node.type !== 'group' && node.type !== 'maskGroup' && node.type !== 'boolean') continue;
     if (node.children.length === 0) invalid(['nodes', key, 'children']);
     if (node.type === 'boolean') {
-      // V129-S1.
-      const other = node.children.findIndex((child) => !isBooleanSource(nodes[child]!.type));
-      if (other >= 0) invalid(['nodes', key, 'children', other]);
+      // V129-S1, V175-S1: through its groups; a boolean in it has an entry of its own.
+      const holders = [key];
+      while (holders.length > 0) {
+        const holder = holders.pop()!;
+        const { children } = nodes[holder] as typeof node;
+        const other = children.findIndex((child) => !isBooleanSource(nodes[child]!.type));
+        if (other >= 0) invalid(['nodes', holder, 'children', other]);
+        holders.push(...children.filter((child) => nodes[child]!.type === 'group'));
+      }
     }
     if (node.type === 'maskGroup' && nodes[node.children[0]!]!.type !== 'path') {
       throw new Failure('document.invalid-mask-source', ['nodes', key, 'children', 0]);
