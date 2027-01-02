@@ -717,6 +717,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
     case 'removeVariableMode':
     case 'setVariableMode':
     case 'setNodeVariableMode':
+    case 'reorderTable':
+    case 'renameTableEntries':
     case 'bindProperty':
       return tableCommand(document, command, context, finish, (node) => defaultStroke(node.type));
     case 'createSymbol':

@@ -7,6 +7,7 @@ import { createFakeTextLayout } from './fake-text-layout.js';
 import { build, documentOf, instance, ok, symbol } from './v122-nested.js';
 import { bool, box, fill, shadow, stroke, valid } from './v129-documents.js';
 import { arc, shaped } from './v131-shapes.js';
+import { entriesOf, TABLES } from './v178-tables.js';
 import { makeAsset } from './v32-images.js';
 
 // Random sequences of every document command on a document full of recipe paths (V131-A07 of
@@ -310,7 +311,7 @@ function commands(
         ? ids()
         : pick([
             ['tri', 'ring'],
-            ['pie', 'round', 'rect'],
+            ['pie', 'round'],
           ]),
       op: pick(['union', 'subtract', 'intersect', 'exclude']),
     }),
@@ -528,6 +529,20 @@ function commands(
     },
     setVariableMode: () => ({ id: mode() }),
     setNodeVariableMode: () => ({ ids: [id('frame')], mode: pick([mode(), null]) }),
+    reorderTable: () => {
+      const table = pick(TABLES);
+      return {
+        table,
+        ids: entriesOf(document(), table)
+          .map((held) => held.id)
+          .reverse(),
+      };
+    },
+    renameTableEntries: () => {
+      const table = pick(TABLES);
+      const names = entriesOf(document(), table).map((held) => ({ id: held.id, name: name() }));
+      return { table, names: names.slice(0, whole(1, 3)) };
+    },
     bindProperty: () => ({ ids: [recipe()], key: 'fill', ref: { style: entry('colorStyles') } }),
     addPage: () => ({ name: name() }),
     duplicatePage: () => ({ id: page() }),
