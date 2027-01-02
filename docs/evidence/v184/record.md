@@ -78,7 +78,7 @@ The test left out 20 passes and took the median of the next 40. The `baseline` r
 | 6, alone | 1.15, 1.18, 1.30 | 1.13, 1.13, 1.25 |
 | 6, suite | 1.29, 1.44, 1.26, 1.26 | 1.20, 1.28, 1.28, 1.19 |
 
-The highest was 1.75 before, in the suite, where the test only logs, and 1.46 now; alone, as the recorded command runs it, 1.42 and 1.33. Medians are the upper of the two middle values, as in the test. The logs of 103 CI runs hold the old ratio from inside the suite: 0.93 to 1.48, middle 1.20.
+The highest was 1.75 before, in the suite, where the test only logs, and 1.46 now; alone, as the recorded command runs it, 1.42 and 1.33. The ratio of a run uses the upper of the two middle values, as the test does; a middle over several runs in the text and the tables above is the mean of the two, and in the acceptance table below the upper one. The logs of 103 CI runs hold the old ratio from inside the suite: 0.93 to 1.48, middle 1.20.
 
 No run alone was over 1.5 here, so that the warm-up is the cause on the main PC is inferred, not seen; its highest old value there was 1.60.
 
