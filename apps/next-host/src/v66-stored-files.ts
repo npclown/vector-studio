@@ -101,7 +101,7 @@ export type StoredFiles = PersistenceSession &
 
 export type StoredFilesOptions = Pick<
   PersistenceOptions,
-  'indexedDB' | 'databaseName' | 'timers' | 'baseDocument' | 'onStatus' | 'pressed'
+  'indexedDB' | 'databaseName' | 'timers' | 'baseDocument' | 'onStatus' | 'pressed' | 'splitImages'
 > & {
   records: FileRecords;
   /** The name of the file on screen, whenever it changes. */
@@ -264,6 +264,10 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     ...(options.indexedDB === undefined ? {} : { indexedDB: options.indexedDB }),
     databaseName: options.databaseName ?? PERSIST_DATABASE_NAME,
   };
+  // V179-H1: every store of a file is opened alike.
+  const { splitImages = true } = options;
+  const openFile = (at: string): ReturnType<typeof openDocumentStore> =>
+    openDocumentStore({ ...place, key: at, detectConflicts: true, splitImages });
   const committed = (): DocumentV8 => editor.query({ type: 'committedDocument' });
   const shown = (): DocumentV8 => editor.query({ type: 'document' });
   const baseDocument = options.baseDocument ?? committed();
@@ -342,6 +346,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   const sessionOptions = (): PersistenceOptions => ({
     ...place,
     key,
+    splitImages,
     onStatus,
     ...(options.timers === undefined ? {} : { timers: options.timers }),
     ...(options.pressed === undefined ? {} : { pressed: options.pressed }),
@@ -374,7 +379,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   const ready = start();
 
   const openStore = async (at: string): Promise<OpenedStore> => {
-    const open = await openDocumentStore({ ...place, key: at, detectConflicts: true });
+    const open = await openFile(at);
     if (!open.ok) return { open };
     return { open, read: await open.store.read() };
   };
@@ -475,7 +480,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     envelope: PersistenceEnvelope,
     record: FileRecord,
   ): Promise<FileResult> => {
-    const open = await openDocumentStore({ ...place, key: at, detectConflicts: true });
+    const open = await openFile(at);
     if (!open.ok) return fail(open.code, open.path);
     // A new store knows an absent entry, so an entry that is there again is a conflict.
     const written = await open.store.write(envelope);
