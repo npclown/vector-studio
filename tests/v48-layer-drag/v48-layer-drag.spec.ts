@@ -85,7 +85,7 @@ async function at(page: Page, name: string, fraction: number): Promise<Point> {
 
 /**
  * Presses on a row and moves to `to` in one step, without releasing. A stop on the way could rest on
- * a closed group for 600 ms while the page starts WebGPU, which opens it (V48-D6).
+ * a closed group for 600 ms while the page is busy, which opens it (V48-D6).
  */
 async function drag(page: Page, name: string, to: Point) {
   const from = await at(page, name, 0.5);
