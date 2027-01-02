@@ -1,6 +1,6 @@
 # V-181 contract: rows are dragged and Ctrl+A selects layers outside the canvas
 
-Status: APPROVED 2027-01-02 (KST), 추천안 자동 채택. Full tier (user-visible behaviour). Visualization-track item [V-181](d9-visualization-track.md#status-index), the follow-up of [V-180](viz-v44-drag-focus-loss-contract.md) (V44-I7). One unit.
+Status: DONE 2027-01-02 (#866); approved the same day (KST), 추천안 자동 채택. Full tier (user-visible behaviour). Visualization-track item [V-181](d9-visualization-track.md#status-index), the follow-up of [V-180](viz-v44-drag-focus-loss-contract.md) (V44-I7). One unit.
 
 ## 1. Cause
 
@@ -86,4 +86,4 @@ With the code: [V-44](viz-v44-drag-focus-loss-contract.md) (notes at I7, A7 and 
 - 2027-01-02 (KST): contract review r1, READY WITH FOLLOW-UPS: nothing blocking, six should-fix and ten nits, all applied (the page's selection is cleared, the key is left alone while saved work opens and while an input method composes, the editor's route is named, a case for a value not written yet). The contract is adopted as recommended (추천안 자동 채택).
 - 2027-01-02 (KST): implemented as written. In the container, headless and not the headed evidence: the 22 cases of `v181-page-selection.spec.ts` pass, and all 22 fail on `8dd6c186` at the step that needs the change (A5 at its last one, the held slider, since then a case of its own). `pnpm format:check`, `lint`, `typecheck`, `check:boundaries` pass and `test:unit` passes 14,553, 23 skipped. The suites of A7 pass, 2 cases skipped; four of them had failures without the geometry WASM, on `8dd6c186` too, and those cases pass with it built.
 - 2027-01-02 (KST): independent review of 52758bbd, READY WITH FOLLOW-UPS: nothing blocking, one should-fix and six nits. Applied: tests for key code 229 and for the key while saved work is being opened (in `v144-focus-on-open.spec.ts`), the held slider apart, and the wording of comments and documents. Not applied: the key's `time` is not passed on, since only the opacity digits read it. With them `test:v57-canvas-focus` passes 49 of 49.
-- V181-A1 to A5 and A7, headed Chrome and Edge on the main PC: NOT RUN yet.
+- V181-A1 to A5 and A7, headed Chrome and Edge on the main PC at f09a35d9, 2027-01-02 20:30 to 20:49 KST, as reported by the PC thread through the coordinator: PASS, 696 passed, 2 skipped (a screenshot-only case of V-149 in each browser), 0 failed, no repeat. Per browser: v57 49, v48 12, v97 9, v159 5, v178 17, v149 40, v150 27, v164 42, v58 6, v93 4, v94 6, v96 9, v98 11, v43 5, v46 23, v49 6, v50 5, v151 10, v154 18, v174 9, m6b 17, m8 18. NOT RUN there: the system clipboard tests (two of M6b-A13, V50-A03, V50-A04), and the new cases on a build without the fix, which failed headless only.
