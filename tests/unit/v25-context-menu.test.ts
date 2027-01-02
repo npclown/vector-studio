@@ -107,6 +107,7 @@ describe('V-25 slice 10: the context menu items', () => {
       'context-group',
       // V-94 contract, V94-U5.
       'context-frame-selection',
+      'context-section-selection',
       'context-ungroup',
       'context-mask',
       // V-34 contract, section 6.

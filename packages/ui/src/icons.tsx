@@ -32,6 +32,8 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
   ellipse: <ellipse cx="8" cy="8" rx="5.5" ry="5" />,
   line: <path d="M3 13 L13 3" />,
   frame: <path d="M5 1.5 V14.5 M11 1.5 V14.5 M1.5 5 H14.5 M1.5 11 H14.5" />,
+  // V-174: an area with its name above its top left corner.
+  section: <path d="M2 6 H14 V14 H2 Z M2 6 V2.5 H8 V6" />,
   path: (
     <>
       <path d="M2.5 13.5 C4 7 8 4 13.5 2.5" />

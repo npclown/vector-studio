@@ -10,7 +10,12 @@ import type {
 import { booleanActions, flattenAction } from './boolean-model.js';
 import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { flipActions } from './flip-model.js';
-import { isFrameNode, layerCommandsEnabled, lockedInTree } from './layer-command-model.js';
+import {
+  isFrameNode,
+  layerCommandsEnabled,
+  lockedInTree,
+  wrapsInSection,
+} from './layer-command-model.js';
 import { EN_MESSAGES, formatMessage, type MessageKey, type Messages } from './messages.js';
 import { pathActions } from './path-model.js';
 import { selectSameActions } from './select-same-model.js';
@@ -176,12 +181,13 @@ function pasteItem(
  * properties or component (V-102, for one selected layer), arrange (bring to
  * front, forward, send backward, to back), flip horizontal and vertical (V-53), quarter turns and resize to fit (V-156), outline
  * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
- * frame, ungroup for one selected group, mask group or boolean, mask for two or
- * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies or is
+ * frame, section for layers on the page or in a section (V174-P1), ungroup for one selected group,
+ * mask group, boolean or section, mask for two or more), booleans (union, subtract, intersect, exclude, only when the selection qualifies or is
  * one boolean, E41, V-129) and flatten (only with a selected boolean), show or hide (hide when any
  * selected node is visible) and lock or unlock (lock when any
  * selected node is unlocked, V31-U2), symbols (the toolbar's symbol,
- * instance and detach rules, V-37's "Combine as variants" and V-156's "Go to main component") and zoom to selection. Without one (empty canvas): paste here,
+ * instance and detach rules, V-37's "Combine as variants" and V-156's "Go to main component") and zoom to selection.
+ * With a section selected the items whose command refuses one are disabled. Without a selection (empty canvas): paste here,
  * select all (the scope's visible unlocked children, else the page's), zoom to fit and zoom to 100%.
  */
 export function contextMenuItems(
@@ -239,6 +245,9 @@ export function contextMenuItems(
       single({ type: 'reorderNodes', ids, op }),
     );
   const able = layerCommandsEnabled(snapshot);
+  // V174-P1: what the commands refuse for a section, alone or beside other layers (C4, E7, K3).
+  const section = types.includes('section');
+  const unlessSection = (run: ContextMenuItem['run']) => (section ? null : run);
   const unlocked = ids.filter((id) => !lockedInTree(document, id));
   /** An item that runs a keymap action, disabled where that does nothing. */
   const actionItem = (
@@ -261,12 +270,15 @@ export function contextMenuItems(
       `rotate-${direction}`,
       messages[direction === 'right' ? 'menu.rotateRight' : 'menu.rotateLeft'],
       'rotate90',
-      able.rotate,
+      able.rotate && !section,
       { direction },
     );
   const group =
     first !== undefined &&
-    (first.type === 'group' || first.type === 'maskGroup' || first.type === 'boolean');
+    (first.type === 'group' ||
+      first.type === 'maskGroup' ||
+      first.type === 'boolean' ||
+      first.type === 'section');
   const anyVisible = nodes.some((node) => node?.visible !== false);
   const anyUnlocked = nodes.some((node) => node?.locked !== true);
   const symbols = new Map(symbolActions(ids, types).map((button) => [button.testId, button]));
@@ -277,7 +289,12 @@ export function contextMenuItems(
   const layoutAction = autoLayoutMenuAction(nodes, messages);
   const sames = selectSameActions(document, snapshot.activePage, ids, messages);
   const symbolItem = (id: 'create-symbol' | 'create-instance' | 'detach') =>
-    item(id, messages[`action.${id}`], actionShortcut(id, keymap), fromButton(symbols.get(id)!));
+    item(
+      id,
+      messages[`action.${id}`],
+      actionShortcut(id, keymap),
+      unlessSection(fromButton(symbols.get(id)!)),
+    );
   return [
     [
       item(
@@ -356,13 +373,13 @@ export function contextMenuItems(
     // V-53 contract, V53-U3.
     [
       ...flipActions(ids, keymap, messages).map((flip) =>
-        item(flip.id, flip.label, flip.shortcut, single(flip.command)),
+        item(flip.id, flip.label, flip.shortcut, unlessSection(single(flip.command))),
       ),
       // V-156 contract, V156-M1.
       rotate('right'),
       rotate('left'),
       ...(ids.some((id) => isFrameNode(document, id))
-        ? [actionItem('fit-frame', messages['menu.fitFrame'], 'fitFrame', able.fit)]
+        ? [actionItem('fit-frame', messages['menu.fitFrame'], 'fitFrame', able.fit && !section)]
         : []),
     ],
     // V-75 contract, V75-U1: each only when the selection holds a layer it takes.
@@ -377,7 +394,7 @@ export function contextMenuItems(
                     'outline-stroke',
                     messages['menu.outlineStroke'],
                     outline.shortcut,
-                    single(outline.command),
+                    unlessSection(single(outline.command)),
                   ),
                 ]),
             ...(simplify === null
@@ -397,15 +414,25 @@ export function contextMenuItems(
         'group',
         messages['action.group'],
         shortcut('group'),
-        thenSelect({ type: 'groupNodes', ids, kind: 'group' }),
+        unlessSection(thenSelect({ type: 'groupNodes', ids, kind: 'group' })),
       ),
       // V94-U5.
       item(
         'frame-selection',
         messages['menu.frameSelection'],
         shortcut('frameSelection'),
-        thenSelect({ type: 'groupNodes', ids, kind: 'frame' }),
+        unlessSection(thenSelect({ type: 'groupNodes', ids, kind: 'frame' })),
       ),
+      ...(wrapsInSection(document, ids)
+        ? [
+            item(
+              'section-selection',
+              messages['menu.sectionSelection'],
+              shortcut('sectionSelection'),
+              thenSelect({ type: 'groupNodes', ids, kind: 'section' }),
+            ),
+          ]
+        : []),
       item(
         'ungroup',
         messages['action.ungroup'],
@@ -423,7 +450,9 @@ export function contextMenuItems(
         'mask',
         messages['action.mask'],
         shortcut('maskGroup'),
-        ids.length >= 2 ? thenSelect({ type: 'groupNodes', ids, kind: 'maskGroup' }) : null,
+        ids.length >= 2
+          ? unlessSection(thenSelect({ type: 'groupNodes', ids, kind: 'maskGroup' }))
+          : null,
       ),
     ],
     // E41 contract, section 6, V129-L4: the four booleans, shown for a selection that qualifies
@@ -442,7 +471,7 @@ export function contextMenuItems(
                     'flatten',
                     messages['menu.flatten'],
                     flatten.shortcut,
-                    single(flatten.command),
+                    unlessSection(single(flatten.command)),
                   ),
                 ]),
           ],
@@ -454,9 +483,11 @@ export function contextMenuItems(
         `auto-layout-${layoutAction.kind}`,
         layoutAction.label,
         shortcut(layoutAction.action),
-        layoutAction.kind === 'add'
-          ? (execute) => runAddAutoLayout(execute, ids)
-          : single({ type: 'removeAutoLayout', ids }),
+        unlessSection(
+          layoutAction.kind === 'add'
+            ? (execute) => runAddAutoLayout(execute, ids)
+            : single({ type: 'removeAutoLayout', ids }),
+        ),
       ),
     ],
     [

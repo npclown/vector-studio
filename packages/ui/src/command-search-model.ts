@@ -8,7 +8,7 @@ import type {
 import { flattenAction } from './boolean-model.js';
 import { clipboardChord } from './context-menu-model.js';
 import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
-import { layerCommandsEnabled } from './layer-command-model.js';
+import { layerCommandsEnabled, wrapsInSection } from './layer-command-model.js';
 import { EN_MESSAGES, formatMessage, nameOf, type MessageKey, type Messages } from './messages.js';
 import { SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
 import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
@@ -157,6 +157,11 @@ function disabled(input: CommandSearchInput, action: string): boolean {
       return !layerCommandsEnabled(input).fit;
     case 'goToMainComponent':
       return !layerCommandsEnabled(input).goToMain;
+    // V174-K3: the action leaves the sections of the selection out.
+    case 'flip':
+      return input.selection.every((id) => input.document.nodes[id]?.type === 'section');
+    case 'sectionSelection':
+      return !wrapsInSection(input.document, input.selection);
     default:
       return false;
   }

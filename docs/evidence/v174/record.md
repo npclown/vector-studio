@@ -128,3 +128,50 @@ Run on 2027-01-02 KST in a fresh install and build. The counts are the PC sessio
 ### Review of U2
 
 The independent code review at 6415b3b was READY WITH FOLLOW-UPS, with no blocking finding. It ran 278 random resizes and 3,000 random pointer steps without a crash, an invalid document or a broken undo. Applied: `docs/host-api.md` said that every frame joins only when wholly inside; a test that holds the variable mode of each root's own target in a paste (the fault it put in makes that test fail); comments on `adoptIntoFrames`, `insertImages` and the empty handles; a rotation that is no number keeps the old answer in `setFrames`; an image inserted over a section, tested. The scope after a paste is a reading above. A second review looked at these changes alone (abe2969): READY WITH FOLLOW-UPS, no blocking finding. Its points changed tests, comments and `docs/host-api.md`, no product logic. For U4's hand check: a frame that hangs out of its section leaves it when it is dragged.
+
+## U3 (layer list, panel, toolbar, menus), cloud, 2027-01-02 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, geometry WASM built. Written on main at a95e349, which is the **base** below. Browser suites ran headless on the software renderer.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v174-ui.test.ts`: the row, the drop rule, every enabled menu item run with a section alone and beside other layers, the command search, the panel's sections, "each artboard" | A13, A14 | 11 passed |
+| `pnpm test:v174-sections`: the browser half of A12, and A13 to A15 | A12 to A15 | 8 passed |
+| `pnpm test:v46-topbar` at the new widths | A15 | 23 passed |
+| `pnpm test:v146-panel-layout`, unchanged | A14 | 28 passed |
+| `pnpm test:v162-theme` | A15, A16 | 114 passed, 8 failed: the eight "Korean fits" panel tests, where the label "W" is 1 px wider than its column in the container's font. The same 8 fail on the base |
+| `pnpm check` and `pnpm build` | A16 | see the pull request |
+| other suites: `m8`, `v39`, `v42`, `v47`, `v48`, `v50`, `v62`, `v63`, `v93`, `v94`, `v95`, `v96`, `v97`, `v98`, `v99`, `v102`, `v104`, `v106`, `v108`, `v110`, `v129`, `v145`, `v151`, `v155`, `v156`, `v160`, `v164`, `v165` | A16 | all passed, after three counts in `v62` and `v96` took the new button and menu item |
+| headed Chrome and Edge on the main PC, tier 2 and the suites above | A16 | NOT RUN yet |
+| the clipboard tests of `m2` (one) and `m6b` (two), `v122`, `v156`, `v157`, `v104`, V160-A6, headed on the main PC | A16 | NOT RUN: they use the system clipboard and wait for the user's yes |
+
+### Width of the top bar (V174-P4)
+
+The button is 32 px and its gap 2 px. Widths at which the bar changes, in the container's fonts, by steps of 1 px from 1900 to 620 px:
+
+| | English | Korean |
+| --- | --- | --- |
+| needed for one row with the name, with the polygon's Sides field | 1692 | 1697 |
+| needed for one row without the name, with Sides | 1593 | 1599 |
+| wide buttons on their own row wrap below, with Sides | 1123 | 1131 |
+| narrow buttons wrap below, with Sides | 1007 | 1015 |
+| narrow buttons wrap below, without Sides | 914 | 914 |
+
+The wide breakpoints rose by 40 px, as for the two buttons before (V-110, V-145), from 1700 and 1600 to 1740 and 1640 px. With the old third breakpoint the toolbar would wrap between 1100 and 1130 px with the Sides field, so it moved from 1100 to 1140 px. At 900 px the toolbar now wraps without the Sides field too; before, it did so from about 883 px. `tests/v46-topbar` tests 1920, 1740, 1739, 1640 (one row), 1639, 1600, 1440, 1400, 1370, 1366, 1280, 1140, 1139, 1100, 1099, 1024 (two rows), 930 (wraps with Sides), 900, 768 and 640 px (wraps).
+
+### Height of the menus
+
+At 1280 × 720 the longest canvas menu had 18 items and 616 px in an area of 632 px. A 19th item of 31 px made it scroll, against V117-A03. The items of the studio's right click menus are now 2 px lower (padding 5 px instead of 6), which gives 609 px with 19 items; the longest layer menu went from 625 to 618 px. English and Korean are the same.
+
+### Screenshots
+
+[English](u3/section-en.png), [Korean](u3/section-ko.png), [Korean, dark](u3/section-ko-dark.png) and [the layer list's menu](u3/menu-en.png), headless. The canvas's own drawing is missing in them, because the container's browser does not put it in a screenshot; only the handles show.
+
+### Readings of the contract for U3 (추천안 자동 채택 2027-01-02)
+
+- P1: with a section selected, alone or beside other layers, the menus also disable what C4 refuses: group, frame, mask, create component, auto layout, outline stroke and flatten. "Simplify path" stays, since it takes the paths and leaves the rest.
+- P1: the command search disables flip and rotate only when every selected layer is a section, because their keys act on the other layers.
+- P1: the toolbar's Group, Mask and Create component buttons keep their rule, which counts layers; with a section the command refuses and the toolbar shows its message.
+- P3: the studio's Import section shows too. It is not about the selection and shows always.
+- P5: the frames of a hidden section are left out, as a hidden frame is.
+- The menus' lower items and the third breakpoint, above.

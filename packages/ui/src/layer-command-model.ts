@@ -19,6 +19,21 @@ export function lockedInTree(document: Document, id: string): boolean {
   return false;
 }
 
+/** Whether a section may lie in `id`: a page or a section (V174-S2). */
+export function isGround(document: Document, id: string): boolean {
+  return document.pages.some((page) => page.id === id) || document.nodes[id]?.type === 'section';
+}
+
+/** Whether "Wrap in new section" takes `ids`: siblings on a page or in a section (V174-C2). */
+export function wrapsInSection(document: Document, ids: readonly string[]): boolean {
+  const parent = document.nodes[ids[0] ?? '']?.parent;
+  return (
+    parent !== undefined &&
+    isGround(document, parent) &&
+    ids.every((id) => document.nodes[id]?.parent === parent)
+  );
+}
+
 /** Whether `id` is a frame, a component or a component set. */
 export function isFrameNode(document: Document, id: string): boolean {
   const type = document.nodes[id]?.type;
@@ -48,7 +63,7 @@ export function isFittingFrame(document: Document, id: string): boolean {
   return node.rotation !== 0 && Math.abs(node.rotation) !== Math.PI;
 }
 
-/** Which of the commands do something with the selection (V156-K3). */
+/** Which of the commands do something with the selection (V156-K3). None turns a section (V174-E7). */
 export function layerCommandsEnabled(
   input: LayerCommandInput,
 ): Readonly<{ replace: boolean; rotate: boolean; fit: boolean; goToMain: boolean }> {
@@ -61,7 +76,7 @@ export function layerCommandsEnabled(
   return {
     // Whether anything was copied is not known here.
     replace: free.length > 0,
-    rotate: free.length > 0,
+    rotate: free.some((id) => document.nodes[id]?.type !== 'section'),
     fit: free.some((id) => isFittingFrame(document, id)),
     goToMain: only?.type === 'instance' && document.nodes[only.symbol]?.type === 'symbol',
   };

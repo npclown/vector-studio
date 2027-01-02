@@ -90,7 +90,7 @@ test('V117-A03 the layer menu fits a 720 px window and its submenus work by poin
   for (const id of ['copy-paste-as', 'select-same', 'arrange', 'path', 'component']) {
     await expect(menu.getByTestId(`context-sub-${id}`)).toHaveAttribute('aria-haspopup', 'menu');
   }
-  await expect(menu.getByRole('menuitem')).toHaveCount(18);
+  await expect(menu.getByRole('menuitem')).toHaveCount(19);
   await expect(page.getByTestId('context-front')).toHaveCount(0);
 
   // The pointer over an item opens its submenu beside it, without taking the focus.
