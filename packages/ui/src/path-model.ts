@@ -1,4 +1,5 @@
 import type { Command, CommandResult, DocumentV8, KeyBinding } from '@vector-studio/react';
+import { inBoolean } from './boolean-model.js';
 import { shortcutFor } from './editor-toolbar-model.js';
 import { EN_MESSAGES, type MessageKey, type Messages } from './messages.js';
 import { strokeHasWidth, strokesOf } from './stroke-model.js';
@@ -45,7 +46,8 @@ function pointCount({
 
 /**
  * What the two commands find in `selection`, at any depth (V75-O1, S1). A boolean and what lies in
- * it are left out, but for a path in one that is selected itself, which Simplify takes (V129-E6).
+ * it, at any depth, are left out, but for a path in one that is selected itself, which Simplify
+ * takes (V129-E6, V175-N1).
  */
 export function pathActions(
   document: DocumentV8,
@@ -56,17 +58,19 @@ export function pathActions(
   let strokes = false;
   let points: number | null = null;
   const seen = new Set<string>();
+  const listed = new Set(selection);
   const stack = [...selection];
   while (stack.length > 0) {
     const id = stack.pop()!;
     const node = document.nodes[id];
     if (node === undefined || seen.has(id)) continue;
     seen.add(id);
-    if (node.type === 'path') points = (points ?? 0) + pointCount(node.path);
+    const source = inBoolean(document, id);
+    if (node.type === 'path' && (!source || listed.has(id)))
+      points = (points ?? 0) + pointCount(node.path);
     if (STROKED.has(node.type) && strokesOf(node).some((stroke) => strokeHasWidth(node, stroke))) {
       const parent = document.nodes[node.parent];
-      strokes ||=
-        parent?.type !== 'boolean' && !(parent?.type === 'maskGroup' && parent.children[0] === id);
+      strokes ||= !source && !(parent?.type === 'maskGroup' && parent.children[0] === id);
     }
     if ('children' in node && node.type !== 'boolean') stack.push(...node.children);
   }

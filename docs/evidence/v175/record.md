@@ -70,3 +70,67 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 - `union` computing the union of a single clean shape instead of keeping it: the same area, with contours that can differ in rounding, and one engine call more.
 - `sourceAt` stopping at the first hit instead of looking for one in the boolean: the topmost hit at a double-click that enters a boolean is in it.
 - `booleanContainer` keeping the paint bindings of a line donor: a line has no `fill` binding, and the draft drops `stroke` and `strokeWidth` from a node without a stroke.
+
+## U2 (buttons, menus, command search, panel and layer list), cloud, 2027-01-02 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, geometry WASM built. Written on main at 8dd6c186. Browser suites ran headless on the software renderer.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v175-boolean-ui.test.ts`: what is offered for 13 selections by the toolbar, both menus, the command search and the panel; the rules of L2 beside the commands' own answers; drops of 15 sets of layers on six places up to three levels deep beside `moveNodes` | A11 | 13 passed |
+| `pnpm test:v175-boolean-sources` | A12 | 2 passed headless; 2 of 2 in headed Chrome and 2 of 2 in headed Edge |
+| The headed suites of A15, main PC, Chrome and Edge | A12, A15 | 446 passed, 2 skipped, none failed or repeated, see [the headed run](#headed-run-of-u2-main-pc) |
+| `pnpm test:unit`, whole, before the changes after the review; CI runs it at every head | A10, A16 | 14,550 of 14,576 passed, 23 skipped, 3 failed: `e41-u3b-boolean-ui`, whose expectation this unit changes, a wrong fixture of the new test, and the 5 s limit of one case of `m7-u2-expansion` under the load of a browser suite beside it. All three files passed afterwards. `v135-paint-sets` passed unchanged |
+| `lint`, `typecheck`, `check:boundaries`, `format:check` | A16 | passed |
+| 16 faults put into the rules of L1 to L3 one at a time | A16 | each makes a test fail. The `disabled` attribute of the panel's "Detach instance" button has no test, since no document can show it before U3 |
+| The clipboard tests of `m2` and `m6b`, `v122`, `v156`, `v157`, `v104`, V160-A6 | none of U2 | NOT RUN: they use the system clipboard and wait for the user's yes |
+| `v129-editable-booleans` 6, `e41-next-host` 8, `v96-layer-search-menu` 9, `v48-layer-drag` 11 (1 skipped), `v93-select-inner` 4, `v75-outline-simplify` 5, `v168-arrowheads` 6 (1 skipped), `v98-command-search` 11, `v106-command-search-studio` 6, `v174-sections` 9, `v62-panel-names` 6, `v94-shortcuts` 6, `v146-panel-layout` 28, `m8-next-host` 18, before the changes after the review | A15 | all passed, headless |
+| `v162-theme`, as above | A15 | 114 passed, 8 failed: the eight "Korean fits" panel tests that fail on main too in the container's font (V-174 record) |
+
+### Headed run of U2, main PC
+
+2027-01-02, 19:41 to 19:53 KST, at 60a2a82d, fresh install and build, headed Chrome and Edge. 448 tests: 446 passed, 2 skipped, none failed, none repeated. None of these suites uses the system clipboard. Later commits of the pull request change documents only, or bring in `main`.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `v175-boolean-sources` | 2 | 2 |
+| `v129-editable-booleans` | 6 | 6 |
+| `e41-next-host` | 8 | 8 |
+| `m8-next-host`, with `M8_N3_BASELINE` | 18 | 18 |
+| `v93-select-inner` | 4 | 4 |
+| `v96-layer-search-menu` | 9 | 9 |
+| `v48-layer-drag` | 12 | 12 |
+| `v75-outline-simplify` | 5 | 5 |
+| `v168-arrowheads` | 6, 1 skipped | 6, 1 skipped |
+| `v98-command-search` | 11 | 11 |
+| `v106-command-search-studio` | 6 | 6 |
+| `v146-panel-layout` | 14 | 14 |
+| `v162-theme` | 122 | 122 |
+
+The skipped test of `v168-arrowheads` only takes screenshots and needs `V168_SHOTS`.
+
+### Choices and differences from the contract (추천안 자동 채택 2027-01-02)
+
+- L3 needed a second exported predicate, `canLieInBoolean`. The contract was amended and that amendment reviewed before the code (its section 15).
+- The command search greys the operation that one selected boolean already has, as the menus do. Before, the four entries were enabled for every selection.
+- The command search still lists "Outline stroke" as enabled for any selection; L2 takes it out of the menus and the panel (V75-U1).
+- "Detach instance" is greyed for an instance in a boolean in all four places. No document can hold one until U3, so the test gives the models a document that the reader refuses.
+- `select-same-model.ts` and `layer-model.ts` needed no change: the walk of "Select same" stops at a boolean, and the rows of a group in a boolean come from the tree.
+- `editActions` and `symbolActions` take whether a selected layer is in a boolean as an optional input, so their earlier tests stand unchanged.
+- Earlier tests changed (A10): `e41-u3b-boolean-ui` (a rectangle with a line now qualifies, one with a frame does not), and the lists of every export in `m8-u1-editor-core-api`, `m8-u2-react-api` and `m8-u6-host-api`.
+- The longest menu does not grow: the operations stand in the "Path" submenu (V-117).
+- The toolbar asks `booleanTarget` at each change of the editor's state. The first version built every outline to ask; now the rule reads types alone, and a group is walked through once for a document and a selection, so a pan costs nothing. Medians in the container for a new document each time: 5,000 rectangles 2.0 ms, 500 paths of 2,000 coordinates 0.1 ms (22 ms before), two groups of 10,000 shapes 5.6 ms. It is no benchmark record.
+
+### Screenshots
+
+[A line subtracted from a rectangle and made thicker](u2/line.png), [the menu for a rectangle and a group](u2/menu.png), and [the menu for two circles in the group in the boolean](u2/inside.png), headless. The container's browser draws the page background black or leaves the drawing out in some of them.
+
+### Hand check
+
+Every step from an empty canvas with the Korean words on screen, as attached to the project ("hand-checks-ko.md" of V-175). Its steps were walked through once in the Korean studio, headless, with a script; the texts of the steps themselves are not tested.
+
+### Review of U2
+
+The independent code review at cb96b65 was READY WITH FOLLOW-UPS, with no blocking finding. It compared the menu, the command search and the editor's answer for every layer and pair of layers of a document with nested booleans, and ran every drop that about 760,000 positions in the layer list offer. Applied: the cost of `booleanTarget` above; "Remove auto layout" was greyed in the menus for an auto layout frame selected beside a layer in a boolean, which the command takes; two clearer steps in the hand check. Left: a test of the panel's greyed "Detach instance", which U3 can write.
+
+A second review looked at 180c7f1 alone, the product changes made for the first: READY, no finding in the code.

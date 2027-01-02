@@ -15,9 +15,10 @@ import { nodePageCorners } from './m2-geometry';
 // black on a light one. The backdrop is the frontmost visible frame, rectangle or ellipse whose
 // outline (round corners included, V87-E5) holds the point and that has a mostly opaque fill (a
 // frame hides its children outside its outline unless `clipContent` is false, groups are searched
-// through, symbols, instances and other leaves are not), else the empty canvas, which the WebGPU
-// renderer clears to opaque black. Only the two automatic colours are switched: a colour the user
-// set some other way is kept. Host only; the editor is unchanged.
+// through, and so are sections, whose own fill counts behind what they hold (V174-L4); symbols,
+// instances and other leaves are not), else the empty canvas, which the WebGPU renderer clears to
+// opaque black. Only the two automatic colours are switched: a colour the user set some other way
+// is kept. Host only; the editor is unchanged.
 
 /** The canvas of a page without a background: the default page background (V41-S1). */
 export const CANVAS_BACKDROP: Color = DEFAULT_PAGE_BACKGROUND;
@@ -125,6 +126,11 @@ function backdropIn(
     if (node.type === 'group') {
       const found = backdropIn(document, node.children, point, inherited * node.opacity);
       if (found !== null) return found;
+    } else if (node.type === 'section') {
+      const found = backdropIn(document, node.children, point, inherited);
+      if (found !== null) return found;
+      const fill = inside(document, node, point) ? opaqueFill(node, inherited) : null;
+      if (fill !== null) return fill;
     } else if (node.type === 'frame') {
       // V-84: an open frame shows its children outside its box too, its own fill not.
       const within = inside(document, node, point);

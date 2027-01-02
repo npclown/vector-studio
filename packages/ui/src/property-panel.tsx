@@ -1313,7 +1313,7 @@ function TextSection({
 
 function ActionButton({ action, onRun }: { action: PropertyAction; onRun: () => void }) {
   return (
-    <button type="button" onClick={onRun}>
+    <button type="button" disabled={action.disabled === true} onClick={onRun}>
       {action.label}
     </button>
   );

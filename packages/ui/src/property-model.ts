@@ -23,7 +23,7 @@ import type {
 } from '@vector-studio/react';
 import { EN_MESSAGES, type Messages } from './messages.js';
 import { outlineNotice } from './path-model.js';
-import { booleanNotice } from './boolean-model.js';
+import { booleanNotice, inBoolean } from './boolean-model.js';
 import { componentNotice } from './component-model.js';
 import { layerName, nestedLayer } from './nested-layers.js';
 import { effectNotice } from './effects-model.js';
@@ -730,6 +730,8 @@ export type PropertyAction = Readonly<{
   command: Command;
   /** Select the command's result IDs after it succeeds (a new instance). */
   selectResult: boolean;
+  /** Shown greyed: the command would be refused. */
+  disabled?: boolean;
 }>;
 
 /** A "Reset text" button for one overridden text node of an instance. */
@@ -777,6 +779,8 @@ export function symbolSection(
       label: messages['action.detach'],
       command: { type: 'detachInstances', ids: [node.id] },
       selectResult: false,
+      // V175-L2: a frame cannot take its place in a boolean.
+      ...(inBoolean(document, node.id) ? { disabled: true } : {}),
     },
     // A key inside nested instances that names nothing now is not shown (V122-K3).
     resets: Object.keys(node.textOverrides)

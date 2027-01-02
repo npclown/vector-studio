@@ -4,7 +4,7 @@ Status: APPROVED 2026-12-26 (KST) under the standing rule (independent review r1
 
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: a new boolean does not take the `visible` binding of its bottom input, which keeps it (E1).
 
-Amended 2027-01-02 by [V-175](viz-v175-boolean-sources-contract.md), unit U1: a boolean also holds lines and groups, at any depth, and a new boolean takes its paints from the lowest shape or line (S1, R1, E1, E5, Q4).
+Amended 2027-01-02 by [V-175](viz-v175-boolean-sources-contract.md), unit U1: a boolean also holds lines and groups, at any depth, and a new boolean takes its paints from the lowest shape or line (S1, R1, E1, E5, Q4); unit U2: the studio's rules L1 and L4 read V-175's L1 to L3.
 
 Owners: this file owns the `boolean` node, its derived result, criteria V129-A01 to A19 and the units. The [E41 contract](d9-e41-boolean-effects-contract.md) keeps the operations (section 2.2), the engine (section 2.4) and the rules of a flattened result (E41-B1, B2). The [M1](mvp-m1-document-v2-contract.md), [M7](mvp-m7-symbols-contract.md), V-26 ([M1 section 4.4](mvp-m1-document-v2-contract.md#44-resize-rules)), [V-93](viz-v93-select-inner-contract.md), [V-121](viz-v121-newer-documents-contract.md), [V-122](viz-v122-nested-instances-component-properties-contract.md), [V-124](viz-v124-instance-auto-layout-contract.md) and [V-125](viz-v125-layout-components-contract.md) contracts stay in force except as section 2.2 lists.
 

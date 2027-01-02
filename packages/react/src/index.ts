@@ -141,6 +141,11 @@ export {
    */
   canCombine,
   /**
+   * Whether the layers `ids` of a document and everything in them may lie in a boolean, by their
+   * types (V-175 contract, V175-L3).
+   */
+  canLieInBoolean,
+  /**
    * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
    * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
    */

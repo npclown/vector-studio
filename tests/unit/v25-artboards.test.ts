@@ -76,6 +76,7 @@ describe('V-25 artboards: top-level frames of the active page', () => {
     const snapshot = target.getSnapshot();
     expect(boards.artboardsOf(snapshot.document, 'p1').map((board) => board.id)).toEqual([b, a]);
     expect(boards.artboardsOf(snapshot.document, 'p1')[1]).toEqual({
+      type: 'frame',
       id: a,
       name: 'Home',
       frame: { x: 0, y: 0, width: 400, height: 300 },

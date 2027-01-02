@@ -18,7 +18,7 @@ export {
 export { layerTypography, type LayerTypography } from './override-paths.js';
 export { joinedDashes } from './joined-dashes.js';
 // V-175 contract, V175-L1: whether `booleanNodes` takes a selection, by the document alone.
-export { canCombine } from './boolean-command.js';
+export { canCombine, canLieInBoolean } from './boolean-command.js';
 // V-131 contract, S5: the values of an arc as a person sees them, and back.
 export { shownArc, withShownArc, type ArcRecipe, type ArcValues } from './shape-recipe.js';
 export { starExtension, type StarCreateArgs } from './star.js';

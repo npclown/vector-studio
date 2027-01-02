@@ -668,7 +668,11 @@ const STUDIO_CSS = `
 .vs-files-dialog li[data-current='true'] { background: var(--vs-accent-soft); }
 .vs-files-dialog li > .vs-file-name { flex: 1; padding-left: 8px; }
 .vs-files-dialog li > input { flex: 1; margin-left: 4px; }
-.vs-file-open { flex: 1; min-width: 0; }
+.vs-studio .vs-file-open { flex: 1; min-width: 0; align-items: center; }
+.vs-file-open > .vs-file-name { flex: 1; }
+.vs-files-dialog li > .vs-file-preview { margin: 4px 0 4px 8px; }
+.vs-file-preview { box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; width: 72px; height: 48px; padding: 3px; overflow: hidden; border: 1px solid var(--vs-border); border-radius: 4px; color: var(--vs-muted); }
+.vs-file-preview img { width: 100%; height: 100%; object-fit: contain; }
 /* V-158: a row holds the version's name, when and how large it is, and its buttons below. */
 .vs-studio .vs-versions-dialog { width: min(560px, calc(100vw - 32px)); }
 .vs-versions-dialog h2 + p { overflow-wrap: anywhere; }
