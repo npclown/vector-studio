@@ -9,6 +9,7 @@ import { box, close, corners, fill, stroke } from '../support/v129-documents.js'
 import { at, depths, drag, mods, press, select, selection, send } from '../support/v145-input.js';
 import { BLUE, blend, documentWith, frame, paint, RED, rect } from '../support/v153-colours.js';
 import { randomDocument } from '../support/v155-random-documents.js';
+import { makeAsset } from '../support/v32-images.js';
 import { dropAdoption as baseAdoption } from '../support/v174-base-adoption.js';
 import {
   expectOracle,
@@ -407,6 +408,9 @@ describe('V174-A11 what joins and leaves a section (E5)', () => {
     expect(draw(390, 290)).toBe('card');
     expect(draw(300, 600)).toBe('page-1');
     expect(moved(editor, 'chip', [30, 110], [370, 200])).toBe('card');
+    const place = { at: at(330, 400), assets: [makeAsset(1)] };
+    const [image] = ok(editor, { type: 'insertImages', ...place });
+    expect(parentOf(editor, image!)).toBe('outer');
   });
 
   it('a locked or hidden section takes nothing, and none does without adoptIntoFrames', () => {

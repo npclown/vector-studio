@@ -272,7 +272,8 @@ export type EditorOptions = Readonly<{
    * press point (inside the scope when it holds the point), and a select-tool move that ends with
    * the pointer over a frame moves the dragged nodes into it, or out of their frame onto the
    * page, in the same undo step (`moveNodes`, page placement kept). A group's child stays in its
-   * group and a top-level frame stays on the page. Defaults to false (M2-Q10: no adoption).
+   * group and a top-level frame stays on the page. A section takes nodes as a frame does
+   * (V174-E5). Defaults to false (M2-Q10: no adoption).
    */
   adoptIntoFrames?: boolean;
   /**

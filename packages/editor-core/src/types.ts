@@ -1313,7 +1313,7 @@ export type DocumentCommand =
   // V-32 contract, V32-E2: images.
   /**
    * Adds one rectangle per asset with the image as its fill, at the image's natural size, to the
-   * active page (or the frame under `at` with `adoptIntoFrames`); the first is centred on `at`
+   * active page (or the frame or section under `at` with `adoptIntoFrames`); the first is centred on `at`
    * (default: the viewport centre), the next ones offset by (20, 20) each. `names` has one name
    * per asset. The new rectangles become the selection. Returns their IDs.
    */
@@ -1970,7 +1970,8 @@ export type SelectionHandles = Readonly<{
   /**
    * The active handles, clockwise from the top-left corner (corners and edge midpoints): a
    * handle is active when it scales an axis of nonzero size, so a box of height 0 (a horizontal
-   * line) has no top or bottom edge handle and keeps only its left and right ones and corners.
+   * line) has no top or bottom edge handle and keeps only its left and right ones and corners. Empty
+   * with a locked node in the selection (V31-E2), and in the scale tool with a section (V174-E7).
    */
   handles: readonly PagePoint[];
   /**

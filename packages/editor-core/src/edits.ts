@@ -502,7 +502,7 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       // V174-E7: a section does not turn.
       const turned = entries.findIndex(
         ({ id, rotation }) =>
-          typeof rotation === 'number' && rotation !== 0 && isSection(document.nodes[id]),
+          Number.isFinite(rotation) && rotation !== 0 && isSection(document.nodes[id]),
       );
       if (turned >= 0) return fail('editor.invalid-command', `/frames/${turned}/rotation`);
       const next: NodeV8[] = [];

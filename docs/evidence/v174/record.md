@@ -95,7 +95,7 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1, whic
 | `tests/unit/v174-random.test.ts`, with `createSection`, the `section` kind, and sections among what `setFrames` and `ungroupNodes` take | A09, K2 | 2 passed |
 | `tests/unit/v94-shortcuts.test.ts`, `tests/unit/v98-command-search.test.ts` | A19 | passed |
 | 26 faults put into the engine one at a time | A08 to A12 | 19 made tests fail at once; 6 did not, and tests were added that fail for each; the last (`leavesScope` from the last drop alone) was not run, since a drop from a scope has one new parent |
-| `pnpm test:unit`, synced with f1f3660 | A16, A19 | 14,054 passed, 20 skipped |
+| `pnpm test:unit`, synced with f1f3660, after the review | A16, A19 | 14,057 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16, A19 | passed |
 | headless on the software renderer, 16 next-host suites: `v37`, `v47`, `v48`, `v53`, `v84`, `v93`, `v94`, `v95`, `v98`, `v104`, `v108`, `v121`, `v129`, `v150`, `v156`, `v157` | A16 | 11 suites passed. 12 tests in `v84`, `v129`, `v150`, `v156` and `v157` failed, and the same 12 fail on the base: they read pixels of a canvas that this container does not draw |
 | headed, main PC | A16 | pending |
@@ -108,4 +108,9 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1, whic
 - E7: the scale tool has no handles with a section selected, but a press on the section itself moves it, as the scale tool moves any layer.
 - C6: a drawn section ends a scope that is open, since no scope can hold one (E1).
 - `next-host` shows no rotate cursor beside a selected section: one condition in the hover, because the press there no longer turns anything.
+- C5: a section pasted with a scope open goes outside it, and the scope stays open, as `setSelection` leaves it today; the next press on the section ends it.
 - A13's menu entries are U3's: until then "Wrap in new section" is in the shortcut list and the command search only, and `v162-words.test.ts` names it as the one menu word that no menu shows.
+
+### Review of U2
+
+The independent code review at 6415b3b was READY WITH FOLLOW-UPS, with no blocking finding. It ran 278 random resizes and 3,000 random pointer steps without a crash, an invalid document or a broken undo. Applied: `docs/host-api.md` said that every frame joins only when wholly inside; a test that holds the variable mode of each root's own target in a paste (the fault it put in makes that test fail); comments on `adoptIntoFrames`, `insertImages` and the empty handles; a rotation that is no number keeps the old answer in `setFrames`; an image inserted over a section, tested. The scope after a paste is a reading above. For U4's hand check: a frame that hangs out of its section leaves it when it is dragged.
