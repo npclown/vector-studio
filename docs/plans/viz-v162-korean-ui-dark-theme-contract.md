@@ -241,3 +241,4 @@ Hard to undo once hosts use them: the names of L8, the token names and the stora
   - Korean text in the studio breaks between words (`word-break: keep-all`).
   - The line before the page mounts ("loading editor"), the older layout's own words, the message of the renderer behind the code in the WebGPU guide, and the hidden text field of the package `react` stay English.
   - Terms chosen: Preferences 환경설정, Same as browser / system 브라우저와 동일 / 시스템과 동일, Light / Dark 밝게 / 어둡게, Version history 버전 기록, Restore 복원, Open as new file 새 파일로 열기, Keep 그대로 두기, Autosave 자동 저장, Rulers 눈금자, Grids 그리드, Snap 스냅, Artboards 아트보드, the presets 데스크톱, 노트북, 태블릿, 휴대전화, 레터 용지 and 정사각형, Points / Inner ratio (of a star) 꼭짓점 개수 / 안쪽 비율, Path data 패스 데이터, graphics acceleration 그래픽 가속.
+- 2027-01-02, [V-174](viz-v174-sections-contract.md): terms added: Section 섹션, Wrap in new section 새 섹션으로 감싸기.

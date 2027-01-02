@@ -379,9 +379,9 @@ test('V174-A14 the panel of a section, alone and beside a rectangle', async ({ p
     );
 });
 
-for (const [lang, tooltip, type] of [
-  ['en', 'Section (Shift+S)', 'section'],
-  ['ko', '섹션 (Shift+S)', '섹션'],
+for (const [lang, tooltip, type, wrap, ungroup] of [
+  ['en', 'Section (Shift+S)', 'section', 'Wrap in new section', 'Ungroup'],
+  ['ko', '섹션 (Shift+S)', '섹션', '새 섹션으로 감싸기', '그룹 해제'],
 ] as const) {
   test(`V174-A13, A15 the button and the row in ${lang}`, async ({ page }) => {
     await open(page, `&lang=${lang}`);
@@ -399,9 +399,24 @@ for (const [lang, tooltip, type] of [
     await frame(page, 'Home', 30, 40, id);
     await page.getByTestId(`layer-toggle-${id}`).click();
     await shot(page, `section-${lang}`);
-    for (const theme of ['dark'] as const) {
-      await page.emulateMedia({ colorScheme: theme });
-      await shot(page, `section-${lang}-${theme}`);
-    }
+    await nameOf(page, id).click({ button: 'right' });
+    const menu = page.getByTestId('layer-context-menu');
+    await expect(menu.getByTestId('context-section-selection')).toHaveText(wrap);
+    await expect(menu.getByTestId('context-ungroup')).toContainText(ungroup);
   });
 }
+
+test('V174-A13 the row in the dark theme', async ({ page }) => {
+  await open(page, '&lang=ko&theme=dark');
+  await expect(page.getByTestId('studio')).toHaveAttribute('data-theme', 'dark');
+  const id = await section(page, 'Section', 0, 0);
+  await frame(page, 'Home', 30, 40, id);
+  await page.getByTestId(`layer-toggle-${id}`).click();
+  // The icon has the colour of the row's text, which the theme gives.
+  const colours = await row(page, id).evaluate((element) => {
+    const icon = element.querySelector('[data-icon="section"]')!;
+    return [getComputedStyle(icon.querySelector('svg')!).color, getComputedStyle(icon).color];
+  });
+  expect(colours[0]).toBe(colours[1]);
+  await shot(page, 'section-ko-dark');
+});

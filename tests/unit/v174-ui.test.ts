@@ -14,7 +14,7 @@ import { hasIcon } from '../../packages/ui/src/icons.js';
 import { layerDropAt } from '../../packages/ui/src/layer-drag.js';
 import { layerRows } from '../../packages/ui/src/layer-model.js';
 import { KO_MESSAGES } from '../../packages/ui/src/messages.js';
-import { two } from '../support/v129-documents.js';
+import { stroke, two } from '../support/v129-documents.js';
 import { markupOf, sectionsOf } from '../support/v146-panel.js';
 import { documentWith, frame, rect } from '../support/v153-colours.js';
 import { PLACES, placesDocument, section, studioEditor } from '../support/v174-sections.js';
@@ -165,41 +165,67 @@ describe('V174-P1 the menus and the command search', () => {
     expect(document.nodes.outer).toBeUndefined();
   });
 
-  it('no enabled item is refused for a section, alone or beside other layers', () => {
-    const document = documentWith({
+  const SELECTIONS = [
+    ['outer'],
+    ['inner', 'dot'],
+    ['outer', 'free'],
+    ['outer', 'lined'],
+    ['outer', 'auto', 'shape'],
+    ['outer', 'laid'],
+  ];
+  const mixed = () =>
+    documentWith({
       ...PLACES(),
       shape: two(),
       auto: frame({}, box(0, 600, 50, 50)),
+      lined: rect(undefined, { ...box(0, 700, 50, 50), stroke: stroke(4) }),
+      laid: frame({ cell: rect() }, box(0, 800, 50, 50)),
     });
-    for (const ids of [
-      ['outer'],
-      ['inner', 'dot'],
-      ['outer', 'free'],
-      ['outer', 'auto', 'shape'],
-    ]) {
-      const base = studioEditor(document);
-      pick(base, ...ids);
-      // Something to paste, so that the paste items are enabled.
-      const enabled = [...menuOf(base)].filter(([, item]) => !item.disabled).map(([id]) => id);
+  /** An editor with `ids` selected, where `laid` is a frame with auto layout. */
+  const withSelected = (document: DocumentV8, ids: readonly string[]) => {
+    const editor = studioEditor(document);
+    expect(editor.execute({ type: 'addAutoLayout', ids: ['laid'] }).ok).toBe(true);
+    pick(editor, ...ids);
+    return editor;
+  };
+  // What needs the canvas's size, or something to paste.
+  const SKIPPED = /^(?:paste.*|copy-?as.*|zoom.*|placeImage)$/iu;
+
+  it('no enabled item is refused for a section, alone or beside other layers', () => {
+    const document = mixed();
+    for (const ids of SELECTIONS) {
+      const items = menuOf(withSelected(document, ids));
+      const enabled = [...items].filter(([, item]) => !item.disabled).map(([id]) => id);
       expect(enabled).toContain('duplicate');
       for (const id of enabled) {
-        // `zoom-selection` needs the canvas's size, which this editor does not have.
-        if (/^(?:paste|paste-replace|copy-as-.+|zoom-selection)$/u.test(id)) continue;
-        const editor = studioEditor(document);
-        pick(editor, ...ids);
-        const result = run(editor, id);
+        if (SKIPPED.test(id)) continue;
+        const result = run(withSelected(document, ids), id);
         expect(result === null || result.ok, `${ids.join()} ${id}`).toBe(true);
       }
-      const disabled = (id: string) => menuOf(base).get(id)?.disabled;
-      for (const id of ['flip-horizontal', 'flip-vertical', 'rotate-right', 'rotate-left']) {
-        expect(disabled(id), id).toBe(true);
+      const states = Object.fromEntries([...items].map(([id, item]) => [id, item.disabled]));
+      expect(states, ids.join()).toMatchObject({
+        ...{ 'flip-horizontal': true, 'flip-vertical': true, 'rotate-right': true },
+        ...{ 'rotate-left': true, group: true, 'frame-selection': true, mask: true },
+        ...{ 'create-symbol': true },
+        ...(ids.includes('lined') ? { 'outline-stroke': true } : {}),
+        ...(ids.includes('auto') ? { 'fit-frame': true, flatten: false } : {}),
+      });
+    }
+  });
+
+  it('no enabled entry of the search is refused either', () => {
+    const document = mixed();
+    for (const ids of SELECTIONS) {
+      const entries = commandEntries(withSelected(document, ids).getSnapshot());
+      for (const { id, disabled } of entries) {
+        // "Simplify path" is enabled, and refused, for every layer that is no path.
+        if (disabled || SKIPPED.test(id) || id === 'simplify') continue;
+        const editor = withSelected(document, ids);
+        const result = entryOf(editor, id).run((command) => editor.execute(command));
+        expect(result === null || result.ok, `${ids.join()} ${id}`).toBe(true);
       }
-      for (const id of ['group', 'frame-selection', 'mask', 'create-symbol', 'auto-layout-add']) {
-        expect(disabled(id), id).toBe(true);
-      }
-      if (ids.includes('auto')) {
-        expect(disabled('fit-frame')).toBe(true);
-        expect(disabled('flatten')).toBe(true);
+      for (const action of ['group', 'frameSelection', 'outlineStroke', 'create-symbol']) {
+        expect(entries.find(({ id }) => id === action)!.disabled, action).toBe(true);
       }
     }
   });

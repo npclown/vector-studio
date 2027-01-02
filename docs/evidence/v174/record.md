@@ -135,8 +135,8 @@ Linux container, 4 cores, no GPU, Node 24.22.1, geometry WASM built. Written on 
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/unit/v174-ui.test.ts`: the row, the drop rule, every enabled menu item run with a section alone and beside other layers, the command search, the panel's sections, "each artboard" | A13, A14 | 11 passed |
-| `pnpm test:v174-sections`: the browser half of A12, and A13 to A15 | A12 to A15 | 8 passed |
+| `tests/unit/v174-ui.test.ts`: the row, the drop rule, every enabled item of the menu and entry of the command search run with a section alone and beside other layers, the panel's sections, "each artboard" | A13, A14 | 12 passed |
+| `pnpm test:v174-sections`: the browser half of A12, and A13 to A15 | A12 to A15 | 9 passed |
 | `pnpm test:v46-topbar` at the new widths | A15 | 23 passed |
 | `pnpm test:v146-panel-layout`, unchanged | A14 | 28 passed |
 | `pnpm test:v162-theme` | A15, A16 | 114 passed, 8 failed: the eight "Korean fits" panel tests, where the label "W" is 1 px wider than its column in the container's font. The same 8 fail on the base |
@@ -169,9 +169,14 @@ At 1280 × 720 the longest canvas menu had 18 items and 616 px in an area of 632
 
 ### Readings of the contract for U3 (추천안 자동 채택 2027-01-02)
 
-- P1: with a section selected, alone or beside other layers, the menus also disable what C4 refuses: group, frame, mask, create component, auto layout, outline stroke and flatten. "Simplify path" stays, since it takes the paths and leaves the rest.
-- P1: the command search disables flip and rotate only when every selected layer is a section, because their keys act on the other layers.
-- P1: the toolbar's Group, Mask and Create component buttons keep their rule, which counts layers; with a section the command refuses and the toolbar shows its message.
+- P1: with a section selected, alone or beside other layers, the menus also disable what C4 refuses: group, frame, mask, create component, auto layout and outline stroke. "Simplify path" and "Flatten" stay, since they take the paths and the booleans and leave the rest.
+- P1: the command search disables flip and rotate only when every selected layer is a section, because their keys act on the other layers. What a section always makes fail (group, frame, mask, booleans, outline stroke, auto layout, create component) is disabled there as in the menus.
+- P1: the toolbar's Group, Mask and Create component buttons keep their rule, which counts layers; with a section the command refuses and the toolbar shows its code for 4 s, in both languages, as for its other refusals without a sentence.
 - P3: the studio's Import section shows too. It is not about the selection and shows always.
 - P5: the frames of a hidden section are left out, as a hidden frame is.
 - The menus' lower items and the third breakpoint, above.
+- The word of a section is 섹션, and "Wrap in new section" is 새 섹션으로 감싸기, beside 프레임으로 감싸기.
+
+### Review of U3
+
+The independent code review at 41df566 was READY WITH FOLLOW-UPS, with no blocking finding. It tried 6,161 drops of layer rows, every enabled menu item for a section paired with every kind of layer, the panel's controls in a browser, and the top bar at every width from 1900 to 620 px. Applied: "Flatten" was disabled in the menus where its command works; the command search offered seven commands that a section always makes fail; the unit test now has a stroked layer, an auto layout frame and the search's entries, and fails for both faults; the dark screenshot was a light one, and a test now opens the dark theme; `docs/host-api.md` names what U3 adds to the public components. For the backlog, older than this item: a row of an instance can be dropped on its own component, which the editor refuses (`editor.symbol-cycle`).

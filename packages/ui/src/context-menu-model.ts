@@ -471,7 +471,7 @@ export function contextMenuItems(
                     'flatten',
                     messages['menu.flatten'],
                     flatten.shortcut,
-                    unlessSection(single(flatten.command)),
+                    single(flatten.command),
                   ),
                 ]),
           ],
