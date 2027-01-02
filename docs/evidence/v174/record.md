@@ -98,7 +98,7 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1, whic
 | `pnpm test:unit`, synced with f1f3660, after the review | A16, A19 | 14,057 passed, 20 skipped |
 | `pnpm test:unit`, synced with 7329d5b (V-175 U1) | A16, A19 | 14,196 passed, 23 skipped and 1 failed: a test of V-175 expected the old answer of `dropAdoption` (null, now an empty list); corrected, its file passes |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16, A19 | passed |
-| headless on the software renderer, 16 next-host suites: `v37`, `v47`, `v48`, `v53`, `v84`, `v93`, `v94`, `v95`, `v98`, `v104`, `v108`, `v121`, `v129`, `v150`, `v156`, `v157` | A16 | 11 suites passed. 12 tests in `v84`, `v129`, `v150`, `v156` and `v157` failed, and the same 12 fail on the base: they read pixels of a canvas that this container does not draw |
+| headless on the software renderer, 16 next-host suites: `v37`, `v47`, `v48`, `v53`, `v84`, `v93`, `v94`, `v95`, `v98`, `v104`, `v108`, `v121`, `v129`, `v150`, `v156`, `v157` | A16 | 11 suites passed. 12 tests in `v84`, `v129`, `v150`, `v156` and `v157` failed here and on the base, because the container had no geometry WASM, without which the canvas stays empty. With the WASM built, at 009acd3: these five suites pass whole, 48 tests, and so do the 6 of `m2` |
 | headed, main PC | A16 | pending |
 
 ### Readings of the contract (추천안 자동 채택 2027-01-02)
