@@ -38,6 +38,7 @@ import { useStudioContextMenu } from '../src/v25-context-menu';
 import {
   attachPersistence,
   createPressGate,
+  inlineImages,
   keepsOtherCopy,
   newerPersistNote,
   offersDiscard,
@@ -1153,7 +1154,13 @@ function usePersistence(
     if (!persistQuery(window.location.search).persist) return;
     // E26-U1b: a bench run restores from its own empty database and records its writes.
     const bench = pageBench();
-    const shared = { baseDocument, onStatus: setStatus, pressed: gate.pressed };
+    const shared = {
+      baseDocument,
+      onStatus: setStatus,
+      pressed: gate.pressed,
+      // V179-H1: the bench keeps the measured M5 path.
+      splitImages: bench === null && !inlineImages(window.location.search),
+    };
     // V-66: the studio keeps several files; elsewhere there is the one entry `default`.
     const files =
       bench === null && studioLayout(window.location.search)
