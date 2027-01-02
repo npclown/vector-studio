@@ -83,12 +83,15 @@ async function at(page: Page, name: string, fraction: number): Promise<Point> {
   return { x: label.x + 30, y: row.y + row.height * fraction };
 }
 
-/** Presses on a row and moves to `to` in steps, without releasing. */
+/**
+ * Presses on a row and moves to `to` in one step, without releasing. A stop on the way could rest on
+ * a closed group for 600 ms while the page starts WebGPU, which opens it (V48-D6).
+ */
 async function drag(page: Page, name: string, to: Point) {
   const from = await at(page, name, 0.5);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.move(to.x, to.y);
 }
 
 async function drop(page: Page, name: string, over: string, fraction: number, indents = 0) {
