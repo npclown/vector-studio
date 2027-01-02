@@ -249,6 +249,7 @@ export type {
   PathData,
   PathEditAnchor,
   PageCorners,
+  PathCommands,
   PathEditOverlay,
   PathEditState,
   PathNodeV6,

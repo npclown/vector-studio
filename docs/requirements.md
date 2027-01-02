@@ -52,6 +52,7 @@ Images are supported as an image fill paint since 2026-11-12 (requested by the u
 - Anchor and control-handle editing, with pen and handle lines that show on any colour (since 2026-12-24; [V-74 contract](plans/viz-v74-pen-path-lines-contract.md)) and an outline of the edited path ([V-79 contract](plans/viz-v79-path-edit-outline-contract.md))
 - Open and closed subpaths
 - Node insertion and removal
+- Bending a segment by dragging it with Ctrl (Command on a Mac) held, cutting a path at its selected anchors, and joining two open ends with Ctrl+J, inside one path or between two path layers, which become one layer (since 2027-01-02; the cut is in the command search, and in the menus later; [V-177 contract](plans/viz-v177-path-bend-cut-join-contract.md))
 - Butt, round, and square caps
 - Miter, round, and bevel joins
 
