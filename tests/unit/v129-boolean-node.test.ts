@@ -132,7 +132,7 @@ describe('V129-S1 the type', () => {
     }
   });
 
-  it('holds rectangles, ellipses, paths, custom shapes and booleans, and no container', () => {
+  it('holds rectangles, ellipses, paths, custom shapes and booleans, and no frame, mask group or text', () => {
     const star = {
       type: 'custom',
       customType: 'star',

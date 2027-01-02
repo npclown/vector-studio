@@ -16,7 +16,8 @@ import {
   expectFresh,
   near,
 } from '../support/v129-oracle.js';
-import { readPage } from '../support/v175-documents.js';
+import { bool, box, stroke } from '../support/v129-documents.js';
+import { group, line, readPage, sourcesDocument } from '../support/v175-documents.js';
 
 // V-175 U1 (docs/plans/viz-v175-boolean-sources-contract.md): the drawing, exports and copies of a
 // boolean of lines and groups (A08), and what the engine runs for an editor (A03).
@@ -114,6 +115,25 @@ describe('V175-A08 copy and paste', () => {
       const outline = (value: string) => / d="([^"]+)"/u.exec(value)![1];
       expect(outline(svg(into, copy!))).toBe(outline(svg(editor, id)));
     }
+  });
+});
+
+describe('V175-A02 the state an editor names', () => {
+  it('is that of a line with too many dashes, in a group too', () => {
+    const many = line(box(0, 0, 9000, 0), {
+      points: [0, 0, 1, 0],
+      stroke: stroke(2, { dash: { pattern: [1, 1], phase: 0 } }),
+    });
+    const wide = box(0, 0, 9000, 20);
+    const editor = editorOn(
+      sourcesDocument({
+        direct: bool({ r: box(0, 0, 20, 20), l: many }, wide),
+        deep: bool({ q: box(0, 0, 20, 20), g: group(box(0, 0, 9000, 0), { m: many }) }, wide),
+        fine: bool({ s: box(0, 0, 20, 20), k: line(box(0, 0, 9000, 0)) }, wide),
+      }),
+    );
+    const states = ['direct', 'deep', 'fine'].map((id) => editor.booleanState(id));
+    expect(states).toEqual(['too-large', 'too-large', 'ok']);
   });
 });
 

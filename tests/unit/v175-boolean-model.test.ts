@@ -311,12 +311,16 @@ describe('V175-A04 in a boolean (N1)', () => {
     const document = sourcesDocument({
       b1: bool(
         { l1: level(0), l2: level(50) },
-        { ...box(20, 50, 110, 0), op: 'union', fills: [fill(0, { paint })] },
+        {
+          ...{ ...box(20, 50, 110, 0), op: 'union', fills: [fill(0, { paint })] },
+          stroke: stroke(2, { color: paint }),
+        },
       ),
     });
     const node = document.nodes.b1 as BooleanNode;
     const path = equalPath(node, outcomeIn(document, 'b1'))!;
     expect(path.frame).toEqual(box(20, 45, 110, 10).frame);
+    expect(path.stroke!.color).toEqual(path.fills[0]!.paint);
     // The gradient of the box, whose side of 0 counts as 1, on the same pixels.
     const transform = (path.fills[0]!.paint as unknown as typeof paint).transform;
     [1, 0, 0, 1, 0, 0].forEach((value, i) => expect(transform[i]).toBeCloseTo(value, 9));

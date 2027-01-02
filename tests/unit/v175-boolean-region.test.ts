@@ -113,7 +113,7 @@ describe('V175-A02 the regions of lines and groups (G2, G3, R1)', () => {
     expect(without).not.toEqual(read(set));
   });
 
-  it('is unavailable with the code of a line that is too large, the first in paint order', () => {
+  it('is unavailable with the code of a line that is too large', () => {
     const many = bar({
       frame: frame(0, 0, 9000, 0),
       points: [0, 0, 1, 0],

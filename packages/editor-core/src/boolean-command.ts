@@ -301,9 +301,11 @@ export function booleanContainer(
 ): BooleanNode {
   const given = donor?.node;
   const line = given?.type === 'line';
+  // A side of 0 counts as 1, but for a flat shape at the bottom, which E41-B2 leaves as it is.
+  const flat = line || given !== base || given.type === 'boolean';
   const paint = repaintBetween(
-    donor === null ? IDENTITY : multiply(donor.above, unitBox(donor.node, line)),
-    unitBox({ frame: place.frame, rotation: 0 }, line),
+    donor === null ? IDENTITY : multiply(donor.above, unitBox(donor.node, flat)),
+    unitBox({ frame: place.frame, rotation: 0 }, flat),
   );
   let fills: readonly Fill[] = [NO_DONOR];
   let strokes: readonly Stroke[] = [];
@@ -318,7 +320,7 @@ export function booleanContainer(
   const { visible: _visible, ...kept } = base.bindings ?? {};
   void _visible;
   const bindings: Record<string, unknown> = { ...kept };
-  if (given !== base) {
+  if (line || given !== base) {
     for (const key of ['fill', 'stroke', 'strokeWidth'] as const) {
       delete bindings[key];
       const ref = line ? undefined : given?.bindings?.[key];

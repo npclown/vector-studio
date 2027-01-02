@@ -10,7 +10,7 @@ import { FIXTURES, lookupIn, randomSet, rootOf, type SourceSet } from '../suppor
 
 // V-175 U1 (docs/plans/viz-v175-boolean-sources-contract.md), A10: a boolean of V-129's sources has
 // the key, the result, the drawing, the export and the bytes that it had at the base of the unit,
-// fcb24c17, and a boolean is made of them as there. The digests were written there by this file
+// fcb24c1, and a boolean is made of them as there. The digests were written there by this file
 // with V175_BASE=1.
 
 const FILE = path.resolve(import.meta.dirname, '../fixtures/v175/base-digests.json');

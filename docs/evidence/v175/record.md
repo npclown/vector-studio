@@ -20,6 +20,7 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 | `pnpm test:unit` | A10, A16 | 14,115 of 14,149 passed, 23 skipped, 11 failed: the lists named under "Earlier tests changed"; after their update those 10 files and all files of V-129, V-162 and V-175 passed (1,008, 9 skipped). `v135-paint-sets` passed unchanged |
 | `format:check`, `lint`, `typecheck`, `check:boundaries` | A16 | passed |
 | Each rule taken out of the code alone | A16 | see [below](#each-rule-taken-out) |
+| `test:v30-export` | A08 | NOT RUN in the cloud, where it takes over ten minutes and some of its blur tests fail on main too: with the headed run |
 | The headed suites of A15 | A15 | see the pull request until they have run |
 | The clipboard tests of `m2` and `m6b`, `test:v122-nested-instances`, `test:v156-layer-commands`, `test:v157-paste-tables`, `test:v104-copy-as`, V160-A6 | none of U1 | NOT RUN: they use the system clipboard and wait for the user's yes |
 
@@ -30,6 +31,9 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 - "Select same" leaves out nodes in a boolean already, at any depth, since its walk stops at a boolean. Its file is U2's.
 - `custom` nodes in `canCombine` count as having an outline (L1); the command decides.
 - A boolean whose sources were flat when a gesture began, and only it, now keeps its gradient on the box it had at the gesture's start, as every other node does in a gesture. Before, the gradient followed the fitted outline until the gesture ended.
+- A10 asks for the base's key function as a test helper. Instead the test compares digests that the same test wrote at the base commit, which cover the results and the drawing too.
+- The gradient of a level path keeps its stored matrix when the path is the bottom input (E41, A10), and its page pixels when it lies in a group (P1's rule for a side of 0).
+- No test shows that of two sources without a result the first in paint order names the state: no source that fails for certain with `failed` is known.
 - `tests/fixtures/v175/page.json` holds no instances in a boolean and none of U3's components.
 
 ### Callers of the old `isSource`, and tests of a parent's type (N1)
@@ -40,7 +44,8 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 | `childIsolationCount`, `isolationViolators` (`tree.ts`) | `inBoolean` added; they relied on the parent alone |
 | `outsideBooleans` (`tree.ts`) | passes every ancestor in a boolean |
 | `simplifyPath`'s targets (`simplify-command.ts`), `outlineTargets` (`outline-command.ts`) | `inBoolean` |
-| the participants of auto layout (`projector.ts`) | `inBoolean` |
+| the report of images the renderer cannot draw (`noteImages`, `projector.ts`) | `inBoolean` |
+| the participants of auto layout | no change: a layout places a frame's own children, and a boolean is one of them |
 | the walk of selection colours (`selection-colors.ts`) | stops at a group in a boolean too |
 | `structural` (`edit-support.ts`), `createNode` and `moveNodes` (`edits.ts`), `pasteReplace` (`clipboard.ts`) | `holdsSources` and `unfitSource`, the whole subtree |
 | `hitsAt` (`hit-test.ts`), `sourceAt` (`tools.ts`) | go through groups |

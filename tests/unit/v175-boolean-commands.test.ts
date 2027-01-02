@@ -206,6 +206,21 @@ describe('V175-A06 the style of a new boolean (P1)', () => {
         ),
         'd',
       ],
+      [
+        'a flat boolean',
+        bool(
+          { l: line(box(0, 0, 60, 0), painted), k: line(box(50, 0, 60, 0), painted) },
+          { ...box(20, 50, 110, 0), op: 'union', fills: [fill(0, { paint: gradient })] },
+        ),
+        'x',
+      ],
+      [
+        'a level path in a group',
+        group(box(20, 30, 50, 0), {
+          d: { ...pathSpec(), ...box(0, 0, 50, 0), fills: [fill(0, { paint: gradient })] },
+        }),
+        'd',
+      ],
     ] as [string, Spec, string][]) {
       const document = sourcesDocument({ x: spec, r: { ...box(60, 60, 90, 90), ...red } });
       const result = after(document, { type: 'booleanNodes', ids: ['x', 'r'], op: 'union' });
@@ -431,6 +446,23 @@ describe('V175-A07 membership at any depth (E2)', () => {
     });
     expect(answer.ok ? null : answer.code).toBe('document.invalid-field');
     expect(answer.ok ? null : answer.path).toContain('/children/');
+  });
+
+  it('writes fragments that the reader before this revision refuses (S4)', () => {
+    // V129-S1, the rule of that reader: these types as children of a boolean.
+    const before = ['rectangle', 'ellipse', 'path', 'custom', 'boolean'];
+    const refusals = (id: string) => {
+      const editor = editorOn(document);
+      ok(editor, { type: 'copy', ids: [id] });
+      const { nodes } = JSON.parse(editor.query({ type: 'clipboard' })!.split(/\n(.*)/su)[1]!) as {
+        nodes: Record<string, { type: string; children?: string[] }>;
+      };
+      return Object.values(nodes)
+        .filter(({ type }) => type === 'boolean')
+        .flatMap(({ children }) => children!.map((child) => nodes[child]!.type))
+        .filter((type) => !before.includes(type));
+    };
+    expect(refusals('b1')).toContain('group');
   });
 });
 
