@@ -84,7 +84,7 @@ No run alone was over 1.5 here, so that the warm-up is the cause on the main PC 
 
 ## Acceptance of the change, 2027-01-02
 
-The tests of commit 2220eba0. Cloud: container with 4 cores. Windows CI: [six jobs](https://github.com/npclown/vector-studio/actions/runs/53283476075) of a temporary workflow. Main PC: Ryzen 7 3700X, reported by the PC session at b19ca7fd (the same test files), fresh clone and build, no suite or browser beside it.
+The tests of commit 2220eba3. Cloud: container with 4 cores. Windows CI: [six jobs](https://github.com/npclown/vector-studio/actions/runs/53283476075) of a temporary workflow. Main PC: Ryzen 7 3700X, reported by the PC session at b19ca7fd (the same test files), fresh clone and build, no suite or browser beside it.
 
 | Check | V168-A05, bound 0.5 | V169-A09, bound 1.5 |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ The tests of commit 2220eba0. Cloud: container with 4 cores. Windows CI: [six jo
 | Cloud beside 8 busy, allocating processes, five runs | 0.279 to 0.337, pass | not asked |
 | The old test beside the same load, in turn with it | 0.260 to 0.419, pass | not asked |
 | Work doubled (not committed), three runs | 0.628, 0.643, 0.654, all fail | 2.23, 2.24, 2.30, all fail |
-| Windows CI alone, 18 runs | 0.309 to 0.370, pass (at most 0.45 asked) | 1.12 to 1.21, middle 1.18, pass (at most 1.4 and 1.25 asked) |
+| Windows CI alone, 18 runs | 0.309 to 0.370, pass (at most 0.45 asked) | 1.12 to 1.21, middle 1.19, pass (at most 1.4 and 1.25 asked) |
 | Windows CI, whole unit suite, six runs (14,542 passed each) | 0.302 to 0.397, pass | 1.05 to 1.26, logged only |
 | Main PC, eight runs, `V169_COST=1` | not asked | 1.13, 1.09, 1.22, 1.23, 1.13, 1.14, 1.11, 1.22, pass |
 
