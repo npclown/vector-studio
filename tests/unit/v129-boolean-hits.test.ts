@@ -518,8 +518,8 @@ describe('V129-A08 commands and tools read the box that shows (B2)', () => {
         { x: 195, y: 195 },
         results,
       );
-    expect(drop(newResults())).toEqual({ ids: ['b1'], parent: 'page-1' });
-    expect(drop()).toBeNull();
+    expect(drop(newResults())).toEqual([{ ids: ['b1'], parent: 'page-1' }]);
+    expect(drop()).toEqual([]);
   });
 
   it('gives a component the size of its sources', () => {

@@ -671,15 +671,14 @@ describe('V129-E5 membership', () => {
       f: { type: 'frame', ...box(0, 0, 500, 500), children: { b1: two() } },
       h: { type: 'frame', ...box(600, 0, 500, 500), children: {} },
     });
-    expect(dropAdoption(framed, 'page-1', 'b1', ['a'], { x: 120, y: 220 })).toBeNull();
+    expect(dropAdoption(framed, 'page-1', 'b1', ['a'], { x: 120, y: 220 })).toEqual([]);
     // The boolean itself is dropped as any layer is.
-    expect(dropAdoption(framed, 'page-1', null, ['b1'], { x: 700, y: 50 })).toEqual({
-      ids: ['b1'],
-      parent: 'h',
-    });
+    expect(dropAdoption(framed, 'page-1', null, ['b1'], { x: 700, y: 50 })).toEqual([
+      { ids: ['b1'], parent: 'h' },
+    ]);
     // A shape dropped over it does not join it.
     const over = documentWith({ b1: two(), r: box(110, 210, 10, 10) });
-    expect(dropAdoption(over, 'page-1', 'b1', ['r'], { x: 115, y: 215 })).toBeNull();
+    expect(dropAdoption(over, 'page-1', 'b1', ['r'], { x: 115, y: 215 })).toEqual([]);
   });
 
   it('is refused as the source of a mask group', () => {

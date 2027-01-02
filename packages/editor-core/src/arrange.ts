@@ -13,6 +13,7 @@ import {
   uniqueIds,
   type EditContext,
   type EditResult,
+  refusedSection,
 } from './edit-support.js';
 import type { ExpansionCache } from './expansion.js';
 import { apply, rotate } from './geometry.js';
@@ -347,6 +348,8 @@ export function flipNodes(
     axis === 'horizontal' || axis === 'vertical' ? null : fail('editor.invalid-command', '/axis'),
   );
   if ('ok' in checked) return checked;
+  const refused = refusedSection(document, command.ids);
+  if (refused !== null) return refused;
   const units = new Map<string, string[]>();
   for (const id of checked.roots) {
     const unit = flipUnit(document, id);

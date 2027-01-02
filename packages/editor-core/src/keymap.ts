@@ -14,6 +14,7 @@ export const TOOL_NAMES: readonly ToolName[] = [
   'ellipse',
   'line',
   'frame',
+  'section',
   'path',
   'text',
   'pencil',
@@ -94,6 +95,8 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   // V-94 contract, section 2.
   'rename',
   'frameSelection',
+  // V-174 contract, V174-C2; unbound by default.
+  'sectionSelection',
   'swapFillStroke',
   'showShortcuts',
   // V-98 contract, section 2.
@@ -124,6 +127,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'O', action: 'setTool', args: { tool: 'ellipse' } },
   { chord: 'L', action: 'setTool', args: { tool: 'line' } },
   { chord: 'F', action: 'setTool', args: { tool: 'frame' } },
+  // V-174 contract, V174-C6 (Figma).
+  { chord: 'Shift+S', action: 'setTool', args: { tool: 'section' } },
   { chord: 'P', action: 'setTool', args: { tool: 'path' } },
   // V-40: the pencil on Shift+P (Figma); the polygon tool has no default chord, nor has the
   // star tool (V-110).

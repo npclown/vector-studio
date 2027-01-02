@@ -6,6 +6,7 @@ import {
   type Frame,
   type NodeSizing,
   type NodeV8,
+  type SectionNode,
   type FillPaint,
   type Stroke,
   type StrokeSides,
@@ -25,7 +26,7 @@ import {
 import { plainPath } from './shape-recipe.js';
 import type { StrokeFields } from './strokes.js';
 import { frameRule, scaledRuns, scaledSpacing } from './text.js';
-import { ancestors, isContainer, isFrameLike, isGroup, type TreeView } from './tree.js';
+import { ancestors, isContainer, isFrameLike, isGroup, isSection, type TreeView } from './tree.js';
 import type { PagePoint } from './types.js';
 
 // Resize rules (M1 contract, section 4.4) and the group refit (section 4.2), as functions over a
@@ -402,7 +403,7 @@ function parentPoints(node: Extract<NodeV8, { type: 'path' | 'line' }>): number[
  * children then follow its constraints (M7 contract, section 1.2); a group keeps its frame and its
  * children are mapped in turn (the caller refits it afterwards); a text node maps like a leaf and
  * its sizes and sizing mode follow `mapText` (M6a contract, section 6.3), with `axes` the axes that
- * scale sizes.
+ * scale sizes. The box of a section maps alone (`mapSection`).
  * A pure translation moves the node rigidly.
  */
 export function mapNode(
@@ -411,6 +412,11 @@ export function mapNode(
   map: ScaleMap,
   axes: ScaleAxes = BOTH_AXES,
 ): void {
+  const section = tree.node(id);
+  if (isSection(section)) {
+    mapSection(tree, section, map);
+    return;
+  }
   if (map.sx < 0 || map.sy < 0) {
     // A flip: mirror about the map's origin, then scale by the magnitudes (s·(q − o) equals
     // |s|·(F(q) − o) with F the reflection about o).
@@ -482,6 +488,42 @@ export function mapNode(
   }
   tree.set({ ...node, frame });
   if (isFrameLike(node)) applyConstraints(tree, id, node.frame.width, node.frame.height);
+}
+
+/**
+ * V174-E6: a section's box goes to the box between its mapped corners, and its children keep their
+ * places on the page. Nothing above a section turns, so the map's axes are its own.
+ */
+function mapSection(tree: WritableTree, section: SectionNode, map: ScaleMap): void {
+  const { x, y, width, height } = section.frame;
+  const a = mapPoint(map, x, y);
+  const b = mapPoint(map, x + width, y + height);
+  tree.set({
+    ...section,
+    frame: {
+      x: Math.min(a.x, b.x),
+      y: Math.min(a.y, b.y),
+      width: width * Math.abs(map.sx),
+      height: height * Math.abs(map.sy),
+    },
+  });
+  holdChildren(tree, section.id, section.frame);
+}
+
+/**
+ * V174-E6: moves the children of section `id`, whose box was `before`, so that they keep their
+ * places on the page.
+ */
+export function holdChildren(tree: WritableTree, id: string, before: Frame): void {
+  const section = tree.node(id);
+  if (!isSection(section)) return;
+  const dx = before.x - section.frame.x;
+  const dy = before.y - section.frame.y;
+  if (dx === 0 && dy === 0) return;
+  for (const child of section.children) {
+    const node = tree.node(child)!;
+    tree.set({ ...node, frame: { ...node.frame, x: node.frame.x + dx, y: node.frame.y + dy } });
+  }
 }
 
 /**

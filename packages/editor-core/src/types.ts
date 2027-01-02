@@ -83,6 +83,8 @@ export type ToolName =
   | 'ellipse'
   | 'line'
   | 'frame'
+  /** V-174 contract, V174-C6: draws a section around what lies in its box. */
+  | 'section'
   | 'path'
   | 'text'
   /** V-40: the freehand pencil and the regular polygon tools. */
@@ -686,6 +688,18 @@ export type DocumentCommand =
       cornerSmoothing?: number;
     }> &
       Placement)
+  /**
+   * V-174 contract, V174-C1: a section, by default with one grey fill and no stroke. `parent` is a
+   * page or a section (`editor.invalid-parent` otherwise), and `rotation` may only be 0.
+   */
+  | (Readonly<{
+      type: 'createSection';
+      frame: Frame;
+      name?: string;
+      fills?: readonly Fill[];
+      stroke?: Stroke | null;
+    }> &
+      Placement)
   | (Readonly<{
       type: 'createPath';
       verbs: readonly PathVerb[];
@@ -763,7 +777,15 @@ export type DocumentCommand =
    */
   | Readonly<{ type: 'pasteStyle'; ids?: readonly string[] }>
   | Readonly<{ type: 'deleteNodes'; ids: readonly string[] }>
-  | Readonly<{ type: 'groupNodes'; ids: readonly string[]; kind: 'group' | 'maskGroup' | 'frame' }>
+  /**
+   * Puts siblings into a new container. A `section` takes siblings on a page or in a section, and
+   * leaves 80 page units around their bounds (V174-C2).
+   */
+  | Readonly<{
+      type: 'groupNodes';
+      ids: readonly string[];
+      kind: 'group' | 'maskGroup' | 'frame' | 'section';
+    }>
   /**
    * E41 contract, section 6: appends the default effect of `kind` to each node (one step); past
    * E41-S3's and V36-S2's limits (8 effects, one layer blur, one background blur) it refuses with
@@ -1291,7 +1313,7 @@ export type DocumentCommand =
   // V-32 contract, V32-E2: images.
   /**
    * Adds one rectangle per asset with the image as its fill, at the image's natural size, to the
-   * active page (or the frame under `at` with `adoptIntoFrames`); the first is centred on `at`
+   * active page (or the frame or section under `at` with `adoptIntoFrames`); the first is centred on `at`
    * (default: the viewport centre), the next ones offset by (20, 20) each. `names` has one name
    * per asset. The new rectangles become the selection. Returns their IDs.
    */
@@ -1963,7 +1985,8 @@ export type SelectionHandles = Readonly<{
   /**
    * The active handles, clockwise from the top-left corner (corners and edge midpoints): a
    * handle is active when it scales an axis of nonzero size, so a box of height 0 (a horizontal
-   * line) has no top or bottom edge handle and keeps only its left and right ones and corners.
+   * line) has no top or bottom edge handle and keeps only its left and right ones and corners. Empty
+   * with a locked node in the selection (V31-E2), and in the scale tool with a section (V174-E7).
    */
   handles: readonly PagePoint[];
   /**
