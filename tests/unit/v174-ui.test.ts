@@ -227,6 +227,8 @@ describe('V174-P1 the menus and the command search', () => {
       for (const action of ['group', 'frameSelection', 'outlineStroke', 'create-symbol']) {
         expect(entries.find(({ id }) => id === action)!.disabled, action).toBe(true);
       }
+      expect(entries.find(({ id }) => id === 'simplify')!.disabled).toBe(false);
+      expect(entries.find(({ id }) => id === 'flatten')!.disabled).toBe(!ids.includes('shape'));
     }
   });
 

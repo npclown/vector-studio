@@ -412,11 +412,12 @@ test('V174-A13 the row in the dark theme', async ({ page }) => {
   const id = await section(page, 'Section', 0, 0);
   await frame(page, 'Home', 30, 40, id);
   await page.getByTestId(`layer-toggle-${id}`).click();
-  // The icon has the colour of the row's text, which the theme gives.
-  const colours = await row(page, id).evaluate((element) => {
-    const icon = element.querySelector('[data-icon="section"]')!;
-    return [getComputedStyle(icon.querySelector('svg')!).color, getComputedStyle(icon).color];
-  });
-  expect(colours[0]).toBe(colours[1]);
+  // The icon is light on the dark row, as the type name beside it.
+  const colour = await page
+    .getByTestId(`layer-icon-${id}`)
+    .locator('svg')
+    .evaluate((icon) => getComputedStyle(icon).color);
+  const [red = 0, green = 0, blue = 0] = (colour.match(/[\d.]+/gu) ?? []).map(Number);
+  expect(Math.min(red, green, blue), colour).toBeGreaterThan(128);
   await shot(page, 'section-ko-dark');
 });

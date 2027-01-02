@@ -25,6 +25,7 @@ import { DEFAULT_EFFECTS, effectLabel } from './effects-model.js';
 import { EN_MESSAGES, formatMessage, type Messages } from './messages.js';
 import { newLayoutGrid, type GridList } from './layout-grid-model.js';
 import { modeOf } from './mode-model.js';
+import { shownEntries } from './name-folders.js';
 import { TEXT_WEIGHT_NAMES } from './property-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 5, U2 to U4: the pure
@@ -289,15 +290,15 @@ export function refState(
 
 /**
  * The style menu's choices for a paint key (U2, V85-U3): the colour styles, then the colour
- * variables.
+ * variables, each in shown order (V178-P5).
  */
 export function paintOptions(tables: StyleTables): BindOption[] {
-  const styles = (tables.colorStyles ?? []).map((style) => ({
+  const styles = shownEntries(tables.colorStyles ?? []).map((style) => ({
     ref: { style: style.id },
     kind: 'style' as const,
     label: styleLabel(style),
   }));
-  const variables = (tables.variables?.items ?? [])
+  const variables = shownEntries(tables.variables?.items ?? [])
     .filter((variable) => variable.type === 'color')
     // A colour's label has no word.
     .map((variable) => ({
@@ -308,36 +309,36 @@ export function paintOptions(tables: StyleTables): BindOption[] {
   return [...styles, ...variables];
 }
 
-/** The text style menu's choices (V81-U1), in table order. */
+/** The text style menu's choices (V81-U1), in shown order (V178-P5). */
 export function textStyleOptions(
   tables: StyleTables,
   messages: Messages = EN_MESSAGES,
 ): BindOption[] {
-  return (tables.textStyles ?? []).map((style) => ({
+  return shownEntries(tables.textStyles ?? []).map((style) => ({
     ref: { style: style.id },
     kind: 'style' as const,
     label: textStyleLabel(style, messages),
   }));
 }
 
-/** The effect style menu's choices (V88-U1), in table order. */
+/** The effect style menu's choices (V88-U1), in shown order. */
 export function effectStyleOptions(
   tables: StyleTables,
   messages: Messages = EN_MESSAGES,
 ): BindOption[] {
-  return (tables.effectStyles ?? []).map((style) => ({
+  return shownEntries(tables.effectStyles ?? []).map((style) => ({
     ref: { style: style.id },
     kind: 'style' as const,
     label: effectStyleLabel(style, messages),
   }));
 }
 
-/** The grid style menu's choices (V138-C-U1), in table order. */
+/** The grid style menu's choices (V138-C-U1), in shown order. */
 export function gridStyleOptions(
   tables: StyleTables,
   messages: Messages = EN_MESSAGES,
 ): BindOption[] {
-  return (tables.gridStyles ?? []).map((style) => ({
+  return shownEntries(tables.gridStyles ?? []).map((style) => ({
     ref: { style: style.id },
     kind: 'style' as const,
     label: gridStyleLabel(style, messages),
@@ -357,7 +358,7 @@ export function variableOptions(
 ): BindOption[] {
   const [min, max] = bindingRangeOf(key);
   const type = key === 'characters' ? 'string' : key === 'visible' ? 'boolean' : 'number';
-  return (tables.variables?.items ?? [])
+  return shownEntries(tables.variables?.items ?? [])
     .filter(
       (variable) =>
         variable.type === type &&
@@ -423,7 +424,7 @@ export function linkOptions(
   // A set visits what is added while it is read: `variable`, then all that leads to it.
   const leading = new Set([variable.id]);
   for (const id of leading) for (const follower of followers.get(id) ?? []) leading.add(follower);
-  return items
+  return shownEntries(items)
     .filter((entry) => entry.type === variable.type && !leading.has(entry.id))
     .map((entry) => ({
       ref: { variable: entry.id },
