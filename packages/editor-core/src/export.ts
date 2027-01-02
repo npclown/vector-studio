@@ -58,7 +58,7 @@ import {
   tileQuarters,
 } from './svg-gradient-pattern.js';
 import type { TextLayouter } from './text.js';
-import { documentTree, isAncestor, pageOf, spaceOf } from './tree.js';
+import { ancestors, documentTree, pageOf, spaceOf } from './tree.js';
 import type { ExportNode, ExportOmission, ExportScene } from './types.js';
 import { exportBounds, strokeGrowth } from './visual-bounds.js';
 
@@ -242,8 +242,9 @@ export function buildExportScene(
   const drawable = candidates.filter(
     (id) => tree.node(id)!.visible && order.has(id) && projection.nodes.has(id),
   );
+  const asRoots = new Set(drawable);
   const roots = drawable
-    .filter((id) => !drawable.some((other) => other !== id && isAncestor(tree, other, id)))
+    .filter((id) => !ancestors(tree, id).some((ancestor) => asRoots.has(ancestor.id)))
     .sort((a, b) => order.get(a)! - order.get(b)!);
   if (roots.length === 0) return null;
 

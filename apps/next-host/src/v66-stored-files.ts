@@ -22,6 +22,13 @@ import {
 } from './m5-persistence';
 import { BLANK_ENVELOPE, isBlankDocument, ORIGIN_CAMERA } from './v51-new-document';
 import type { Camera, FileRecord, FileRecords } from './v66-file-records';
+import {
+  browserPreviewStore,
+  createFilePreviews,
+  paintPreview,
+  type FilePreviews,
+  type PreviewStore,
+} from './v182-file-previews';
 import { createFileVersions, type FileVersions, type StorageRoom } from './v158-versions';
 import { STUDIO_EN, type StudioMessageKey, type StudioMessages } from './v162-studio-messages';
 
@@ -97,6 +104,8 @@ export type StoredFiles = PersistenceSession &
     askRemoval(key: string): Promise<Removal>;
     /** V-158: the named versions of the file on screen. */
     versions: FileVersions;
+    /** V-182: the pictures of the list. */
+    previews: Pick<FilePreviews, 'stored' | 'update' | 'subscribe'>;
   }>;
 
 export type StoredFilesOptions = Pick<
@@ -111,6 +120,10 @@ export type StoredFilesOptions = Pick<
   newId?: () => string;
   /** V158-H10; the browser's own estimate by default. */
   estimate?: () => Promise<StorageRoom> | undefined;
+  /** V-182: where the previews lie, how one is painted and their clock. */
+  previewStore?: PreviewStore;
+  paintPreview?: typeof paintPreview;
+  previewNow?: () => number;
 };
 
 const fail = (code: Failure['code'], path = '', name?: string): Failure => ({
@@ -286,6 +299,8 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   let exists = false;
   /** The document on screen came from that entry or was saved to it. */
   let stored = false;
+  /** V182-M1: the `used` time this tab last wrote for the file. */
+  let used = 0;
   let viewTimer: { handle: unknown } | null = null;
 
   const setName = (next: string): void => {
@@ -325,16 +340,38 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     viewTimer = { handle: timers.set(recordView, VIEW_DELAY_MS) };
   });
 
+  const previews = createFilePreviews(editor, {
+    store: options.previewStore ?? browserPreviewStore(place),
+    paint: options.paintPreview ?? paintPreview,
+    file: () =>
+      stored &&
+      session?.attached() === true &&
+      session.status().state !== 'error' &&
+      !session.unsaved()
+        ? { key, used }
+        : null,
+    usedSince: (file) => (records.get(file.key).used ?? 0) > file.used,
+    entries: async () => {
+      const listed = await listDocumentKeys(place);
+      return listed.ok ? listed.keys : null;
+    },
+    pressed: () => options.pressed?.() ?? false,
+    timers,
+    now: options.previewNow ?? Date.now,
+  });
+
   const onStatus = (status: PersistStatus): void => {
     if (status.state === 'restored') {
-      records.update(key, { used: now() });
+      used = now();
+      records.update(key, { used });
       exists = stored = true;
     } else if (status.state === 'saved') {
       // The first save of a document that was not restored: what the record says is about the
       // work it replaces, or about an entry that is gone.
       const nameless = !exists || records.get(key).name === undefined;
+      used = now();
       records.update(key, {
-        used: now(),
+        used,
         ...(nameless ? { name } : {}),
         ...(stored ? {} : view()),
       });
@@ -342,6 +379,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     } else if (status.state === 'empty') exists = stored = false;
     else if (status.state === 'error' && status.stage === 'restore') exists = true;
     options.onStatus?.(status);
+    if (status.state === 'restored' || status.state === 'saved') previews.saved();
   };
   const sessionOptions = (): PersistenceOptions => ({
     ...place,
@@ -397,6 +435,8 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   const show = (target: Target): FileResult => {
     const before = shown();
     recordView();
+    // V182-M2: takes what is drawn now; the rest follows on its own.
+    previews.leave();
     loading = true;
     try {
       const loaded = loadEnvelope(editor, target.envelope);
@@ -409,6 +449,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     session?.dispose();
     key = target.key;
     exists = stored = false;
+    previews.switched();
     records.setTabFile(key);
     setName(target.name);
     // A blank document that cannot be stored is nothing to lose.
@@ -497,8 +538,10 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     envelope: PersistenceEnvelope,
     record: FileRecord,
     taken: TakenVersions,
+    putPreviewBack: () => void,
   ): Promise<FileResult> => {
     const entry = await putEntryBack(at, envelope, record);
+    if (entry.ok || entry.code === 'file.name-not-saved') putPreviewBack();
     const stored =
       entry.ok ||
       entry.code === 'file.name-not-saved' ||
@@ -544,6 +587,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   return {
     ready,
     versions,
+    previews,
     status: () => session?.status() ?? { state: 'restoring' },
     attached: () => session?.attached() ?? false,
     flush: () => {
@@ -553,12 +597,16 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     unsaved: () => session?.unsaved() ?? (committed() !== baseDocument || shown() !== committed()),
     overwrite: () => session?.overwrite() ?? Promise.resolve(),
     discard: () => session?.discard() ?? Promise.resolve(),
-    release: () => session?.release(),
+    release: () => {
+      previews.released();
+      session?.release();
+    },
     dispose(): void {
       if (disposed) return;
       recordView();
       disposed = true;
       unsubscribe();
+      previews.dispose();
       session?.dispose();
     },
     list,
@@ -647,10 +695,12 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
         if (!cleared.ok) return fail(cleared.code, cleared.path, named());
         const record = records.get(at);
         records.remove(at);
+        const putPreviewBack = previews.remove(at);
         const taken = cleared.taken ?? [];
         return {
           ok: true,
-          undo: envelope === null ? null : () => putBack(at, envelope, record, taken),
+          undo:
+            envelope === null ? null : () => putBack(at, envelope, record, taken, putPreviewBack),
         };
       };
       const confirm = async (): Promise<Removed> => {
