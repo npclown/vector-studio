@@ -6,6 +6,7 @@ import {
 } from '@vector-studio/react';
 import { colorHex, isSolid } from './appearance-model.js';
 import { roundAlpha } from './colour-math.js';
+import { shownEntries } from './name-folders.js';
 import { strokesOf } from './stroke-model.js';
 import type { StyleTables } from './styles-model.js';
 
@@ -51,12 +52,15 @@ export function pageColours(
     .map(({ color }) => color);
 }
 
-/** V149-D3: the document's colour styles and colour variables, these in the mode of the tables. */
+/**
+ * V149-D3: the document's colour styles and colour variables in shown order (V178-P5), the variables in
+ * the mode of the tables.
+ */
 export function bindableColours(tables: StyleTables) {
   const mode = tables.mode ?? tables.variables?.mode;
   return {
-    styles: tables.colorStyles ?? [],
-    variables: (tables.variables?.items ?? []).flatMap(({ id, name, type }) => {
+    styles: shownEntries(tables.colorStyles ?? []),
+    variables: shownEntries(tables.variables?.items ?? []).flatMap(({ id, name, type }) => {
       const color =
         type !== 'color' || mode === undefined
           ? undefined

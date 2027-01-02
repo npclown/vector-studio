@@ -583,6 +583,11 @@ const DOCUMENT_COMMANDS = new Set([
   'removePathAnchors',
   'closePathSubpath',
   'openPathSubpath',
+  // V-177 contract, sections 3 and 4.
+  'bendPathSegment',
+  'cutPathAnchors',
+  'joinPathEnds',
+  'joinPaths',
   'createText',
   'setText',
   'setTextStyle',
@@ -649,6 +654,10 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'removePathAnchors',
   'closePathSubpath',
   'openPathSubpath',
+  // V-177 contract, section 3.
+  'bendPathSegment',
+  'cutPathAnchors',
+  'joinPathEnds',
 ]);
 
 /** V94-K6: the actions that need a selection and do nothing in path, crop and gradient edit mode. */
@@ -1800,11 +1809,13 @@ class EditorCore implements Editor {
       // V32-E2: the inserted rectangles become the selection, and undo restores the old one.
       // V156-C2: so do the copies that replaced layers.
       // V75-O6: the listed layers stay selected, the replaced ones as their replacements.
+      // V177-C4: the path that two were joined into.
       const selects =
         command.type === 'booleanNodes' ||
         command.type === 'flattenNodes' ||
         command.type === 'insertImages' ||
         command.type === 'outlineStrokes' ||
+        command.type === 'joinPaths' ||
         command.type === 'pasteReplace';
       const selected = selects
         ? (normalizeSelection(result.document, this.activePage, result.ids ?? result.created) ?? [])

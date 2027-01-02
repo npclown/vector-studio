@@ -24,19 +24,12 @@ import {
   selectedComponent,
   type PropertyControl,
 } from './component-property-model.js';
+import { DragHandle, dragMarks } from './drag-handle.js';
 import { Captioned, Choice, FIELDS_STYLE, MENU_STYLE, Row, Section, TextField } from './fields.js';
-import { Icon } from './icons.js';
 import { useMessages, useMessageTable } from './locale.js';
 import { optionNames } from './messages.js';
-import {
-  DROP_COLOR,
-  DROP_LINE_PX,
-  dropEdge,
-  dropIndex,
-  pageKeyStep,
-  stepIndex,
-} from './page-drag.js';
-import { usePageDrag, type PageDragView } from './use-page-drag.js';
+import { dropIndex, stepIndex } from './page-drag.js';
+import { usePageDrag } from './use-page-drag.js';
 
 // V-122 contract, V122-U3 to U5 (U6): the component property sections of the property panel. V-171
 // contract, section 7: the preferred values of an instance swap property.
@@ -53,35 +46,7 @@ type Props = Readonly<{ document: DocumentV8; selection: readonly string[]; run:
 
 /** V159-U1: a handle's look; the name field gives the room, so the row stays on one line. */
 const HANDLED_STYLE = { ...DEFINITION_STYLE, flexWrap: 'nowrap' } as const;
-const HANDLE_STYLE = {
-  flex: 'none',
-  alignSelf: 'flex-end',
-  padding: '6px 2px',
-  border: 'none',
-  background: 'none',
-  cursor: 'grab',
-} as const;
-
-/** V159-U2: the marks of row `index` of `count` during a drag. The line lies between the rows. */
-function dragMarks(view: PageDragView | null, id: string, index: number, count: number) {
-  if (view === null) return { marks: {}, style: {} };
-  const edge = dropEdge(view.gap, index, count);
-  const dragged = view.id === id;
-  return {
-    marks: {
-      'data-property-dragged': dragged ? '' : undefined,
-      'data-property-drop': edge ?? undefined,
-    },
-    style: {
-      ...(dragged ? { opacity: 0.5 } : {}),
-      ...(edge === null
-        ? {}
-        : {
-            boxShadow: `0 ${edge === 'before' ? -DROP_LINE_PX : DROP_LINE_PX}px 0 ${DROP_COLOR}`,
-          }),
-    },
-  };
-}
+const HANDLE_STYLE = { alignSelf: 'flex-end' } as const;
 
 /** The components of every page, as the component list names them (V101-L1). */
 function useComponentRows(document: DocumentV8) {
@@ -124,33 +89,29 @@ function Definitions({
     <Section legend={t('panel.component')}>
       <div ref={rows} data-testid="component-property-list" style={LIST_STYLE}>
         {properties.map((property, index) => {
-          const { marks, style } = dragMarks(drag.view, property.id, index, properties.length);
+          const { dragged, drop, style } = dragMarks(
+            drag.view,
+            property.id,
+            index,
+            properties.length,
+          );
           return (
             <div
               key={property.id}
               role="group"
               aria-label={t('property.of', { name: property.name })}
-              {...marks}
+              data-property-dragged={dragged}
+              data-property-drop={drop}
               style={{ ...(movable ? HANDLED_STYLE : DEFINITION_STYLE), ...style }}
             >
               {movable && (
-                <button
-                  type="button"
-                  aria-label={t('property.move', { name: property.name })}
-                  title={t('property.moveTitle')}
+                <DragHandle
+                  id={property.id}
+                  label={t('property.move', { name: property.name })}
                   style={HANDLE_STYLE}
-                  onPointerDown={(event) => drag.onPointerDown(event, property.id)}
-                  onKeyDown={(event) => {
-                    const step = pageKeyStep(event);
-                    if (step === 0) return;
-                    // Alt+ArrowLeft and Alt+ArrowRight are the browser's back and forward.
-                    event.preventDefault();
-                    // React keeps the focus on the handle it moves.
-                    move(property.id, stepIndex(properties, property.id, step));
-                  }}
-                >
-                  <Icon name="grip" size={12} />
-                </button>
+                  drag={drag}
+                  move={(step) => move(property.id, stepIndex(properties, property.id, step))}
+                />
               )}
               <TextField
                 identity={`${component.id} ${property.id}`}

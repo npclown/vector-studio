@@ -4,6 +4,8 @@ Status: DONE 2026-12-29 (KST, #793), the user's hand check open; approved under 
 
 Amended 2026-12-31 by [V-171](viz-v171-exposed-properties-preferred-values-contract.md), unit U3: for a component with an instance swap property, the menu "Preferred values" and its checkbox list stand between the rows and "Add property", outside the element that holds the rows (U1; V171-V1). The rows and their drag are unchanged.
 
+Amended 2027-01-02 by [V-178](viz-v178-style-variable-folders-contract.md), unit U2: the handle and the marks of a drag are in `drag-handle.tsx`, which the lists of styles and variables use too. Their look and rules are unchanged.
+
 ## 1. Need
 
 A component's properties ([V-122](viz-v122-nested-instances-component-properties-contract.md), V122-P1) are the array `properties` of its `symbol` or `symbolSet`. The panel lists them in that order for the component, in a layer's reference menus and as the controls of every instance (V122-U3 to U5). A new property is appended, and nothing changes the order afterwards: a person has to remove a property, with its references and all values, and make it again.

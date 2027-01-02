@@ -1,6 +1,7 @@
 import type { DocumentV8, NodeV8, ShapeRecipe, TextRun } from '@vector-studio/model';
 import { expect } from 'vitest';
 import { createEditor, starExtension, type Editor } from '../../packages/editor-core/src/index.js';
+import { readAnchorModel } from '../../packages/editor-core/src/paths.js';
 import type { DocumentCommand } from '../../packages/editor-core/src/types.js';
 import { mulberry32 } from './boolean-oracle.js';
 import { createFakeTextLayout } from './fake-text-layout.js';
@@ -496,6 +497,25 @@ function commands(
       return { id: key, subpath: 0 };
     },
     openPathSubpath: () => ({ id: path(), subpath: 0 }),
+    bendPathSegment: () => ({
+      ...{ id: path(), subpath: 0, segment: whole(0, 2), t: between(0.1, 0.9) },
+      ...{ dx: between(-20, 20), dy: between(-20, 20) },
+    }),
+    cutPathAnchors: () => ({ id: path(), anchors: [anchor()] }),
+    joinPathEnds: () => {
+      const key = path();
+      first({ type: 'cutPathAnchors', id: key, anchors: [{ subpath: 0, anchor: 0 }] });
+      const held = node(key);
+      const last = held?.type === 'path' ? readAnchorModel(held.path)[0]!.anchors.length - 1 : 1;
+      return { id: key, a: { subpath: 0, anchor: 0 }, b: { subpath: 0, anchor: last } };
+    },
+    joinPaths: () => {
+      const key = path();
+      const parent = node(key)?.parent;
+      const other = pick(all((n) => n.type === 'path' && n.parent === parent && n.id !== key));
+      for (const id of [key, other]) first({ type: 'openPathSubpath', id, subpath: 0 });
+      return { ids: [key, other ?? 'none'] };
+    },
     createText: () => ({ frame: frame(), runs: [run('New')] }),
     setText: () => ({ id: id('text'), ...span(), text: 'Hi' }),
     setTextStyle: () => ({ id: id('text'), ...span(), style: { size: whole(6, 30) } }),

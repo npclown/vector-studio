@@ -675,7 +675,8 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
       (key) => PARTS.test(key) && !NOTICES.test(key) && !read.has(key),
     );
     expect(unread.sort()).toEqual(elsewhere.sort());
-  }, 30_000);
+    // About 7 s alone; 23 to 37 s on the CI runner beside the other files.
+  }, 90_000);
 
   it('in what Export says', () => {
     const rows = (count: number) =>

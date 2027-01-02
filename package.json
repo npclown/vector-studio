@@ -126,6 +126,7 @@
     "test:v170-corners": "playwright test --config playwright.v170-corners.config.ts",
     "test:v171-exposed-preferred": "playwright test --config playwright.v171-exposed-preferred.config.ts",
     "test:v172-instance-typography": "playwright test --config playwright.v172-instance-typography.config.ts",
+    "test:v178-table-folders": "playwright test --config playwright.v178-table-folders.config.ts",
     "test:v98-command-search": "playwright test --config playwright.v98-command-search.config.ts",
     "test:v106-command-search-studio": "playwright test --config playwright.v106-command-search-studio.config.ts",
     "test:v103-pinch-zoom": "playwright test --config playwright.v103-pinch-zoom.config.ts",
