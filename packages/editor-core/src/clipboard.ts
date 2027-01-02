@@ -94,6 +94,7 @@ import {
   outsideBooleans,
   isFrameLike,
   isSection,
+  groundAt,
   nodePath,
   pageInstances,
   pageOf,
@@ -1024,7 +1025,7 @@ function readTables(
 
 /**
  * The paste target (section 6): the scope, else a single selected frame or symbol (frame-like,
- * M7 contract, section 1.2), else the page.
+ * M7 contract, section 1.2) or section (V174-C5), else the page.
  */
 function pasteTarget(tree: TreeView, context: EditContext, symbolsOnly = false): string {
   const { scope, selection = [], activePage } = context;
@@ -1039,7 +1040,7 @@ function pasteTarget(tree: TreeView, context: EditContext, symbolsOnly = false):
     // A variant is no target (a symbol does not nest): symbols paste beside it, into its set.
     return only.parent;
   }
-  if (isFrameLike(only) && pageOf(tree, only.id) === activePage) {
+  if ((isFrameLike(only) || isSection(only)) && pageOf(tree, only.id) === activePage) {
     // A selected set is the target only for a fragment of symbols alone.
     return only.type === 'symbolSet' && !symbolsOnly ? only.parent : only.id;
   }
@@ -1497,21 +1498,24 @@ function pastedNodes(
 
 /**
  * Writes one copy of the fragment into `draft`, with `ids` in the order of `slots` and the added
- * entries under `entryIds`. `placed` gives a root's copy its place in `target`, whose list of
- * children the caller sets. Returns the copies of the roots.
+ * entries under `entryIds`. `targetOf` names the parent of a root's copy, whose list of children
+ * the caller sets, and `placed` gives the copy its place there. Returns the copies of the roots.
  */
 function writeCopies(
   draft: Draft,
   prepared: Prepared,
   ids: readonly string[],
   entryIds: readonly string[],
-  target: string,
+  targetOf: (root: NodeV8) => string,
   placed: (root: NodeV8) => NodeV8,
 ): readonly string[] {
   const { document, fragment, originals, choose, resolved, tables } = prepared;
   const rootSet = new Set(fragment.roots);
-  const pasted = pastedNodes(draft, prepared, entryIds, target);
-  const nodeAt: NodeAt = pasted.nodeAt;
+  const shownIn = new Map<string, ReturnType<typeof pastedNodes>>();
+  // Those of the root that is being written.
+  let target = '';
+  let pasted!: ReturnType<typeof pastedNodes>;
+  let nodeAt!: NodeAt;
   const copyOf = new Map<string, string>();
   const firstSlot = new Map<string, number>();
   let next = 0;
@@ -1548,6 +1552,12 @@ function writeCopies(
   for (const id of originals) {
     const node = fragment.nodes[id]!;
     const root = rootSet.has(id);
+    if (root) {
+      target = targetOf(node);
+      pasted = shownIn.get(target) ?? pastedNodes(draft, prepared, entryIds, target);
+      shownIn.set(target, pasted);
+      nodeAt = pasted.nodeAt;
+    }
     const own = copyOf.get(id)!;
     const parent = root ? target : copyOf.get(node.parent)!;
     const how = resolved.get(id);
@@ -1609,17 +1619,18 @@ function placedIn(tree: TreeView, target: string, node: NodeV8, dx: number, dy: 
 }
 
 /**
- * `paste` (section 6): the fragment from `text`, else the in-memory clipboard. Its roots go on
- * top of the target in fragment order, each at its page placement mapped into the target's
- * space, moved first by the page vector that brings the roots' joint page bounds centre to `at`.
- * A copied source becomes a new, independent `symbol` (M7-Q10 (a)); a copied instance refers to
- * the copy of its copied source, else is linked to its carried source or pasted detached
- * (M7-Q9 (a), M7 contract, section 6). Every check, the target's tree and clip depth included,
- * runs on a build with placeholder IDs first, so a failed paste draws no ID (S8); IDs are then
- * drawn root by root in paint order, each subtree in pre-order, a detached instance's copies
- * right after the instance in the source's pre-order, nested detached ones likewise (V122-C5), and
- * last those of the modes, styles and variables the paste adds (V157-R6).
- * Failures inside a pasted node are reported at its fragment path (a detached copy's at its carried node in `sourceNodes`).
+ * `paste` (section 6): the fragment from `text`, else the in-memory clipboard. Its roots go on top
+ * of the target (a section on top of the nearest ground there, V174-C5) in fragment order, each at
+ * its page placement mapped into the target's space, moved first by the page vector that brings the
+ * roots' joint page bounds centre to `at`. A copied source becomes a new, independent `symbol`
+ * (M7-Q10 (a)); a copied instance refers to the copy of its copied source, else is linked to its
+ * carried source or pasted detached (M7-Q9 (a), M7 contract, section 6). Every check, the target's
+ * tree and clip depth included, runs on a build with placeholder IDs first, so a failed paste draws
+ * no ID (S8); IDs are then drawn root by root in paint order, each subtree in pre-order, a detached
+ * instance's copies right after the instance in the source's pre-order, nested detached ones
+ * likewise (V122-C5), and last those of the modes, styles and variables the paste adds (V157-R6).
+ * Failures inside a pasted node are reported at its fragment path (a detached copy's at its carried
+ * node in `sourceNodes`).
  */
 export function paste(
   document: DocumentV8,
@@ -1646,14 +1657,20 @@ export function paste(
     dx = at.x - (bounds.x + bounds.width / 2);
     dy = at.y - (bounds.y + bounds.height / 2);
   }
-  const siblings = childrenOf(tree, target);
+  const ground = groundAt(tree, target);
+  const targetOf = (root: NodeV8) => (isSection(root) ? ground : target);
   const build = (ids: readonly string[], entryIds: readonly string[]): EditResult => {
     const draft = new Draft(document);
     addTables(draft, prepared, entryIds);
-    const copies = writeCopies(draft, prepared, ids, entryIds, target, (root) =>
-      placedIn(tree, target, root, dx, dy),
-    );
-    draft.setChildren(target, [...siblings, ...copies]);
+    const parents: string[] = [];
+    const copies = writeCopies(draft, prepared, ids, entryIds, targetOf, (root) => {
+      parents.push(root.parent);
+      return placedIn(tree, root.parent, root, dx, dy);
+    });
+    for (const parent of new Set(parents)) {
+      const pasted = copies.filter((_, index) => parents[index] === parent);
+      draft.setChildren(parent, [...childrenOf(tree, parent), ...pasted]);
+    }
     const deep = treeDepthViolation(draft, copies);
     if (deep !== null) return fail('document.invalid-field', nodePath(deep, '/parent'));
     return success(withoutUnusedStyles(finish(draft), draft), draft, copies, copies);
@@ -1758,10 +1775,17 @@ export function pasteReplace(
         const { x, y } = boundsOf(document, [id])!;
         const flows = autoLayoutOf(tree.node(parent)) !== null;
         const own = ids.slice(index * count, (index + 1) * count);
-        const made = writeCopies(draft, prepared, own, entryIds, parent, (root) => {
-          const placed = placedIn(tree, parent, root, x - box.x, y - box.y);
-          return flows ? positionedAs(target, placed) : placed;
-        });
+        const made = writeCopies(
+          draft,
+          prepared,
+          own,
+          entryIds,
+          () => parent,
+          (root) => {
+            const placed = placedIn(tree, parent, root, x - box.x, y - box.y);
+            return flows ? positionedAs(target, placed) : placed;
+          },
+        );
         // The slot is the copies', whatever their size (V48-E1).
         for (const copy of made) draft.keepIndex(copy, true);
         inPlaceOf.set(id, made);

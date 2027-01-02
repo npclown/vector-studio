@@ -981,7 +981,7 @@ function intersects(frame: Frame, box: Frame): boolean {
   );
 }
 
-function contains(box: Frame, frame: Frame): boolean {
+export function contains(box: Frame, frame: Frame): boolean {
   return (
     box.x <= frame.x &&
     frame.x + frame.width <= box.x + box.width &&

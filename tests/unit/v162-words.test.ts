@@ -416,7 +416,10 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     // names of the menus themselves are in the components above.
     expect([...read].filter((label) => !Object.hasOwn(EN_MESSAGES, label))).toEqual([]);
     const words = Object.keys(EN_MESSAGES).filter((key) => key.startsWith('menu.'));
-    expect(words.filter((key) => !read.has(key))).toEqual(['menu.canvas', 'menu.layer']);
+    // The menus show `menu.sectionSelection` from V-174 U3 on; until then the shortcut list does.
+    expect(words.filter((key) => !read.has(key))).toEqual([
+      ...['menu.canvas', 'menu.layer', 'menu.sectionSelection'],
+    ]);
   });
 
   it('in the rows of the layer list, and why a boolean draws nothing', () => {

@@ -2,7 +2,7 @@ import type { DocumentV8, Frame, NodeV8 } from '@vector-studio/model';
 import { arranged, preorder, unchangedResult, type Finish } from './arrange.js';
 import { autoLayoutOf, isAbsolute, layoutSizingOf, takesLimits } from './auto-layout.js';
 import { Draft, withSizing, type AbsoluteStart } from './draft.js';
-import { success, type EditContext, type EditResult } from './edit-support.js';
+import { refusedSection, success, type EditContext, type EditResult } from './edit-support.js';
 import { boundsOfChildren, refitContainer } from './resize.js';
 import { ancestors, documentTree, isFrameLike, subtree, treeDepth } from './tree.js';
 import type { DocumentCommand } from './types.js';
@@ -136,6 +136,8 @@ export function fitFrames(
 ): EditResult {
   const checked = arranged(document, command.ids, context, () => null);
   if ('ok' in checked) return checked;
+  const refused = refusedSection(document, command.ids);
+  if (refused !== null) return refused;
   const { tree } = checked;
   const frames = command.ids.filter((id) => isFittingFrame(document, document.nodes[id]));
   const depths = new Map(frames.map((id) => [id, treeDepth(tree, id)]));

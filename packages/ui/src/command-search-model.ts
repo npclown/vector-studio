@@ -112,6 +112,7 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'group',
   'ungroup',
   'frameSelection',
+  'sectionSelection',
   'maskGroup',
   'addAutoLayout',
   'removeAutoLayout',

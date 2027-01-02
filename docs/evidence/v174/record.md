@@ -80,3 +80,32 @@ Every place in `editor-core` that asks for a page by a node's parent, or reads t
 The independent code review at dd4db3c was READY WITH FOLLOW-UPS, with no blocking finding. It compared layers in sections with the same layers on the page over about 1,500 pointer positions and 14 commands, a section with an open frame over 38 commands on 70 documents, and ran random pointer sessions of 40 steps; none crashed or stored an invalid document. Applied: zoom to fit counts what hangs out of a section; this record names revisions, the headed run and the right reader (`distributeNodes`); tests for a refused binding, the path of K1's refusal and an instance made in a section. The refusal orders, K3's wording and U2's two commands are disclosed above.
 
 A second review looked at the change of zoom to fit and at the clipboard's reading (before the last commit of tests): READY WITH FOLLOW-UPS, no defect in the code. It showed by faults that no test held the page place of a copy out of a section, nor zoom to fit in a section in a section; both are tested now.
+
+## U2 (commands, tool, adoption, resize), cloud, 2027-01-02 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1, which is the **base** below.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v174-create.test.ts` (`createSection`, wrap, ungroup, the paste target) | A08, A09 (C5) | 13 passed |
+| `tests/unit/v174-tools.test.ts`, resizing: the eight handles, three drags through the opposite side, there and back, Shift and Alt, `setFrames`, three nodes with and without a turned one | A10 | passed |
+| the same file, drops: 500 random drops on documents without a section against the base's `dropAdoption` (`tests/support/v174-base-adoption.ts`), and the named cases | A11 | passed |
+| the same file, the tool, the Mod marquee and the presses in a section | A12, the half of U2 | passed, 41 in the file |
+| `tests/unit/v174-commands.test.ts`, now also the four commands and `setFrames` of E7 | A09, A10 | passed |
+| `tests/unit/v174-random.test.ts`, with `createSection`, the `section` kind, and sections among what `setFrames` and `ungroupNodes` take | A09, K2 | 2 passed |
+| `tests/unit/v94-shortcuts.test.ts`, `tests/unit/v98-command-search.test.ts` | A19 | passed |
+| 26 faults put into the engine one at a time | A08 to A12 | 19 made tests fail at once; 6 did not, and tests were added that fail for each; the last (`leavesScope` from the last drop alone) was not run, since a drop from a scope has one new parent |
+| UNIT_ROW |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16, A19 | passed |
+| headless on the software renderer, 16 next-host suites: `v37`, `v47`, `v48`, `v53`, `v84`, `v93`, `v94`, `v95`, `v98`, `v104`, `v108`, `v121`, `v129`, `v150`, `v156`, `v157` | A16 | 11 suites passed. 12 tests in `v84`, `v129`, `v150`, `v156` and `v157` failed, and the same 12 fail on the base: they read pixels of a canvas that this container does not draw |
+| headed, main PC | A16 | pending |
+
+### Readings of the contract (추천안 자동 채택 2027-01-02)
+
+- E7 gives no path for a `setFrames` that turns a section: `/frames/<n>/rotation`.
+- E4: the Mod drag becomes a marquee past V-93's threshold of 4 CSS px; a smaller movement is the Mod click, which selects the section.
+- E5: a frame that already hangs out of its section and is moved inside it goes to the page, because "stays" holds only for the section that contains its whole box.
+- E7: the scale tool has no handles with a section selected, but a press on the section itself moves it, as the scale tool moves any layer.
+- C6: a drawn section ends a scope that is open, since no scope can hold one (E1).
+- `next-host` shows no rotate cursor beside a selected section: one condition in the hover, because the press there no longer turns anything.
+- A13's menu entries are U3's: until then "Wrap in new section" is in the shortcut list and the command search only, and `v162-words.test.ts` names it as the one menu word that no menu shows.

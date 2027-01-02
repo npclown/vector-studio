@@ -79,6 +79,15 @@ export function isGround(tree: TreeView, owner: string): boolean {
   return tree.page(owner) !== undefined || isSection(tree.node(owner));
 }
 
+/** V-174: `owner`, or the nearest ground above it. */
+export function groundAt(tree: TreeView, owner: string): string {
+  let id = owner;
+  for (let node = tree.node(id); node !== undefined && !isSection(node); node = tree.node(id)) {
+    id = node.parent;
+  }
+  return id;
+}
+
 /**
  * V174-T1: whether `node` is a top frame, a frame, component or component set whose parent is a
  * ground, which acts as an artboard (M7 contract, section 1.2).

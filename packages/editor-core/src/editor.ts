@@ -500,6 +500,7 @@ const DOCUMENT_COMMANDS = new Set([
   'createShape',
   'createLine',
   'createFrame',
+  'createSection',
   'createPath',
   'createCustomNode',
   'setFrames',
@@ -650,6 +651,7 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
 const LAYER_ACTIONS: ReadonlySet<string> = new Set([
   'rename',
   'frameSelection',
+  'sectionSelection',
   'swapFillStroke',
   // V129-L4.
   'flatten',
@@ -675,6 +677,7 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   // V94-K6.
   'rename',
   'frameSelection',
+  'sectionSelection',
   'swapFillStroke',
   // V129-L4.
   'flatten',
@@ -1426,6 +1429,7 @@ class EditorCore implements Editor {
     this.tools.set('rectangle', createBoxTool('createRectangle', draw));
     this.tools.set('ellipse', createBoxTool('createEllipse', draw));
     this.tools.set('frame', createBoxTool('createFrame', draw));
+    this.tools.set('section', createBoxTool('createSection', draw));
     this.tools.set('line', createLineTool(draw));
     this.tools.set('path', createPathTool(draw));
     this.tools.set('pencil', createPencilTool(draw));
@@ -2423,7 +2427,13 @@ class EditorCore implements Editor {
           return this.document.pages;
         case 'handles':
           return this.outsideEditModes()
-            ? selectionHandles(this.document, this.activePage, this.selection, this.booleans)
+            ? selectionHandles(
+                this.document,
+                this.activePage,
+                this.selection,
+                this.booleans,
+                this.tool === 'scale',
+              )
             : null;
         case 'viewportSize':
           return this.viewportSize;
@@ -3048,14 +3058,14 @@ class EditorCore implements Editor {
           : nothing;
       case 'group':
       case 'maskGroup':
-      case 'frameSelection': {
+      case 'frameSelection':
+      case 'sectionSelection': {
         if (selection.length === 0) return nothing;
         // As the next-host toolbar does, the new group becomes the selection.
-        const result = this.run({
-          type: 'groupNodes',
-          ids: selection,
-          kind: binding.action === 'frameSelection' ? 'frame' : binding.action,
-        });
+        const kinds = { frameSelection: 'frame', sectionSelection: 'section' } as const;
+        const { action } = binding;
+        const kind = action === 'group' || action === 'maskGroup' ? action : kinds[action];
+        const result = this.run({ type: 'groupNodes', ids: selection, kind });
         if (result.ok) this.run({ type: 'setSelection', ids: result.ids });
         return result;
       }
@@ -3096,9 +3106,9 @@ class EditorCore implements Editor {
         if (selection.length === 0) return nothing;
         return this.run({ type: 'removeAutoLayout', ids: selection });
       case 'ungroup': {
-        // `ungroupNodes` takes one group; any other selection does nothing (still consumed).
+        // `ungroupNodes` takes one group or section; another selection does nothing (still consumed).
         const node = selection.length === 1 ? this.document.nodes[selection[0]!] : undefined;
-        if (!isGroup(node)) return nothing;
+        if (!isGroup(node) && !isSection(node)) return nothing;
         const released = node.children;
         const result = this.run({ type: 'ungroupNodes', id: node.id });
         if (result.ok) this.run({ type: 'setSelection', ids: released });

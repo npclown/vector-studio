@@ -212,13 +212,19 @@ function commands(
     createShape: () => ({ frame: frame(), shape: randomRecipe(next), ...place() }),
     createLine: () => ({ start: point(), end: point(), ...place() }),
     createFrame: () => ({ frame: frame(), ...place() }),
+    createSection: () => ({
+      frame: frame(),
+      ...(chance(0.5) ? { parent: id('section') } : {}),
+    }),
     createPath: () => ({
       ...{ verbs: ['move', 'line', 'line', 'close'], ...place() },
       points: [0, 0, 50, next() * 50, 20, 60],
     }),
     createCustomNode: () => ({ customType: 'ext.star', frame: frame() }),
     setFrames: () => {
-      const key = chance(0.7) ? id('group', 'frame', 'symbol', 'instance', 'boolean') : recipe();
+      const key = chance(0.7)
+        ? id('group', 'frame', 'symbol', 'instance', 'boolean', 'section')
+        : recipe();
       const held = node(key)?.frame ?? frame();
       const factor = between(0.3, 3);
       const size = chance(0.5)
@@ -260,7 +266,7 @@ function commands(
       return { ids: ids() };
     },
     deleteNodes: () => ({ ids: ids() }),
-    groupNodes: () => ({ ids: ids(), kind: pick(['group', 'maskGroup', 'frame']) }),
+    groupNodes: () => ({ ids: ids(), kind: pick(['group', 'maskGroup', 'frame', 'section']) }),
     addEffect: () => ({ ids: ids(), kind: pick(['dropShadow', 'innerShadow', 'layerBlur']) }),
     setEffect: () => ({
       ids: [pick(all((n) => n.effects.length > 0)) ?? 'none'],
@@ -321,7 +327,7 @@ function commands(
       return { ids: [key] };
     },
     simplifyPaths: () => ({ ids: [path()], tolerance: between(0.01, 6) }),
-    ungroupNodes: () => ({ id: id('group', 'boolean', 'maskGroup', 'frame') }),
+    ungroupNodes: () => ({ id: id('group', 'boolean', 'maskGroup', 'frame', 'section') }),
     moveNodes: () => ({
       ids: ids(),
       ...{ parent: chance(0.3) ? page() : id('frame', 'group', 'symbol', 'section'), index: 0 },

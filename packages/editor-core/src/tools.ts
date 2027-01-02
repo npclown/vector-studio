@@ -36,6 +36,7 @@ import {
 import {
   anyLocked,
   boundsOf,
+  contains,
   deepestHit,
   hitsAt,
   marqueeHits,
@@ -114,6 +115,7 @@ import { freehandPath, freehandPreview, type PathData } from './freehand.js';
 import {
   childrenOf,
   documentTree,
+  groundAt,
   isAncestor,
   isContainer,
   scopeAbove,
@@ -341,6 +343,7 @@ function selectCreated(context: ToolContext, ids: readonly string[], options: Dr
 /**
  * Where a drawing tool creates at `point` (V-25 slice 4): with `adoptIntoFrames`, the owner from
  * `adoptionOwner` with its page placement, or null for the page (the M2 default, no `parent`).
+ * With `ground` it is the nearest ground at or above that owner (V174-C6).
  */
 type DrawTarget = Readonly<{ parent: string; matrix: Matrix; toLocal: Matrix; rotation: number }>;
 
@@ -348,13 +351,16 @@ function drawTarget(
   context: ToolContext,
   point: PagePoint,
   options: DrawOptions,
+  ground = false,
 ): DrawTarget | null {
   if (options.adoptIntoFrames !== true) return null;
   const document = context.query({ type: 'document' });
   const page = context.query({ type: 'activePage' });
-  const parent = adoptionOwner(document, page, context.query({ type: 'scope' }), point);
+  const tree = documentTree(document);
+  const owner = adoptionOwner(document, page, context.query({ type: 'scope' }), point);
+  const parent = ground ? groundAt(tree, owner) : owner;
   if (parent === page) return null;
-  const space = spaceOf(documentTree(document), parent);
+  const space = spaceOf(tree, parent);
   return {
     parent,
     matrix: space.matrix,
@@ -368,17 +374,36 @@ type BoxCreate =
   | 'createRectangle'
   | 'createEllipse'
   | 'createFrame'
+  | 'createSection'
   | Omit<Extract<DocumentCommand, { type: 'createCustomNode' }>, 'frame' | 'rotation' | 'parent'>;
 
 /**
- * The rectangle, ellipse and frame tools, and the star tool (V-110): a drag from a to b creates
- * the box between them; Shift makes it square and Alt centres it on a (V-47 contract, section 2).
+ * V174-C6: takes what lies wholly in the box of the drawn section `id` among its siblings into it,
+ * in their order; what is hidden or locked stays.
+ */
+function takeInto(context: ToolContext, id: string, results: BooleanResults | undefined): void {
+  const document = context.query({ type: 'document' });
+  const box = boundsOf(document, [id], results)!;
+  const ids = childrenOf(documentTree(document), document.nodes[id]!.parent).filter((other) => {
+    const node = document.nodes[other]!;
+    if (other === id || !node.visible || node.locked === true) return false;
+    const bounds = boundsOf(document, [other], results);
+    return bounds !== null && contains(box, bounds);
+  });
+  if (ids.length > 0) context.gesture.update({ type: 'moveNodes', ids, parent: id, index: 0 });
+}
+
+/**
+ * The rectangle, ellipse, frame and section tools, and the star tool (V-110): a drag from a to b
+ * creates the box between them; Shift makes it square and Alt centres it on a (V-47 contract,
+ * section 2).
  */
 export function createBoxTool(
   create: BoxCreate = 'createRectangle',
   options: DrawOptions = {},
 ): Tool {
   const made = typeof create === 'string' ? { type: create } : create;
+  const section = create === 'createSection';
   let drag: {
     start: PagePoint;
     id: string | null;
@@ -465,7 +490,7 @@ export function createBoxTool(
           start: event.point,
           id: null,
           candidates: lazySnapSet(context, [], options.results),
-          target: drawTarget(context, event.point, options),
+          target: drawTarget(context, event.point, options, section),
           last: null,
         };
         return true;
@@ -477,8 +502,15 @@ export function createBoxTool(
         // A click without movement made no update, so the commit creates nothing.
         const id = drag.id;
         drag = null;
+        if (section && id !== null && options.adoptIntoFrames === true) {
+          takeInto(context, id, options.results);
+        }
         context.gesture.commit();
-        if (id !== null) selectCreated(context, [id], options);
+        if (id !== null) {
+          // A section lies outside every scope (V174-E1).
+          if (section) context.execute({ type: 'setScope', id: null });
+          selectCreated(context, [id], options);
+        }
       }
       return true;
     },
@@ -1101,6 +1133,8 @@ export function selectionHandles(
   page: string,
   selection: readonly string[],
   results?: BooleanResults,
+  /** Whether they are the scale tool's, which scales no section (V174-E7). */
+  scales = false,
 ): SelectionHandles | null {
   const box = handleBoxOf(document, page, selection, results);
   if (box === null) return null;
@@ -1115,9 +1149,11 @@ export function selectionHandles(
     ],
     rotation: box.mode === 'single' ? normalizeRotation(box.turn) : 0,
     // V31-E2: a selection with a locked node shows its outline without handles.
-    handles: anyLocked(document, selection)
-      ? []
-      : activeHandles(box.box).map((handle) => handlePoint(box, handle)),
+    handles:
+      anyLocked(document, selection) ||
+      (scales && selection.some((id) => isSection(document.nodes[id])))
+        ? []
+        : activeHandles(box.box).map((handle) => handlePoint(box, handle)),
     content:
       selection.length === 1
         ? contentBox(document.nodes[selection[0]!]!, (id) => document.nodes[id], results)
@@ -2112,9 +2148,13 @@ export function createSelectTool(
       insideHandles(handles, event.point);
     // V-29: an edge between the handles resizes from on or just outside the box (inside it a
     // press keeps acting on the node or the selection there, V-27).
+    // V174-E7: a section neither scales nor turns.
+    const sectioned = selection.some((id) => isSection(tree.node(id)));
     const edgesOn = !edgesOff && handles !== null && !insideHandles(handles, event.point);
     const handle =
-      handles === null || movesSmall ? null : handleAt(handles, event.point, zoom, edgesOn);
+      handles === null || movesSmall || (scales && sectioned)
+        ? null
+        : handleAt(handles, event.point, zoom, edgesOn);
     const onEdge = handle !== null && handleAt(handles!, event.point, zoom, false) === null;
     if (handles !== null && handle !== null) {
       if (context.gesture.begin()) {
@@ -2203,7 +2243,7 @@ export function createSelectTool(
       return;
     }
     // Then the rotate zone, outside the box near a corner, over any node under it.
-    if (handles !== null && inRotateZone(handles, event.point, zoom)) {
+    if (handles !== null && !sectioned && inRotateZone(handles, event.point, zoom)) {
       if (context.gesture.begin()) {
         state = {
           kind: 'rotate',
@@ -2777,7 +2817,10 @@ export function createSelectTool(
     context.snap(overlay);
   }
 
-  /** V93-D3: past the threshold the waiting press runs as a plain one; whether it did. */
+  /**
+   * V93-D3: past the threshold the waiting press runs as a plain one, or on a section itself as a
+   * marquee from empty canvas (V174-E4); whether it did.
+   */
   function dragDeep(
     current: Extract<SelectState, { kind: 'deep' }>,
     { point }: Pointer,
@@ -2785,6 +2828,16 @@ export function createSelectTool(
   ): boolean {
     const { event, handlesOff, edgesOff } = current;
     if (distance(point, event.point) < DRAG_THRESHOLD / zoomOf(context)) return false;
+    const innermost = innermostAt(event.point, context);
+    if (
+      innermost !== null &&
+      isSection(context.query({ type: 'node', id: innermost }) ?? undefined)
+    ) {
+      context.execute({ type: 'setScope', id: null });
+      const additive = event.modifiers.shift;
+      state = { kind: 'marquee', start: event.point, current: point, additive };
+      return true;
+    }
     state = { kind: 'idle' };
     pointerDown(event, context, handlesOff, edgesOff, false);
     return true;
@@ -2865,7 +2918,7 @@ export function createSelectTool(
         const moving = current.kind === 'move' ? current.frames : current.copies?.frames;
         if (current.moved && moving !== undefined && moving.size > 0) {
           const document = context.query({ type: 'document' });
-          const drop = dropAdoption(
+          const drops = dropAdoption(
             document,
             context.query({ type: 'activePage' }),
             // V95-D2: the scope that the drag leaves does not take the drop.
@@ -2875,22 +2928,16 @@ export function createSelectTool(
             current.start,
             results,
           );
-          if (drop !== null) {
-            const index = childrenOf(documentTree(document), drop.parent).filter(
-              (id) => !drop.ids.includes(id),
-            ).length;
-            const result = context.gesture.update({
-              type: 'moveNodes',
-              ids: drop.ids,
-              parent: drop.parent,
-              index,
-            });
+          for (const { ids, parent } of drops) {
+            const live = documentTree(context.query({ type: 'document' }));
+            const index = childrenOf(live, parent).filter((id) => !ids.includes(id)).length;
+            const result = context.gesture.update({ type: 'moveNodes', ids, parent, index });
             // A node dropped out of the session scope ends the scope, which then no longer
             // holds the selection (applied after the commit, as the scope's other changes).
             const scope = context.query({ type: 'scope' });
             if (result.ok && scope !== null) {
               const tree = documentTree(context.query({ type: 'document' }));
-              leavesScope = drop.ids.some((id) => !isAncestor(tree, scope, id));
+              leavesScope ||= ids.some((id) => !isAncestor(tree, scope, id));
             }
           }
         }

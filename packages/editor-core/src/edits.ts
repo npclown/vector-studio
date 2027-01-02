@@ -127,7 +127,13 @@ import {
   removePathAnchors,
   setPathHandle,
 } from './paths.js';
-import { mapNodeInPageSpace, mirrorContent, resizeContainer, type ScaleMap } from './resize.js';
+import {
+  holdChildren,
+  mapNodeInPageSpace,
+  mirrorContent,
+  resizeContainer,
+  type ScaleMap,
+} from './resize.js';
 import { scaleNodes } from './scale-command.js';
 import {
   frameRule,
@@ -232,6 +238,10 @@ export function defaultStroke(type: NodeV8['type']): Stroke {
     : DEFAULT_SHAPE_STROKE;
 }
 export const DEFAULT_FRAME_FILL = deepFreeze({ r: 1, g: 1, b: 1, a: 1 } as const);
+/** V174-C1: mid grey, which reads on a dark and on a light page. */
+const DEFAULT_SECTION_FILL = deepFreeze({ r: 0.5, g: 0.5, b: 0.5, a: 0.16 } as const);
+/** V174-C2: the room around the layers that a new section is put around, in page units. */
+const SECTION_MARGIN = 80;
 const START = deepFreeze({ horizontal: 'start', vertical: 'start' } as const);
 /** `createText` defaults (M6a contract, section 6.1, M6a-Q16). */
 export const TEXT_LINE_HEIGHT = 1.2;
@@ -452,6 +462,7 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
     case 'createEllipse':
     case 'createShape':
     case 'createFrame':
+    case 'createSection':
     case 'createLine':
     case 'createPath':
     case 'createCustomNode':
@@ -488,6 +499,12 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
         // A container and its descendant in one call (section 4.2).
         return fail('editor.invalid-command', '/frames');
       }
+      // V174-E7: a section does not turn.
+      const turned = entries.findIndex(
+        ({ id, rotation }) =>
+          typeof rotation === 'number' && rotation !== 0 && isSection(document.nodes[id]),
+      );
+      if (turned >= 0) return fail('editor.invalid-command', `/frames/${turned}/rotation`);
       const next: NodeV8[] = [];
       const refits = new Set<string>();
       for (const entry of entries) {
@@ -530,6 +547,13 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
         if (base !== undefined) {
           const restored = restoreSubtree(draft, base, node.id);
           if (restored !== null) before = restored;
+        }
+        if (isSection(node)) {
+          // V174-E6: a resize changes the box alone, and a move takes the content with it.
+          const { width, height } = node.frame;
+          const resized = width !== before.width || height !== before.height;
+          if (resized || context.resizing !== undefined) holdChildren(draft, node.id, before);
+          continue;
         }
         // A container's new size applies the resize rules to its descendants (section 4.4).
         resizeContainer(draft, node.id, before);
@@ -755,7 +779,7 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       if (typeof command.id !== 'string') return fail('editor.invalid-command', '/id');
       const node = nodeOf(document, command.id);
       if (node === undefined) return fail('editor.unknown-node');
-      if (!isGroup(node)) return fail('editor.not-a-group');
+      if (!isGroup(node) && !isSection(node)) return fail('editor.not-a-group');
       const draft = new Draft(document);
       const owner = node.parent;
       const siblings = childrenOf(draft, owner);
@@ -1073,7 +1097,8 @@ export function applyGestureEdit(
       // resized container's subtree was already restored by `setFrames`.
       const node = draft.node(id)!;
       const original = baseTree.node(id);
-      if (original === undefined) continue;
+      // V174-E6: a section's box alone follows the handle, and nothing in it is mirrored.
+      if (original === undefined || isSection(original)) continue;
       const restored: Record<string, unknown> = { ...node };
       for (const key of CONTENT_KEYS) {
         if (key in original) restored[key] = (original as Record<string, unknown>)[key];
@@ -1132,6 +1157,7 @@ type CreateCommand = Extract<
       | 'createEllipse'
       | 'createShape'
       | 'createFrame'
+      | 'createSection'
       | 'createLine'
       | 'createPath'
       | 'createCustomNode'
@@ -1208,6 +1234,9 @@ function create(
   if (typeof rotation !== 'number' || !Number.isFinite(rotation)) {
     return fail('document.invalid-field', '/rotation');
   }
+  if (command.type === 'createSection' && rotation !== 0) {
+    return fail('editor.invalid-command', '/rotation');
+  }
 
   if (
     'fill' in command &&
@@ -1234,7 +1263,7 @@ function create(
     visible: true,
     effects: [],
     blendMode: defaultBlendMode(
-      command.type === 'createFrame'
+      command.type === 'createFrame' || command.type === 'createSection'
         ? 'frame'
         : command.type === 'createInstance'
           ? 'instance'
@@ -1288,6 +1317,17 @@ function create(
         fills: createdFills(command, DEFAULT_FRAME_FILL),
         stroke: command.stroke ?? null,
         ...createdSmoothing(command),
+      };
+      break;
+    case 'createSection':
+      candidate = {
+        ...base,
+        name: command.name ?? 'Section',
+        frame: command.frame,
+        type: 'section',
+        children: [],
+        fills: command.fills ?? [paintFill(DEFAULT_SECTION_FILL)],
+        stroke: command.stroke ?? null,
       };
       break;
     case 'createLine':
@@ -1401,6 +1441,7 @@ function create(
       fillPath(
         result.path,
         command.type !== 'createInstance' &&
+          command.type !== 'createSection' &&
           command.type !== 'createLine' &&
           command.type !== 'createText' &&
           command.fill !== undefined,
@@ -1423,6 +1464,10 @@ function create(
   const rejected = custom.check(deepFreeze(result.node));
   if (rejected !== null) return fail(rejected.code, rejected.path);
   if (!onPage && !isContainer(owner)) return fail('editor.invalid-parent', '/parent');
+  // V174-C4: a section sits on a page or in a section only.
+  if (command.type === 'createSection' && !isGround(tree, parent)) {
+    return fail('editor.invalid-parent', '/parent');
+  }
   // A set holds symbols only, and nothing a creating command makes is one (V-37, section 2.1).
   if (owner?.type === 'symbolSet') return fail('editor.invalid-parent', '/parent');
   // Nor does a boolean take what cannot be its source (V129-E5).
@@ -1805,13 +1850,19 @@ function group(
 ): EditResult {
   const ids = uniqueIds(command.ids);
   if (ids === null) return fail('editor.invalid-command', '/ids');
-  if (!['group', 'maskGroup', 'frame'].includes(command.kind)) {
+  if (!['group', 'maskGroup', 'frame', 'section'].includes(command.kind)) {
     return fail('editor.invalid-command', '/kind');
   }
   if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');
   const owner = ids.length === 0 ? undefined : document.nodes[ids[0]!]!.parent;
   if (owner === undefined || ids.some((member) => document.nodes[member]!.parent !== owner)) {
     return fail('editor.not-siblings');
+  }
+  if (command.kind === 'section') {
+    // V174-C2: around siblings on a ground, sections too.
+    return isGround(documentTree(document), owner)
+      ? wrapSiblings(document, 'section', ids, owner, context, expansions, finish)
+      : fail('editor.invalid-parent', '/parent');
   }
   const misplaced = misplacedSection(document, ids);
   if (misplaced !== null) return misplaced;
@@ -1822,7 +1873,8 @@ function group(
 }
 
 /** What `buildGroup` puts around nodes: a container, or a boolean by its operation. */
-type WrapKind = 'group' | 'maskGroup' | 'frame' | 'symbol' | 'autoLayoutFrame' | BooleanOp;
+type WrapKind =
+  'group' | 'maskGroup' | 'frame' | 'section' | 'symbol' | 'autoLayoutFrame' | BooleanOp;
 
 /** Wraps the children `ids` of `owner` in a new container of `kind`. */
 function wrapSiblings(
@@ -1901,6 +1953,15 @@ function buildGroup(
     maxX = Math.max(maxX, b.x + b.width);
     maxY = Math.max(maxY, b.y + b.height);
   }
+  if (kind === 'section') {
+    // V174-C2: a margin around the page bounds, which a ground's space only moves.
+    const [, , , , x, y] = spaceOf(documentTree(document), owner).matrix;
+    const b = boundsOf(document, members, booleans)!;
+    minX = b.x - SECTION_MARGIN - x;
+    minY = b.y - SECTION_MARGIN - y;
+    maxX = minX + b.width + 2 * SECTION_MARGIN;
+    maxY = minY + b.height + 2 * SECTION_MARGIN;
+  }
   const shared = {
     id,
     parent: owner,
@@ -1931,6 +1992,15 @@ function buildGroup(
         fills: [],
         stroke: null,
         clipContent: false,
+      };
+      break;
+    case 'section':
+      container = {
+        ...shared,
+        name: 'Section',
+        type: 'section',
+        fills: [paintFill(DEFAULT_SECTION_FILL)],
+        stroke: null,
       };
       break;
     case 'group':
@@ -2099,6 +2169,8 @@ function rotateNodes(
   ) {
     return fail('editor.unknown-node');
   }
+  const refused = refusedSection(document, ids);
+  if (refused !== null) return refused;
   // A listed descendant of a listed node turns with its ancestor (the M1 selection rule).
   const listed = new Set(ids);
   const roots = ids.filter((id) => !ancestors(tree, id).some((node) => listed.has(node.id)));
