@@ -17,12 +17,12 @@ const DIALOG = 'dialog, [role="dialog"]';
 const GUIDE = '.vs-guide';
 /** Controls that a pointer goes on using after the press; they give focus back on `change`. */
 const PICKERS = 'select, input[type="color"], input[type="range"]';
-/** An open menu, or the button of one that has nothing to show (as V173-K3). */
+/** An open menu, or the button of one that has nothing to show (as V173-K3); for keys only. */
 const OPEN_MENU = '[role="menu"], [aria-haspopup="menu"][aria-expanded="true"]';
 /** What a repeated mouse press does something in; elsewhere it only selects text. */
 const PRESSABLE = 'button, summary, label, input, select, textarea, canvas';
 
-/** What takes a text, whose Ctrl+A is its own. */
+/** What takes a text, whose Ctrl+A is its own; the same controls as `TEXT` of ui's field-keys.ts. */
 const TEXT =
   'textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="file"])';
 

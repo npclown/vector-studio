@@ -348,6 +348,7 @@ test('V181-A4 the key of a Korean layout, and the find panel', async ({ page }) 
     );
   // A composing key, and the letter alone, are not taken.
   expect(await hangul(true, { isComposing: true })).toBe(true);
+  expect(await hangul(true, { keyCode: 229 })).toBe(true);
   expect(await hangul(false)).toBe(true);
   expect(await selection(page)).toBe('A');
   expect(await hangul(true)).toBe(false);
@@ -384,9 +385,7 @@ test('V181-A4 a value not written yet goes to the layers selected before', async
   expect(await selection(page)).toBe('A B');
 });
 
-test('V181-A5 a text field, a dialog, an open menu and a held slider keep the key', async ({
-  page,
-}) => {
+test('V181-A5 a text field, a dialog, and an open menu keep the key', async ({ page }) => {
   await layers(page);
   const press = async (chord = 'Control+a') => {
     await page.keyboard.press(chord);
@@ -428,14 +427,18 @@ test('V181-A5 a text field, a dialog, an open menu and a held slider keep the ke
   await page.getByTestId('zoom').focus();
   await press();
   await page.keyboard.press('Escape');
+});
 
+test('V181-A5 Ctrl+A does nothing while the mouse holds a slider', async ({ page }) => {
+  await layers(page);
   const slider = controls['the opacity slider']!(page);
   await slider.scrollIntoViewIfNeeded();
   const at = (await slider.boundingBox())!;
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   await page.mouse.down();
   await page.evaluate(() => getSelection()!.removeAllRanges());
-  await press();
+  await page.keyboard.press('Control+a');
+  expect(await selection(page)).toBe('A');
   expect(await selectedText(page)).toBe('');
   await page.mouse.up();
 });
