@@ -197,9 +197,9 @@ const EXPORT_DECODE_CONCURRENCY = 3;
  * straight alpha at high quality cuts its colours to the alpha (V-136). A key that is not in the
  * scene's table, fails a check or fails to decode is left out, and its paint draws nothing; the
  * export still succeeds. At most `EXPORT_DECODE_CONCURRENCY` decodes run at once, and the bitmaps
- * are closed on failure.
+ * are closed on failure. Above `maxSide` an image is decoded to that longer side (V-182).
  */
-export async function decodeImages(scene: ExportScene): Promise<ExportImages> {
+export async function decodeImages(scene: ExportScene, maxSide = Infinity): Promise<ExportImages> {
   const out = new Map<string, ImageBitmap>();
   const images = new ExportImages(out, defaultSurface);
   const table = scene.images;
@@ -211,11 +211,15 @@ export async function decodeImages(scene: ExportScene): Promise<ExportImages> {
     try {
       const plan = planDecode(asset);
       if (!plan.ok) return;
+      const shrink = Math.min(1, maxSide / Math.max(plan.width, plan.height));
+      const width = Math.max(1, Math.round(plan.width * shrink));
+      const height = Math.max(1, Math.round(plan.height * shrink));
       const bitmap = await createImageBitmap(plan.blob, {
         ...plan.options,
+        ...(shrink < 1 ? { resizeWidth: width, resizeHeight: height, resizeQuality: 'high' } : {}),
         premultiplyAlpha: 'premultiply',
       });
-      if (bitmap.width !== plan.width || bitmap.height !== plan.height) {
+      if (bitmap.width !== width || bitmap.height !== height) {
         bitmap.close();
         return;
       }

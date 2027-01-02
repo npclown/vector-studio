@@ -284,7 +284,7 @@ describe('V162-A06 the studio of next-host', () => {
       ...['overlay.tsx', 'v28-handle-cursor.ts', 'v83-image-crop.tsx', 'v91-gradient-handles.tsx'],
       ...['v100-distances.tsx', 'v107-corner-handles.tsx', 'v131-arc-handles.tsx'],
       ...['v148-spacing-handles.tsx', 'v155-outline-model.ts', 'v155-outline-view.tsx'],
-      ...['v25-text-colour-default.ts', 'm6c-text-reference.ts'],
+      ...['v25-text-colour-default.ts', 'm6c-text-reference.ts', 'v182-file-previews.ts'],
     ];
     const found = Object.entries(literals(hostStrings)).filter(([file]) => !PAGE.includes(file));
     expect(Object.fromEntries(found)).toEqual({
