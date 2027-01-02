@@ -15,7 +15,7 @@ import { apply, IDENTITY, localTransform, multiply, type Matrix } from './geomet
 import { boxOutline } from './box-outline.js';
 import { clampedRadii, ellipseOutline } from './projector.js';
 import { hasWidth, layerStrokes, nodeStrokes, strokeFields } from './strokes.js';
-import { childrenOf, documentTree, unfitSource } from './tree.js';
+import { childrenOf, documentTree, subtree, unfitSource } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
 // E41 contract (docs/plans/d9-e41-boolean-effects-contract.md), section 2, as V-129
@@ -240,8 +240,12 @@ export function canCombine(document: DocumentV8, ids: readonly string[]): boolea
   ).ok;
 }
 
-/** V175-P1: the node whose paints a new boolean takes, and its parent's place above the inputs. */
-export type PaintDonor = Readonly<{ node: NodeV8; above: Matrix }>;
+/**
+ * V175-P1: the node whose paints a new boolean takes, its parent's place above the inputs, and
+ * whether a side of 0 counts as 1 when they are re-mapped. It does not for a bottom input that
+ * could be one before V-175, whose boolean stays as E41-B2 made it.
+ */
+export type PaintDonor = Readonly<{ node: NodeV8; above: Matrix; flat: boolean }>;
 
 /**
  * V175-P1: the first visible node in paint order among the inputs `ids` of `owner` and the nodes in
@@ -255,6 +259,8 @@ export function paintDonor(
   custom: Pick<CustomRules, 'geometry'>,
 ): PaintDonor | null {
   const tree = documentTree(document);
+  const inputs = childrenOf(tree, owner).filter((id) => ids.includes(id));
+  const isNew = (id: string) => ['line', 'group'].includes(document.nodes[id]!.type);
   const find = (children: readonly string[], above: Matrix): PaintDonor | null => {
     for (const id of children) {
       const node = document.nodes[id]!;
@@ -268,12 +274,11 @@ export function paintDonor(
           ? layerStrokes(node).some(hasWidth)
           : node.type === 'boolean' || inputOutline(node, custom) !== null
       ) {
-        return { node, above };
+        return { node, above, flat: id !== inputs[0] || subtree(tree, id).some(isNew) };
       }
     }
     return null;
   };
-  const inputs = childrenOf(tree, owner).filter((id) => ids.includes(id));
   return find(inputs, IDENTITY);
 }
 
@@ -301,8 +306,7 @@ export function booleanContainer(
 ): BooleanNode {
   const given = donor?.node;
   const line = given?.type === 'line';
-  // A side of 0 counts as 1, but for a flat shape at the bottom, which E41-B2 leaves as it is.
-  const flat = line || given !== base || given.type === 'boolean';
+  const flat = donor?.flat;
   const paint = repaintBetween(
     donor === null ? IDENTITY : multiply(donor.above, unitBox(donor.node, flat)),
     unitBox({ frame: place.frame, rotation: 0 }, flat),

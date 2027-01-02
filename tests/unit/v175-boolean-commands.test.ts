@@ -121,6 +121,15 @@ describe('V175-A06 what can be combined (E1, L1)', () => {
     expect(canCombine(document, ['m1', 'm2'])).toBe(true);
   });
 
+  it('counts a custom node as one with an outline in the predicate', () => {
+    const none = { type: 'custom', customType: 'no.outline', data: {}, ...B };
+    const other = sourcesDocument({ r: B, c: none });
+    expect(canCombine(other, ['r', 'c'])).toBe(true);
+    expect(failure(edit(other, { type: 'booleanNodes', ids: ['r', 'c'], op: 'union' }))[0]).toBe(
+      'editor.boolean-unsupported',
+    );
+  });
+
   it('refuses the others, and the predicate says so', () => {
     for (const other of unfit) {
       for (const ids of [
@@ -234,6 +243,39 @@ describe('V175-A06 the style of a new boolean (P1)', () => {
         name,
       );
     }
+  });
+
+  it('keeps the page pixels of a gradient when the new boolean is flat too', () => {
+    const level = (x: number) =>
+      line(box(x, 30, 50, 0), { points: [0, 0, 1, 0], stroke: stroke(4, { color: gradient }) });
+    const document = sourcesDocument({ x: level(20), y: level(90) });
+    const result = after(document, { type: 'booleanNodes', ids: ['x', 'y'], op: 'union' });
+    const node = result.nodes.n1 as BooleanNode;
+    expect(node.frame).toEqual(box(20, 30, 120, 0).frame);
+    const x = document.nodes.x as { stroke: Stroke } & NodeV8;
+    near(ends(result, node, node.fills[0]!.paint), ends(document, x, x.stroke.color), 1e-9);
+  });
+
+  it('keeps the gradient of a flat boolean of level paths as before V-175', () => {
+    const paint = { fills: [fill(0, { paint: gradient })] };
+    const path = (x: number) => ({ ...pathSpec(), ...box(x, 0, 60, 0), ...paint });
+    const flat = bool(
+      { a: path(0), b: path(50) },
+      { ...box(20, 50, 110, 0), op: 'union', ...paint },
+    );
+    const document = sourcesDocument({ x: flat, r: { ...box(0, 40, 90, 90), ...red } });
+    const result = after(document, { type: 'booleanNodes', ids: ['x', 'r'], op: 'union' });
+    expect((result.nodes.n1 as BooleanNode).fills[0]!.paint).toEqual(gradient);
+  });
+
+  it('passes over a custom node without an outline in a group', () => {
+    const none = { type: 'custom', customType: 'no.outline', data: {}, fills: [fill(0.5)] };
+    const document = sourcesDocument({
+      g: group(box(0, 0, 50, 50), { c: { ...none, ...box(0, 0, 50, 50) } }),
+      r: { ...box(20, 20, 90, 90), ...red },
+    });
+    const result = after(document, { type: 'booleanNodes', ids: ['g', 'r'], op: 'union' });
+    expect((result.nodes.n1 as BooleanNode).fills).toMatchObject(red.fills);
   });
 
   it('comes from the lowest visible shape or drawn line, through groups', () => {

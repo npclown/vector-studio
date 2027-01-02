@@ -220,14 +220,23 @@ describe('V175-A04 in a boolean (N1)', () => {
     const frames = deep('frame', {}, 32, loud);
     after(frames, { type: 'setEffect', ids: ['a'], index: 0, patch: { spread: 9 } } as never);
     after(frames, { type: 'duplicateNodes', ids: ['a'] });
-    // Nor do the levels of 40 translucent groups inside the boolean.
+    // Nor do the levels of translucent groups inside the boolean: here the 33rd, one too many.
     let held: Record<string, Spec> = { r: B };
-    for (let at = 40; at > 0; at -= 1) held = { [`w${at}`]: { ...group(B, held), opacity: 0.5 } };
+    for (let at = 33; at > 0; at -= 1) {
+      held = { [`w${at}`]: { ...group(B, held), opacity: at === 1 ? 1 : 0.5 } };
+    }
+    after(sourcesDocument(held), { type: 'setStyle', ids: ['w1'], style: { opacity: 1 } });
+    const outside = edit(sourcesDocument(held), {
+      type: 'setStyle',
+      ids: ['w1'],
+      style: { opacity: 0.5 },
+    });
+    expect(failure(outside)[0]).toBe('editor.isolation-depth');
     const inside = sourcesDocument({ b1: bool({ k: B, ...held }, B) });
-    after(inside, { type: 'setStyle', ids: ['w1'], style: { opacity: 0.1 } });
+    after(inside, { type: 'setStyle', ids: ['w1'], style: { opacity: 0.5 } });
     // No command shows these two until an instance can lie in a boolean.
     const tree = documentTree(inside);
-    expect([isolationCount(tree, 'r'), childIsolationCount(tree, 'w40')]).toEqual([0, 0]);
+    expect([isolationCount(tree, 'r'), childIsolationCount(tree, 'w33')]).toEqual([0, 0]);
   });
 
   it('is no participant of auto layout', () => {

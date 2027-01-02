@@ -11,13 +11,13 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 | `tests/unit/v175-boolean-model.test.ts` | A01, A04 | 17 passed |
 | `tests/unit/v175-boolean-region.test.ts` (the fixtures and 2,000 random source sets with lines and groups against an oracle of the test's own; counters) | A02, A03 | passed |
 | `tests/unit/v175-boolean-hits.test.ts` | A05 | passed |
-| `tests/unit/v175-boolean-commands.test.ts` (2,000 random commands on documents that start with lines and groups in booleans) | A06, A07 | 63 passed |
-| `tests/unit/v175-boolean-export.test.ts` (drawing, SVG and PDF against the equal path, copy and paste, 400 drag updates) | A03, A08 | 10 passed |
+| `tests/unit/v175-boolean-commands.test.ts` (2,000 random commands on documents that start with lines and groups in booleans) | A06, A07 | 68 passed |
+| `tests/unit/v175-boolean-export.test.ts` (drawing, SVG and PDF against the equal path, copy and paste, 400 drag updates; `booleanState`) | A02, A03, A08 | 11 passed |
 | `tests/unit/v175-boolean-words.test.ts` | A11, the sentence | 1 passed |
 | [Timings T7 to T9](u1-region-cost.md) | A09 | 1.33, 1.61 and 4.39 ms at most; bounds 3, 10 and 20 ms |
 | `tests/unit/v175-boolean-base.test.ts` against digests that the same test wrote in a worktree of fcb24c1: result keys, results, drawing, SVG and bytes of V-129's page, 300 random sets, 444 creations, every flatten | A10 | 1 passed in both |
 | The reader of fcb24c1, built and run: a pasted fragment with a line, and one with a group, in a boolean; the fixture page with and without its revision | A07 (S4), S3 | refused at `/nodes/solid/children/1` and `/nodes/groupUnion/children/1` (`document.invalid-field`); `document.newer-version`; `document.invalid-field` |
-| `pnpm test:unit` | A10, A16 | 14,115 of 14,149 passed, 23 skipped, 11 failed: the lists named under "Earlier tests changed"; after their update those 10 files and all files of V-129, V-162 and V-175 passed (1,008, 9 skipped). `v135-paint-sets` passed unchanged |
+| `pnpm test:unit`, before the changes after the review | A10, A16 | 14,115 of 14,149 passed, 23 skipped, 11 failed: the lists named under "Earlier tests changed"; after their update those 10 files and all files of V-129, V-162 and V-175 passed (1,008, 9 skipped). `v135-paint-sets` passed unchanged. CI runs the whole suite at every head |
 | `format:check`, `lint`, `typecheck`, `check:boundaries` | A16 | passed |
 | Each rule taken out of the code alone | A16 | see [below](#each-rule-taken-out) |
 | `test:v30-export` | A08 | NOT RUN in the cloud, where it takes over ten minutes and some of its blur tests fail on main too: with the headed run |
@@ -32,7 +32,7 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 - `custom` nodes in `canCombine` count as having an outline (L1); the command decides.
 - A boolean whose sources were flat when a gesture began, and only it, now keeps its gradient on the box it had at the gesture's start, as every other node does in a gesture. Before, the gradient followed the fitted outline until the gesture ended.
 - A10 asks for the base's key function as a test helper. Instead the test compares digests that the same test wrote at the base commit, which cover the results and the drawing too.
-- The gradient of a level path keeps its stored matrix when the path is the bottom input (E41, A10), and its page pixels when it lies in a group (P1's rule for a side of 0).
+- The gradient of a level path keeps its stored matrix when the path is the bottom input (E41, A10), and its page pixels when it lies in a group (P1's rule for a side of 0). The same holds for a flat boolean at the bottom: of V-129's types alone it keeps the matrix, with a line or a group in it the page pixels.
 - No test shows that of two sources without a result the first in paint order names the state: no source that fails for certain with `failed` is known.
 - `tests/fixtures/v175/page.json` holds no instances in a boolean and none of U3's components.
 
@@ -59,4 +59,9 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 
 ### Each rule taken out
 
-Running when this file was first committed; the result is added before the merge.
+70 faults were put into the code of sections 3 to 7 one at a time, each in a copy of the repository, and the tests of V-175, V-129 and E41 were run against it. 66 make a test fail. Three gaps found on the way got tests (the isolation levels inside a boolean, a custom node without an outline as donor and in `canCombine`), and so did two from the reviews (a flat result, a flat boolean as donor). The four that no test shows change no result:
+
+- `lineRegion` without its filter of strokes that draw: the region of a stroke of width 0 is empty anyway.
+- `union` computing the union of a single clean shape instead of keeping it: the same area, one engine call more.
+- `sourceAt` stopping at the first hit instead of looking for one in the boolean: the topmost hit at a double-click that enters a boolean is in it.
+- `booleanContainer` keeping the paint bindings of a line donor: a line has no `fill` binding, and the draft drops `stroke` and `strokeWidth` from a node without a stroke.
