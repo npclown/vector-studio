@@ -83,7 +83,13 @@ describe('E41-U3b which selections qualify (section 2.1)', () => {
       start: { x: 0, y: 0 },
       end: { x: 9, y: 9 },
     })[0]!;
-    expect(booleanQualifies(doc(), [a, line])).toBe(false);
+    // V175-L1: a line can be combined; a frame cannot.
+    expect(booleanQualifies(doc(), [a, line])).toBe(true);
+    const frame = ok(target, {
+      type: 'createFrame',
+      frame: { x: 0, y: 0, width: 20, height: 20 },
+    })[0]!;
+    expect(booleanQualifies(doc(), [a, frame])).toBe(false);
     ok(target, { type: 'setNodeProps', id: b, props: { visible: false } });
     expect(booleanQualifies(doc(), [a, b])).toBe(false);
     const c = rect(target, 50, 50);

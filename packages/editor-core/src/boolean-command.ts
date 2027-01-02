@@ -241,6 +241,15 @@ export function canCombine(document: DocumentV8, ids: readonly string[]): boolea
 }
 
 /**
+ * V175-L3: whether the layers `ids` may lie in a boolean, or in a group in one: every one exists, and
+ * it and everything in it, visible or not, is of a source type. `moveNodes` into one asks the same.
+ */
+export function canLieInBoolean(document: DocumentV8, ids: readonly string[]): boolean {
+  const tree = documentTree(document);
+  return ids.every((id) => tree.node(id) !== undefined && unfitSource(tree, id) === undefined);
+}
+
+/**
  * V175-P1: the node whose paints a new boolean takes, its parent's place above the inputs, and
  * whether a side of 0 counts as 1 when they are re-mapped. It does not for a bottom input that
  * could be one before V-175, whose boolean stays as E41-B2 made it.

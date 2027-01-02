@@ -57,7 +57,7 @@ Images are supported as an image fill paint since 2026-11-12 (requested by the u
 - Miter, round, and bevel joins
 
 - Boolean operations (union, subtract, intersect, exclude) on filled shapes, which keep the shapes as layers inside the result: the result follows every edit of a shape and its operation can be changed, it can be flattened into one path, and ungrouping gives the shapes back (since 2026-12-26; [V-129 contract](plans/viz-v129-editable-booleans-contract.md); before that they replaced the shapes with one path, [E41](plans/d9-e41-boolean-effects-contract.md))
-- Lines and groups among the shapes of a boolean operation: a line counts as the band its strokes paint, a group as everything in it, and a group stays editable inside the result (since 2027-01-02 with the shortcuts of the four operations; the buttons and menus do not offer them yet; [V-175 contract](plans/viz-v175-boolean-sources-contract.md))
+- Lines and groups among the shapes of a boolean operation: a line counts as the band its strokes paint, a group as everything in it, and a group stays editable inside the result (since 2027-01-02, with the shortcuts of the four operations, the buttons, the menus and the command search; [V-175 contract](plans/viz-v175-boolean-sources-contract.md))
 
 Booleans of text and component instances are deferred.
 

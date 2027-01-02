@@ -70,3 +70,37 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1.
 - `union` computing the union of a single clean shape instead of keeping it: the same area, with contours that can differ in rounding, and one engine call more.
 - `sourceAt` stopping at the first hit instead of looking for one in the boolean: the topmost hit at a double-click that enters a boolean is in it.
 - `booleanContainer` keeping the paint bindings of a line donor: a line has no `fill` binding, and the draft drops `stroke` and `strokeWidth` from a node without a stroke.
+
+## U2 (buttons, menus, command search, panel and layer list), cloud, 2027-01-02 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, geometry WASM built. Written on main at 8dd6c186. Browser suites ran headless on the software renderer.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v175-boolean-ui.test.ts`: what is offered for 13 selections by the toolbar, both menus, the command search and the panel; the rules of L2 beside the commands' own answers; drops of 15 sets of layers on six places up to three levels deep beside `moveNodes` | A11 | 11 passed |
+| `pnpm test:v175-boolean-sources` | A12 | 2 passed headless; headed on the main PC: not run yet |
+| `pnpm test:unit`, whole | A10, A16 | 14,550 of 14,576 passed, 23 skipped, 3 failed: `e41-u3b-boolean-ui`, whose expectation this unit changes, a wrong fixture of the new test, and the 5 s limit of one case of `m7-u2-expansion` under the load of a browser suite beside it. All three files passed afterwards. `v135-paint-sets` passed unchanged |
+| `lint`, `typecheck`, `check:boundaries`, `format:check` | A16 | passed |
+| 16 faults put into the rules of L1 to L3 one at a time | A16 | each makes a test fail. The `disabled` attribute of the panel's "Detach instance" button has no test, since no document can show it before U3 |
+| The clipboard tests of `m2` and `m6b`, `v122`, `v156`, `v157`, `v104`, V160-A6 | none of U2 | NOT RUN: they use the system clipboard and wait for the user's yes |
+@SUITES@
+
+### Choices and differences from the contract (추천안 자동 채택 2027-01-02)
+
+- L3 needed a second exported predicate, `canLieInBoolean`. The contract was amended and that amendment reviewed before the code (its section 15).
+- The command search greys the operation that one selected boolean already has, as the menus do. Before, the four entries were enabled for every selection.
+- The command search still lists "Outline stroke" as enabled for any selection; L2 takes it out of the menus and the panel (V75-U1).
+- "Detach instance" is greyed for an instance in a boolean in all four places. No document can hold one until U3, so the test gives the models a document that the reader refuses.
+- `select-same-model.ts` and `layer-model.ts` needed no change: the walk of "Select same" stops at a boolean, and the rows of a group in a boolean come from the tree.
+- `editActions` and `symbolActions` take whether a selected layer is in a boolean as an optional input, so their earlier tests stand unchanged.
+- Earlier tests changed (A10): `e41-u3b-boolean-ui` (a rectangle with a line now qualifies, one with a frame does not), and the lists of every export in `m8-u1-editor-core-api`, `m8-u2-react-api` and `m8-u6-host-api`.
+- The longest menu does not grow: the operations stand in the "Path" submenu (V-117).
+- `booleanTarget` on 5,000 selected rectangles takes 4 to 18 ms in the container; the toolbar asks it at each change of the editor's state.
+
+### Screenshots
+
+[A line subtracted from a rectangle and made thicker](u2/line.png), [the menu for a rectangle and a group](u2/menu.png), and [the menu for two circles in the group in the boolean](u2/inside.png), headless. The container's browser draws the page background black or leaves the drawing out in some of them.
+
+### Hand check
+
+Every step from an empty canvas with the Korean words on screen, as attached to the project ("hand-checks-ko.md" of V-175). Its steps were walked through once in the Korean studio, headless, with a script; the texts of the steps themselves are not tested.

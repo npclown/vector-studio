@@ -119,11 +119,13 @@ export type EditActionInput = Readonly<{
   first: NodeV8 | null;
   /** The `pathOverlay` query result. */
   pathOverlay: PathEditOverlay | null;
+  /** V175-L2: a selected layer is in a boolean, where no mask can be made. */
+  sources?: boolean;
 }>;
 
 /**
  * Row 1's actions after the tools, with next-host's enable rules at 17a2b0a: group (one or
- * more selected), mask (two or more), ungroup (exactly one; selects the released children, as
+ * more selected), mask (two or more, none in a boolean), ungroup (exactly one; selects the released children, as
  * the `ungroup` action does), undo and redo (a non-zero depth), delete (one or more) and toggle
  * closed (`toggleClosedCommand`).
  */
@@ -139,7 +141,9 @@ export function editActions(
     action('group', some ? { type: 'groupNodes', ids: selection, kind: 'group' } : null, 'result'),
     action(
       'mask',
-      selection.length >= 2 ? { type: 'groupNodes', ids: selection, kind: 'maskGroup' } : null,
+      selection.length >= 2 && input.sources !== true
+        ? { type: 'groupNodes', ids: selection, kind: 'maskGroup' }
+        : null,
       'result',
     ),
     action(
@@ -184,16 +188,23 @@ export function zoomLabel(zoom: number): string {
  *
  * @param selection The selected IDs.
  * @param types The selected nodes' types, in selection order ('' for a missing node).
+ * @param sources Whether a selected layer is in a boolean, which takes no component and keeps its
+ *   instances (V175-L2).
  */
 export function symbolActions(
   selection: readonly string[],
   types: readonly string[],
   messages: Messages = EN_MESSAGES,
+  sources = false,
 ): readonly ActionButton[] {
   const action = actionsIn(messages);
   const some = selection.length > 0;
   return [
-    action('create-symbol', some ? { type: 'createSymbol', ids: selection } : null, 'result'),
+    action(
+      'create-symbol',
+      some && !sources ? { type: 'createSymbol', ids: selection } : null,
+      'result',
+    ),
     action(
       'create-instance',
       selection.length === 1 && types[0] === 'symbol'
@@ -203,7 +214,7 @@ export function symbolActions(
     ),
     action(
       'detach',
-      some && types.every((type) => type === 'instance')
+      some && !sources && types.every((type) => type === 'instance')
         ? { type: 'detachInstances', ids: selection }
         : null,
     ),
