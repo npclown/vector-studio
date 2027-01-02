@@ -5,6 +5,7 @@ import {
   type PersistenceEnvelope,
 } from '@vector-studio/model';
 import type { PersistenceErrorCode } from './codes.js';
+import { deleteImages } from './image-layout.js';
 
 // V-158 contract, section 2: how the versions of a file lie in the object store `envelopes`
 // beside the file's own entry. A version is two values under array keys, its info and its text.
@@ -152,40 +153,45 @@ const byTime = (a: VersionInfo, b: VersionInfo): number =>
   b.saved - a.saved || (a.id < b.id ? -1 : 1);
 
 /**
- * Reads the file's versions in list order, without a text, and every key of its range. The keys
- * are filtered here and not by an `IDBKeyRange`, which would be a second browser global beside
- * the factory (M5 contract, section 4.2).
+ * Reads the file's versions in list order, without a text, and every key of its range; `all` are
+ * the keys of the whole object store (V179-P7). The keys are filtered here and not by an
+ * `IDBKeyRange`, which would be a second browser global beside the factory (M5 contract, section
+ * 4.2).
  */
 export function readVersions(
   entries: IDBObjectStore,
   file: string,
-  done: (versions: readonly VersionInfo[], keys: readonly IDBValidKey[]) => void,
+  done: (
+    versions: readonly VersionInfo[],
+    keys: readonly IDBValidKey[],
+    all: readonly IDBValidKey[],
+  ) => void,
 ): void {
-  const all = entries.getAllKeys();
-  all.onsuccess = () => {
-    const keys = all.result.filter(
-      (key) => Array.isArray(key) && key[0] === 'version' && key[1] === file,
-    );
+  const listing = entries.getAllKeys();
+  listing.onsuccess = () => {
+    const all = listing.result;
+    const keys = all.filter((key) => Array.isArray(key) && key[0] === 'version' && key[1] === file);
     const ids = keys.map((key) => idIn('info', key)).filter((id) => id !== null);
     const texts = new Set(keys.map((key) => idIn('text', key)));
     const versions: VersionInfo[] = [];
     if (ids.length === 0) {
-      done(versions, keys);
+      done(versions, keys, all);
       return;
     }
     for (const id of ids) {
       const info = entries.get(infoKey(file, id));
       info.onsuccess = () => {
         versions.push(describeInfo(id, info.result, texts.has(id)));
-        if (versions.length === ids.length) done(versions.sort(byTime), keys);
+        if (versions.length === ids.length) done(versions.sort(byTime), keys, all);
       };
     }
   };
 }
 
 /**
- * V158-P6: deletes the file's entry and its whole version range, or answers why not and changes
- * nothing. `taken` is filled when `options.versions` is `'take'`, before the transaction ends.
+ * V158-P6: deletes the file's entry, its whole version range and its images (V179-P6), or answers
+ * why not and changes nothing. `taken` is filled when `options.versions` is `'take'`, before the
+ * transaction ends; it never holds an image.
  */
 export function clearWithVersions(
   entries: IDBObjectStore,
@@ -194,7 +200,7 @@ export function clearWithVersions(
   taken: { key: IDBValidKey; value: unknown }[],
   refuse: (code: PersistenceErrorCode) => void,
 ): void {
-  readVersions(entries, file, (versions, keys) => {
+  readVersions(entries, file, (versions, keys, all) => {
     if (versions.some(({ state }) => state === 'newer')) {
       refuse('persistence.version-newer');
       return;
@@ -205,6 +211,7 @@ export function clearWithVersions(
       return;
     }
     entries.delete(file);
+    deleteImages(entries, file, all);
     for (const key of keys) {
       if (options.versions === 'take') {
         const value = entries.get(key);
