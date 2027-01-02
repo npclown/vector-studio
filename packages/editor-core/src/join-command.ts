@@ -7,6 +7,7 @@ import {
   joinedSubpaths,
   localOf,
   localPoint,
+  readAnchorModel,
   withModel,
   type EditPoint,
   type ModelSubpath,
@@ -69,6 +70,19 @@ function siblingPaths(
     return fail('editor.invalid-parent', '/ids');
   }
   return siblings.indexOf(one.id) < siblings.indexOf(two.id) ? [one, two] : [two, one];
+}
+
+/** Whether `joinPaths` takes `ids` (V177-K4). */
+export function canJoinPaths(
+  document: DocumentV8,
+  ids: readonly string[],
+  activePage: string,
+): boolean {
+  const pair = siblingPaths(document, ids, activePage);
+  if ('ok' in pair) return false;
+  return pair.every(({ path }) =>
+    readAnchorModel(path).some((subpath) => endsOf(subpath).length > 0),
+  );
 }
 
 /**

@@ -258,7 +258,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // V-94 align, rename, frame selection, swap and the shortcut list, V-108 the scale tool,
     // V-112 the numbered list, V-145 the hand tool, distribute, create component and text size,
     // V-151 tidy up, V-154 find and replace text, V-155 the outline view and the pixel grid,
-    // V-174 the section tool.
+    // V-174 the section tool, V-177 join paths.
     expect(chords).toEqual([
       '-',
       '=',
@@ -296,6 +296,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+KeyF',
       'Ctrl+KeyG',
       'Ctrl+KeyI',
+      'Ctrl+KeyJ',
       'Ctrl+KeyM',
       'Ctrl+KeyU',
       'Ctrl+KeyY',
@@ -971,6 +972,8 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       result: () => ({ ok: false, code: 'editor.no-stroke', consumed: true }),
       check: order(['a', 'b', 'c']),
     },
+    // V-177 contract, V177-K1: the selection is no pair of paths (v177-actions.test.ts has the rest).
+    { chord: 'Mod+J', key: 'j', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     // V-34 contract, section 5: Shift+A wraps the selection in an auto-layout frame and selects
     // it; Shift+Alt+A removes the auto layout.
     {

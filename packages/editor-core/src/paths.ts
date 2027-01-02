@@ -836,6 +836,32 @@ function cutAt(subpath: ModelSubpath, cuts: readonly number[]): ModelSubpath[] {
   });
 }
 
+/** The listed anchors of subpath `s`, in rising order. */
+const cutsOf = (refs: readonly PathAnchorRef[], s: number): number[] =>
+  refs
+    .filter((ref) => ref.subpath === s)
+    .map(({ anchor }) => anchor)
+    .sort((a, b) => a - b);
+
+/**
+ * The ends that arrive at the cuts `cutPathAnchors` makes at `refs` (V177-K2), one for each cut,
+ * as refs of the cut path; none when it would change nothing.
+ */
+export function arrivingEnds(path: PathData, refs: readonly PathAnchorRef[]): PathAnchorRef[] {
+  let before = 0;
+  return readAnchorModel(path).flatMap((subpath, s) => {
+    const pieces = cutAt(subpath, cutsOf(refs, s));
+    const first = before;
+    before += pieces.length;
+    // The last piece of an open subpath ends at its old end, that of an opened one at its cut.
+    const opened = subpath.closed && !pieces[0]!.closed;
+    return (opened ? pieces : pieces.slice(0, -1)).map(({ anchors }, i) => ({
+      subpath: first + i,
+      anchor: anchors.length - 1,
+    }));
+  });
+}
+
 /**
  * `cutPathAnchors` (V177-C2): opens a closed subpath at a listed anchor and splits an open one at
  * its listed inner anchors; both sides keep a copy of the anchor and every segment. A relative
@@ -857,13 +883,7 @@ export function cutPathAnchors(
   const list = refs as readonly PathAnchorRef[];
   const bad = badRef(model, list);
   if (bad !== null) return bad;
-  const next = model.flatMap((subpath, s) => {
-    const cuts = list.filter((ref) => ref.subpath === s).map(({ anchor }) => anchor);
-    return cutAt(
-      subpath,
-      cuts.sort((a, b) => a - b),
-    );
-  });
+  const next = model.flatMap((subpath, s) => cutAt(subpath, cutsOf(list, s)));
   return written(document, node, next, finish);
 }
 
@@ -898,12 +918,8 @@ function reversed(subpath: ModelSubpath): ModelSubpath {
 /** An open subpath and one of its ends. */
 export type SubpathEnd = Readonly<{ subpath: ModelSubpath; anchor: number }>;
 
-/**
- * The open subpath of `s` and `t` joined at their ends (V177-C3): `s` keeps its direction, and a
- * line connects the ends unless they are at one place in a node of the size `frame`, where the
- * first one's point stays alone.
- */
-export function joinedSubpaths(s: SubpathEnd, t: SubpathEnd, frame: Frame): ModelSubpath {
+/** The subpaths of `s` and `t` in the order and direction in which their ends meet (V177-C3). */
+function facing(s: SubpathEnd, t: SubpathEnd): readonly [ModelSubpath, ModelSubpath] {
   const last = ({ subpath, anchor }: SubpathEnd) => anchor === subpath.anchors.length - 1;
   const first = ({ anchor }: SubpathEnd) => anchor === 0;
   let [a, b] = [s.subpath, t.subpath];
@@ -913,6 +929,16 @@ export function joinedSubpaths(s: SubpathEnd, t: SubpathEnd, frame: Frame): Mode
     else if (last(s)) b = reversed(b);
     else [a, b] = [reversed(b), a];
   }
+  return [a, b];
+}
+
+/**
+ * The open subpath of `s` and `t` joined at their ends (V177-C3): `s` keeps its direction, and a
+ * line connects the ends unless they are at one place in a node of the size `frame`, where the
+ * first one's point stays alone.
+ */
+export function joinedSubpaths(s: SubpathEnd, t: SubpathEnd, frame: Frame): ModelSubpath {
+  const [a, b] = facing(s, t);
   const merged = atOnePlace(a.anchors.at(-1)!, b.anchors[0]!, frame.width, frame.height);
   return {
     closed: false,
@@ -932,6 +958,35 @@ function close(subpath: ModelSubpath, merge: boolean): void {
   } else {
     subpath.segments.push({ kind: 'line' });
   }
+}
+
+/** Whether `ref` is an end of an open subpath of `model`. */
+const isEnd = (model: readonly ModelSubpath[], ref: PathAnchorRef): boolean =>
+  inRange(model, ref) && endsOf(model[ref.subpath]!).some((end) => end === ref.anchor);
+
+/**
+ * What `joinPathEnds` makes of the two different ends `a` and `b` of `node` (V177-K1), as refs of
+ * the joined path: their one merged anchor, or the two anchors of the line between them; null when
+ * one of them is no end.
+ */
+export function jointAnchors(
+  node: PathNodeV8,
+  a: PathAnchorRef,
+  b: PathAnchorRef,
+): PathAnchorRef[] | null {
+  const model = readAnchorModel(node.path);
+  if (!isEnd(model, a) || !isEnd(model, b)) return null;
+  const { width, height } = node.frame;
+  const [s, t] = a.subpath < b.subpath ? [a, b] : [b, a];
+  const { subpath } = s;
+  const end = (ref: PathAnchorRef) => ({ subpath: model[ref.subpath]!, anchor: ref.anchor });
+  const [one, two] = facing(end(s), end(t));
+  const last = one.anchors.length - 1;
+  const merged = atOnePlace(one.anchors[last]!, two.anchors[0]!, width, height);
+  if (a.subpath !== b.subpath) {
+    return [{ subpath, anchor: last }, ...(merged ? [] : [{ subpath, anchor: last + 1 }])];
+  }
+  return [{ subpath, anchor: 0 }, ...(merged ? [] : [{ subpath, anchor: last }])];
 }
 
 /**
@@ -954,10 +1009,8 @@ export function joinPathEnds(
   const target = pathTarget(document, id, context);
   if ('ok' in target) return target;
   const { node, model } = target;
-  const isEnd = (ref: PathAnchorRef) =>
-    inRange(model, ref) && endsOf(model[ref.subpath]!).some((end) => end === ref.anchor);
-  if (!isEnd(a)) return fail('editor.invalid-path-ref', '/a');
-  if (!isEnd(b)) return fail('editor.invalid-path-ref', '/b');
+  if (!isEnd(model, a)) return fail('editor.invalid-path-ref', '/a');
+  if (!isEnd(model, b)) return fail('editor.invalid-path-ref', '/b');
   const { width, height } = node.frame;
   if (a.subpath === b.subpath) {
     const subpath = model[a.subpath]!;

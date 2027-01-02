@@ -58,6 +58,9 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'cut',
   'paste',
   'togglePathClosed',
+  // V-177 contract, section 5; `cutPath` is unbound by default.
+  'joinPaths',
+  'cutPath',
   // E41 contract, section 6: `boolean { op }`.
   'boolean',
   // V-129 contract, V129-L4.
@@ -152,6 +155,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Mod+E', action: 'flatten' },
   // V-75 contract, V75-K1 (Figma); `simplify` has no default chord.
   { chord: 'Mod+Alt+O', action: 'outlineStroke' },
+  // V-177 contract, V177-K1 (Figma).
+  { chord: 'Mod+J', action: 'joinPaths' },
   { chord: 'Shift+A', action: 'addAutoLayout' },
   { chord: 'Shift+Alt+A', action: 'removeAutoLayout' },
   { chord: 'Mod+D', action: 'duplicate' },

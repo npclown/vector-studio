@@ -131,6 +131,8 @@ const GROUPS: readonly (readonly [title: MessageKey, entries: readonly Entry[]])
       ['menu.outlineStroke', 'outlineStroke'],
       ['menu.simplify', 'simplify'],
       ['action.toggle-closed', 'togglePathClosed'],
+      ['menu.joinPaths', 'joinPaths'],
+      ['menu.cutPath', 'cutPath'],
     ],
   ],
   [

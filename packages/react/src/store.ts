@@ -120,6 +120,7 @@ export function createSelectorStore<T>(
 export const STRUCTURAL_QUERIES: ReadonlySet<Query['type']> = new Set<Query['type']>([
   'handles',
   'pathOverlay',
+  'pathCommands',
   'imageCropOverlay',
   'gradientOverlay',
   'cornerHandles',
