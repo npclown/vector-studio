@@ -269,3 +269,50 @@ test('a focused instance layer does not take the Escape of the box', async ({ pa
   await expect(dialog(page)).toBeHidden();
   await expect(canvas(page)).toBeFocused();
 });
+
+test('the path commands follow the selected points, and the search cuts a bent path (V-177)', async ({
+  page,
+}, info) => {
+  await openStudio(page);
+  const path = await ok(page, {
+    type: 'createPath',
+    verbs: ['move', 'line', 'line'],
+    points: [100, 300, 300, 100, 500, 300],
+    stroke: { color: RED, width: 4, cap: 'butt', join: 'miter', miterLimit: 4, dash: null },
+  });
+  await ok(page, { type: 'enterPathEdit', id: path });
+  const verbs = async () =>
+    ((await node(page, path)) as unknown as { path: { verbs: string[] } }).path.verbs.join(' ');
+  const { x, y } = (await canvas(page).boundingBox())!;
+  // Ctrl (Command on a Mac) bends the segment that a plain drag would move.
+  await page.keyboard.down('ControlOrMeta');
+  await page.mouse.move(x + 200, y + 200);
+  await page.mouse.down();
+  await page.mouse.move(x + 170, y + 160, { steps: 4 });
+  await page.mouse.move(x + 140, y + 120, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('ControlOrMeta');
+  expect(await verbs()).toBe('move cubic line');
+  expect((await snapshot(page)).undoDepth).toBe(2);
+  // An end cannot be cut, and one point not joined.
+  const pick = (...anchors: { subpath: number; anchor: number }[]) =>
+    ok(page, { type: 'setPathSelection', anchors });
+  await pick({ subpath: 0, anchor: 0 });
+  await openByKey(page);
+  await page.keyboard.type('path');
+  await expect(row(page, 'cutPath')).toHaveAttribute('aria-disabled', 'true');
+  await expect(row(page, 'joinPaths')).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(x + 300, y + 100);
+  await openByKey(page);
+  await page.keyboard.type('cut path');
+  await expect(row(page, 'cutPath')).toHaveAttribute('aria-selected', 'true');
+  await page.screenshot({ path: info.outputPath('v177-bent-and-cut.png') });
+  await page.keyboard.press('Enter');
+  expect(await verbs()).toBe('move cubic move line');
+  // The two ends of the cut join again by the key.
+  await pick({ subpath: 0, anchor: 1 }, { subpath: 1, anchor: 0 });
+  await page.keyboard.press('ControlOrMeta+j');
+  expect(await verbs()).toBe('move cubic line');
+  expect((await snapshot(page)).undoDepth).toBe(4);
+});

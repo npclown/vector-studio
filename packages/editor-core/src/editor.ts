@@ -84,6 +84,7 @@ import { distanceOverlay, distanceTarget } from './distances.js';
 import { isFittingFrame } from './fit-command.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
 import { createCounterIdSource } from './ids.js';
+import { canJoinPaths } from './join-command.js';
 import {
   allAnchors,
   canonicalRefs,
@@ -91,7 +92,7 @@ import {
   pathEditOverlay,
   sameStructure,
 } from './path-edit.js';
-import { badRef, readAnchorModel, refListShape } from './paths.js';
+import { arrivingEnds, badRef, jointAnchors, readAnchorModel, refListShape } from './paths.js';
 import {
   DEFAULT_KEYMAP,
   effectiveKeymap,
@@ -194,6 +195,7 @@ import type {
   PathAnchorRef,
   GradientEditState,
   ImageCropState,
+  PathCommands,
   PathEditState,
   Platform,
   Query,
@@ -668,6 +670,8 @@ const LAYER_ACTIONS: ReadonlySet<string> = new Set([
   'swapFillStroke',
   // V129-L4.
   'flatten',
+  // V177-K1; path edit mode has a meaning of its own for it.
+  'joinPaths',
   // V145-K1.
   'createComponent',
   // V151-K1.
@@ -694,6 +698,9 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'swapFillStroke',
   // V129-L4.
   'flatten',
+  // V177-K3.
+  'joinPaths',
+  'cutPath',
   'showShortcuts',
   // V98-E1.
   'showCommands',
@@ -2480,6 +2487,8 @@ class EditorCore implements Editor {
           return this.pathEdit;
         case 'pathOverlay':
           return this.pathEdit === null ? null : pathEditOverlay(this.document, this.pathEdit);
+        case 'pathCommands':
+          return deepFreeze(this.pathCommands());
         case 'gradientEdit':
           return this.gradientEdit;
         case 'gradientOverlay': {
@@ -3099,6 +3108,11 @@ class EditorCore implements Editor {
         const ids = selection.filter((id) => this.document.nodes[id]?.type === 'boolean');
         return ids.length === 0 ? nothing : this.run({ type: 'flattenNodes', ids });
       }
+      case 'joinPaths':
+        // V177-K1: a refusal leaves everything as it is.
+        return selection.length === 2
+          ? this.run({ type: 'joinPaths', ids: [selection[0]!, selection[1]!] })
+          : nothing;
       // V75-K1: one screen pixel at the current zoom is the strength of Simplify.
       case 'outlineStroke':
         return selection.length === 0
@@ -3271,6 +3285,7 @@ class EditorCore implements Editor {
         return this.run({ type: 'pasteStyle' });
       // Outside path edit mode (M3 contract, section 4).
       case 'togglePathClosed':
+      case 'cutPath':
         return nothing;
       default: {
         const command = { type: 'runCommand', id: binding.action! } as const;
@@ -3380,6 +3395,8 @@ class EditorCore implements Editor {
    * for an action that keeps its M2 meaning. `nudge` moves the anchor selection, `selectAll`
    * selects every anchor, `enterScope` and `exitScope` end edit mode with the path still
    * selected, and `togglePathClosed` closes or opens the subpath of the anchor selection.
+   * `cutPath` cuts at the anchor selection and `joinPaths` joins its two ends (V-177 contract,
+   * section 5).
    * `delete` removes the anchor selection, or deletes the node when no subpath would remain.
    * With an empty anchor selection `delete`, `nudge` and `togglePathClosed` are consumed no-ops.
    */
@@ -3395,6 +3412,23 @@ class EditorCore implements Editor {
       }
       case 'togglePathClosed':
         return this.togglePathClosed(edit);
+      case 'cutPath': {
+        // V177-K2.
+        const ends = this.pathCuts(edit);
+        if (ends.length === 0) return nothing;
+        const result = this.run({ type: 'cutPathAnchors', id: edit.id, anchors: edit.anchors });
+        if (result.ok) this.run({ type: 'setPathSelection', anchors: ends });
+        return result;
+      }
+      case 'joinPaths': {
+        // V177-K1.
+        const joint = this.pathJoint(edit);
+        if (joint === null) return nothing;
+        const [a, b] = edit.anchors as readonly [PathAnchorRef, PathAnchorRef];
+        const result = this.run({ type: 'joinPathEnds', id: edit.id, a, b });
+        if (result.ok) this.run({ type: 'setPathSelection', anchors: joint });
+        return result;
+      }
       case 'nudge': {
         if (edit.anchors.length === 0) return nothing;
         const { dx, dy } = binding.args as { dx: number; dy: number };
@@ -3411,6 +3445,33 @@ class EditorCore implements Editor {
       default:
         return null;
     }
+  }
+
+  /** The anchors that `cutPath` selects in path edit mode (V177-K2); none when it cuts nothing. */
+  private pathCuts({ id, anchors }: PathEditState): PathAnchorRef[] {
+    return arrivingEnds(editablePath(this.document, this.activePage, id)!.path, anchors);
+  }
+
+  /**
+   * The anchors that `joinPaths` selects in path edit mode (V177-K1); null unless exactly two ends
+   * of open subpaths are selected.
+   */
+  private pathJoint({ id, anchors }: PathEditState): PathAnchorRef[] | null {
+    const [a, b] = anchors;
+    if (a === undefined || b === undefined || anchors.length > 2) return null;
+    return jointAnchors(editablePath(this.document, this.activePage, id)!, a, b);
+  }
+
+  /** The `pathCommands` query (V177-K4). */
+  private pathCommands(): PathCommands {
+    const { pathEdit: edit, selection } = this;
+    if (edit !== null) {
+      return { cut: this.pathCuts(edit).length > 0, join: this.pathJoint(edit) !== null };
+    }
+    return {
+      cut: false,
+      join: selection.length === 2 && canJoinPaths(this.document, selection, this.activePage),
+    };
   }
 
   /**
