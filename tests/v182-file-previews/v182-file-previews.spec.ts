@@ -184,7 +184,8 @@ test('V182-A6: a file without a picture has the page symbol, and a picture once 
         }),
       PREVIEWS,
     );
-  expect(await stored()).toBe(1);
+  // The picture of the file just left is painted in a task of its own, a moment after the switch.
+  await expect.poll(stored).toBe(1);
   await expect.poll(stored, { timeout: 15_000 }).toBe(2);
 });
 
