@@ -242,6 +242,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'menu.path': '패스',
   'menu.outlineStroke': '윤곽선을 패스로 바꾸기',
   'menu.joinPaths': '패스 연결',
+  'menu.joinPoints': '끝점 연결',
   'menu.cutPath': '점에서 패스 자르기',
   'menu.simplify': '패스 단순화',
   'menu.union': '합치기',

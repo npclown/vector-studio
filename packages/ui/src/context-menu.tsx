@@ -614,9 +614,9 @@ export function refusalText(
 
 /**
  * The canvas context menu (V-25 slice 10), at `at` in its offset parent and kept inside it.
- * With a selection: copy, cut, paste here, duplicate, delete; bring to front, forward, send
- * backward, to back; group, ungroup, use as mask; hide or show; create symbol, instance, detach;
- * zoom to selection. On empty canvas: paste here, select all, zoom to fit, zoom to 100%. Each
+ * With a selection: copy, cut, paste here, duplicate, delete (in path edit mode delete, cut and
+ * join points, V-177); bring to front, forward, send backward, to back; group, ungroup, use as
+ * mask; hide or show; create symbol, instance, detach; zoom to selection. On empty canvas: paste here, select all, zoom to fit, zoom to 100%. Each
  * item shows its shortcut from the `keymap` query (copy, cut and paste the browser's chords)
  * and is disabled when it would do nothing. It follows the menu pattern: the first enabled item
  * takes focus, ArrowUp, ArrowDown, Home and End move between enabled items, Escape, Tab, a pick
@@ -634,7 +634,15 @@ export function CanvasContextMenu({ at, onClose }: CanvasContextMenuProps) {
   const messages = useMessageTable();
   const [result, setResult] = useState<CommandResult | null>(null);
   const refusal = refusalText(result, messages);
-  const groups = at === null ? [] : contextMenuItems({ snapshot, point: at.point }, messages);
+  // V177-K4: the path commands are read only while the menu is open; the snapshot above renders
+  // this again on every change they depend on.
+  const groups =
+    at === null
+      ? []
+      : contextMenuItems(
+          { snapshot, point: at.point, pathCommands: editor.query({ type: 'pathCommands' }) },
+          messages,
+        );
   // A new opening clears the last refusal.
   useEffect(() => {
     if (at !== null) setResult(null);

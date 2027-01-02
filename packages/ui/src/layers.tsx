@@ -2,6 +2,7 @@ import {
   useActivePage,
   useEditor,
   useEditorCommands,
+  useEditorQuery,
   useEditorSelector,
   usePages,
   useSelection,
@@ -519,6 +520,8 @@ const LayerRowItem = memo(function LayerRowItem({
   );
 });
 
+const PATH_COMMANDS = { type: 'pathCommands' } as const;
+
 /** Where the row menu is open: CSS px in the window, and the row it was opened on. */
 type RowMenuAt = Readonly<{ left: number; top: number; id: string }>;
 
@@ -553,6 +556,7 @@ function LayerRowMenu({
       onRename(id);
     },
     messages,
+    useEditorQuery(PATH_COMMANDS),
   );
   // Stable while the menu is open: the view listens for outside presses with it.
   const latest = useRef({ onClose, onDone });
