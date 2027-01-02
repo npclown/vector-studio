@@ -82,6 +82,23 @@ The highest was 1.75 before, in the suite, where the test only logs, and 1.46 no
 
 No run alone was over 1.5 here, so that the warm-up is the cause on the main PC is inferred, not seen; its highest old value there was 1.60.
 
+## Acceptance of the change, 2027-01-02
+
+The tests of commit 2220eba0. Cloud: container with 4 cores. Windows CI: [six jobs](https://github.com/npclown/vector-studio/actions/runs/53283476075) of a temporary workflow. Main PC: Ryzen 7 3700X, reported by the PC session at b19ca7fd (the same test files), fresh clone and build, no suite or browser beside it.
+
+| Check | V168-A05, bound 0.5 | V169-A09, bound 1.5 |
+| --- | --- | --- |
+| Cloud alone, ten runs | 0.336 to 0.362, pass | 1.11 to 1.23, pass |
+| Cloud, whole unit suite, once (14,542 passed, 23 skipped) | 0.326, pass | 1.12, logged only |
+| Cloud beside 8 busy, allocating processes, five runs | 0.279 to 0.337, pass | not asked |
+| The old test beside the same load, in turn with it | 0.260 to 0.419, pass | not asked |
+| Work doubled (not committed), three runs | 0.628, 0.643, 0.654, all fail | 2.23, 2.24, 2.30, all fail |
+| Windows CI alone, 18 runs | 0.309 to 0.370, pass (at most 0.45 asked) | 1.12 to 1.21, middle 1.18, pass (at most 1.4 and 1.25 asked) |
+| Windows CI, whole unit suite, six runs (14,542 passed each) | 0.302 to 0.397, pass | 1.05 to 1.26, logged only |
+| Main PC, eight runs, `V169_COST=1` | not asked | 1.13, 1.09, 1.22, 1.23, 1.13, 1.14, 1.11, 1.22, pass |
+
+The old test did not fail beside the load here; it did once in four loaded runs of the contract review (0.575). Its spread was wider than that of the new one.
+
 ## Seen on the way
 
 V170-A02 "has no short, reversed or noise piece over 20,000 boxes" stopped once at vitest's default limit of 5 s (main 1705fcfd). It is not in this item's scope and is unchanged.
