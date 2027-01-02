@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { pageGapAt } from './page-drag.js';
+import { clearPageSelection } from './page-selection.js';
 import { primaryHeld, swallowClick, swallowRelease } from './use-layer-drag.js';
 
 // V-97 contract, V97-D1 to D3: the pointer half of dragging a page's button along the page list, and
@@ -85,6 +86,7 @@ export function usePageDrag(list: List): Readonly<{
     if (press.pointerType !== 'mouse' || press.button !== 0) return;
     if (press.shiftKey || press.ctrlKey || press.metaKey || press.altKey) return;
     stop.current?.();
+    clearPageSelection(press.currentTarget);
 
     const { pointerId, clientX: startX, clientY: startY } = press;
     let x = startX;

@@ -119,6 +119,25 @@ test('V144-A2: a paste while saved work is being opened does not stop it', async
   await expect.poll(async () => (await read(page)).layers).toBe(2);
 });
 
+// V-181 contract (docs/plans/viz-v181-page-selection-rows-contract.md), K3.
+test('V181-A5: Ctrl+A gives the canvas no focus while saved work is being opened', async ({
+  page,
+}) => {
+  await storeOne(page);
+  await holdStorage(page);
+  await page.reload();
+  await expectPersist(page, 'restoring');
+  await expect(canvas(page)).toBeVisible();
+  const button = page.getByTestId('shortcuts');
+  await button.focus();
+  await page.keyboard.press('Control+a');
+  await expect(button).toBeFocused();
+  await release(page);
+  await expectPersist(page, 'restored');
+  await page.keyboard.press('Control+a');
+  await expect(canvas(page)).toBeFocused();
+});
+
 test('V144-A2: the canvas has focus after a stored file that cannot be opened', async ({
   page,
 }) => {

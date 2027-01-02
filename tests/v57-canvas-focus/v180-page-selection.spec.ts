@@ -60,14 +60,18 @@ async function drag(page: Page, from: readonly [number, number], to: readonly [n
   await page.mouse.up();
 }
 
+/** What the browser's own Ctrl+A selects, which V-181 gave to the layers outside the canvas. */
+const selectPage = (page: Page) =>
+  page.evaluate(() => getSelection()!.selectAllChildren(document.body));
+
 const selectAllFrom: Record<string, (page: Page) => Promise<void>> = {
-  'Ctrl+A on a checkbox of the panel': async (page) => {
+  'the page is selected from a checkbox of the panel': async (page) => {
     await page.locator('.vs-right input[type="checkbox"]:enabled').first().focus();
-    await page.keyboard.press('Control+a');
+    await selectPage(page);
   },
-  'Ctrl+A with the focus nowhere': async (page) => {
+  'the page is selected with the focus nowhere': async (page) => {
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await page.keyboard.press('Control+a');
+    await selectPage(page);
   },
   'a text selection drawn from the left panel over the canvas': async (page) => {
     const heading = (await page.locator('.vs-pages h2').boundingBox())!;
@@ -117,7 +121,7 @@ test('V44-A7 a text edited on the canvas keeps its own selection', async ({ page
   await run(page, { type: 'enterTextEdit', id: id! });
   // From a control that keeps text edit mode, the page's text is selected.
   await page.getByTestId('text-bold').focus();
-  await page.keyboard.press('Control+a');
+  await selectPage(page);
   expect(await holdsCanvas(page)).toBe(true);
   // A drag over the whole text selects it, and typing replaces it.
   await drag(page, [301, 320], [460, 320]);
