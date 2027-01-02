@@ -4,6 +4,7 @@ import type {
   CopyAsFormat,
   EditorSnapshot,
   JsonValue,
+  PathCommands,
 } from '@vector-studio/react';
 import { flattenAction } from './boolean-model.js';
 import { clipboardChord } from './context-menu-model.js';
@@ -147,7 +148,9 @@ const LAST_SELECTION = NAMED_ACTIONS.filter(
 
 const CLIPBOARD_KEYS: Readonly<Record<string, string>> = { copy: 'C', cut: 'X', paste: 'V' };
 
-function disabled(input: CommandSearchInput, action: string): boolean {
+const NO_PATH_COMMANDS: PathCommands = { cut: false, join: false };
+
+function disabled(input: CommandSearchInput, action: string, path: PathCommands): boolean {
   if (NEEDS_SELECTION.has(action) && input.selection.length === 0) return true;
   if (REFUSES_SECTIONS.has(action) && holdsSection(input)) return true;
   switch (action) {
@@ -157,6 +160,11 @@ function disabled(input: CommandSearchInput, action: string): boolean {
       return input.history.redoDepth === 0;
     case 'togglePathClosed':
       return input.pathEdit === null;
+    // V177-K4.
+    case 'cutPath':
+      return !path.cut;
+    case 'joinPaths':
+      return !path.join;
     case 'pasteStyle':
       return !input.hasCopiedStyle;
     case 'flatten':
@@ -210,7 +218,8 @@ const slug = (action: string, args: Args = {}) =>
  * its names, then snapping, the component commands, the host's commands (V106-U1) and the keymap's
  * bindings without a name. `placeImage` false leaves Place image without its chord, and
  * `copyAsPng` false Copy as PNG (V-104); "Copy as SVG" and "Copy as CSS" are listed after it. `starTool` false leaves
- * the Star tool out, for an editor without it (V-110).
+ * the Star tool out, for an editor without it (V-110). `path` is the `pathCommands` query's value
+ * (V177-K4); without it the two path commands are greyed.
  */
 export function commandEntries(
   input: CommandSearchInput,
@@ -219,6 +228,7 @@ export function commandEntries(
   host: readonly HostCommand[] = [],
   starTool = true,
   messages: Messages = EN_MESSAGES,
+  path: PathCommands = NO_PATH_COMMANDS,
 ): CommandEntry[] {
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
@@ -282,7 +292,7 @@ export function commandEntries(
         key === undefined
           ? exactShortcut(input, action, args)
           : clipboardChord(keymap, action, key),
-      disabled: disabled(input, action),
+      disabled: disabled(input, action, path),
       run: (execute) =>
         execute({ type: 'runAction', action, ...(args === undefined ? {} : { args }) }),
     });
@@ -326,7 +336,7 @@ export function commandEntries(
     id: 'goToMainComponent',
     ...named('menu.goToMain', 'shortcuts.components'),
     shortcut: exactShortcut(input, 'goToMainComponent'),
-    disabled: disabled(input, 'goToMainComponent'),
+    disabled: disabled(input, 'goToMainComponent', path),
     run: (execute) => execute({ type: 'runAction', action: 'goToMainComponent' }),
   });
   for (const command of host) {

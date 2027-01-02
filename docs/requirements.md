@@ -52,6 +52,7 @@ Images are supported as an image fill paint since 2026-11-12 (requested by the u
 - Anchor and control-handle editing, with pen and handle lines that show on any colour (since 2026-12-24; [V-74 contract](plans/viz-v74-pen-path-lines-contract.md)) and an outline of the edited path ([V-79 contract](plans/viz-v79-path-edit-outline-contract.md))
 - Open and closed subpaths
 - Node insertion and removal
+- Bending a segment by dragging it with Ctrl (Command on a Mac) held, cutting a path at its selected anchors, and joining two open ends with Ctrl+J, inside one path or between two path layers, which become one layer (since 2027-01-02; the cut is in the command search, and in the menus later; [V-177 contract](plans/viz-v177-path-bend-cut-join-contract.md))
 - Butt, round, and square caps
 - Miter, round, and bevel joins
 
@@ -189,6 +190,7 @@ All persistent changes occur through commands and transactions. Continuous point
 - The studio can start a new, blank document (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
 - The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, a delete can be undone until the list closes, a saved file carries the document's name ([V-76](plans/viz-v76-file-names-contract.md)), and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
 - The studio keeps named versions of a file in the browser: "Version history" adds the present state under a name, lists the versions and goes back to one, and what was on the canvas before is kept as a version first; a version also opens as a new file or is saved to disk (since 2026-12-29, picked from the comparison with Figma under the user's request for new work; [V-158 contract](plans/viz-v158-named-versions-contract.md))
+- The studio stores each image of a file once in the browser, apart from the file's document, so that a save after an edit does not write the images again; saved files and named versions stay whole, and `?images=inline` stores a file whole again for an earlier build (since 2027-01-02, picked by the coordinator under the user's request for new work; [V-179 contract](plans/viz-v179-stored-images-contract.md))
 - The studio reopens a file at its last canvas position and zoom (since 2026-12-24, [V-66](plans/viz-v66-stored-files-contract.md))
 - Do not restore transient selection, hover, or panel state initially
 

@@ -162,6 +162,7 @@ export function browser() {
       session?: ReturnType<typeof storage>;
       estimate?: Estimate;
       pressed?: () => boolean;
+      splitImages?: boolean;
       editor?: Editor;
     } = {},
   ) => {
@@ -182,6 +183,7 @@ export function browser() {
       newId: () => `v${(versions += 1)}`,
       estimate: options.estimate ?? (() => Promise.resolve({})),
       ...(options.pressed === undefined ? {} : { pressed: options.pressed }),
+      ...(options.splitImages === undefined ? {} : { splitImages: options.splitImages }),
     });
     open.push(files);
     await files.ready;

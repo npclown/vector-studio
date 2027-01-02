@@ -165,7 +165,7 @@ test('V121-A7: "Open file" with a newer file changes nothing', async ({ page }, 
       'later-schema',
       JSON.stringify({ ...value, document: { ...value.document, schemaVersion: 9 } }),
     ],
-    ['later-envelope', JSON.stringify({ ...value, envelopeVersion: 2 })],
+    ['later-envelope', JSON.stringify({ ...value, envelopeVersion: 3 })],
   ] as const) {
     await page.getByTestId('open-file').setInputFiles({
       name: `${name}.vstudio.json`,

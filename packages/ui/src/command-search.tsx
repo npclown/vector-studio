@@ -40,6 +40,7 @@ const NO_COMMANDS: readonly HostCommand[] = [];
 
 const whole = (snapshot: EditorSnapshot) => snapshot;
 const EXTENSIONS = { type: 'extensions' } as const;
+const PATH_COMMANDS = { type: 'pathCommands' } as const;
 
 /**
  * V-98 contract, V98-U4: a field that finds an editor command by name and runs it. The field keeps
@@ -55,12 +56,21 @@ export function CommandSearch({
   const editor = useEditor();
   const snapshot = useEditorSelector(whole);
   const starTool = hasStarTool(useEditorQuery(EXTENSIONS));
+  const pathCommands = useEditorQuery(PATH_COMMANDS);
   const messages = useMessageTable();
   const [query, setQuery] = useState('');
   const entries = useMemo(
     () =>
-      commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool, messages),
-    [snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool, messages],
+      commandEntries(
+        snapshot,
+        placeImageShortcut,
+        copyAsPngShortcut,
+        commands,
+        starTool,
+        messages,
+        pathCommands,
+      ),
+    [snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool, messages, pathCommands],
   );
   const matches = useMemo(() => searchCommands(entries, query), [entries, query]);
   const [picked, setPicked] = useState<number | null>(null);

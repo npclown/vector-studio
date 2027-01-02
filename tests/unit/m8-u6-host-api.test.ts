@@ -165,6 +165,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'BooleanState',
     // V-131 (arc handles) adds the result of the `arcHandles` query.
     'ArcHandles',
+    // V-177 (bend, cut and join) adds the result of the `pathCommands` query.
+    'PathCommands',
     // V-107 (corner radius handles) adds the result of the `cornerHandles` query.
     'CornerHandles',
     // V-148 (gap and padding handles) adds the result of the `spacingHandles` query and its parts.

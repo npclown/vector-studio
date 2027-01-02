@@ -1,0 +1,32 @@
+import { createRequire } from 'node:module';
+const require = createRequire('/home/user/vector-studio/package.json');
+const { chromium } = require('@playwright/test');
+import fs from 'node:fs'; import { execSync } from 'node:child_process';
+const dir = fs.mkdtempSync('/tmp/scratch/prof-'); const O='http://127.0.0.1:4291';
+const U=O+'/?test=1&layout=studio&persist=1';
+const shader=['--enable-unsafe-webgpu','--use-vulkan=swiftshader','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-features=Vulkan'];
+const launch=(args=[])=>chromium.launchPersistentContext(dir,{headless:true,viewport:{width:1280,height:900},executablePath:'/opt/pw-browsers/chromium',args});
+const st=(p,s)=>p.locator(`[data-testid="studio-persist"][data-persist="${s}"]`).waitFor();
+const flush=p=>p.evaluate(()=>__p5Host.persistence.flush());
+const dump=p=>p.evaluate(()=>new Promise(r=>{const o=indexedDB.open('vector-studio-next-host');o.onsuccess=()=>{const s=o.result.transaction('envelopes').objectStore('envelopes');const k=s.getAllKeys(),t=s.get('default');t.onsuccess=()=>{o.result.close();const e=JSON.parse(t.result);r({v:e.envelopeVersion,listed:e.images?.length??0,keys:k.result.filter(Array.isArray).length,nodes:Object.keys(e.document.nodes).length,chars:t.result.length});};};}));
+const rect=(p,x)=>p.evaluate(x=>{const r=__p5Host.editor.execute({type:'createRectangle',frame:{x,y:300,width:30,height:30}});if(!r.ok)throw Error(r.code)},x);
+let c=await launch(shader); let p=c.pages()[0]; await p.goto(U); await st(p,'empty');
+await p.evaluate(async()=>{for(let i=0;i<6;i++){const cv=Object.assign(document.createElement('canvas'),{width:1000,height:700});const x=cv.getContext('2d');const g=x.createLinearGradient(0,0,1000,700);g.addColorStop(0,`hsl(${i*60} 90% 50%)`);g.addColorStop(1,'white');x.fillStyle=g;x.fillRect(0,0,1000,700);
+ const d=x.getImageData(0,0,1000,350);for(let a=0;a<d.data.length;a++)if(a%4<3)d.data[a]^=Math.random()*64;x.putImageData(d,0,0);
+ const data=cv.toDataURL('image/png').split(',')[1];const b=Uint8Array.from(atob(data),c=>c.charCodeAt(0));const key=[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(v=>v.toString(16).padStart(2,'0')).join('');
+ const r=__p5Host.editor.execute({type:'insertImages',assets:[{key,mimeType:'image/png',width:1000,height:700,data}],at:{x:100+(i%3)*220,y:100+Math.floor(i/3)*160}});if(!r.ok)throw Error(r.code);
+ const s=__p5Host.editor.execute({type:'setFrames',entries:[{id:r.ids[0],frame:{x:60+(i%3)*220,y:60+Math.floor(i/3)*160,width:200,height:140}}]});if(!s.ok)console.log(s.code);}
+ __p5Host.editor.execute({type:'setSelection',ids:[]});});
+await flush(p); console.log('first',await dump(p)); await p.reload(); await st(p,'restored'); await p.waitForTimeout(5000); await p.screenshot({path:'/tmp/scratch/reopened.png'}); await c.close();
+const tally={};
+for(let i=0;i<14;i++){
+ c=await launch(); p=c.pages()[0]; await p.goto(U+'&images=inline'); await p.waitForFunction(()=>['saved','restored'].includes(document.querySelector('[data-testid="studio-persist"]')?.dataset.persist)); const before=await dump(p);
+ if(before.v!==1||before.keys!==0) throw Error('not whole '+JSON.stringify(before)); await c.close();
+ c=await launch(); p=c.pages()[0]; await p.goto(U); await st(p,'restored');
+ await rect(p,i*3); const pend=flush(p).catch(()=>{}); await new Promise(r=>setTimeout(r,i*6)); 
+ execSync(`pkill -9 -f "[s]cratch/${dir.split("/").pop()}" || true`); await c.close().catch(()=>{}); await pend; await new Promise(r=>setTimeout(r,300));
+ c=await launch(); p=c.pages()[0]; await p.goto(O+'/m1-containers.json'); const a=await dump(p);
+ const kind=a.v===1&&a.keys===0&&a.nodes===before.nodes?'old whole':a.v===2&&a.listed===6&&a.keys===6&&a.nodes===before.nodes+1?'new split':'TORN '+JSON.stringify(a); tally[kind]=(tally[kind]??0)+1;
+ await p.goto(U); await st(p,'restored'); const n=await p.evaluate(()=>Object.keys(__p5Host.editor.getSnapshot().document.images).length); if(n!==6)throw Error('lost '+n); await c.close();
+}
+console.log(tally, 'each opened with 6 pictures'); fs.rmSync(dir,{recursive:true,force:true});

@@ -609,6 +609,29 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[ids.a]).toMatchObject({ type: 'rectangle' });
 
+  // V-177: two open paths become one layer, the lower one; then undo all three steps.
+  const lines = await page.evaluate(() =>
+    [300, 360].map((x) => {
+      const result = window.__p5Host!.editor.execute({
+        type: 'createPath',
+        verbs: ['move', 'line'],
+        points: [x, 300, x + 40, 320],
+      });
+      if (!result.ok) throw new Error(result.code);
+      return result.ids[0]!;
+    }),
+  );
+  await select(lines);
+  await step('Mod+J');
+  expect((await snapshotOf(page)).selection).toEqual([lines[0]]);
+  expect((await readDocument(page)).nodes[lines[0]!]).toMatchObject({
+    type: 'path',
+    path: { verbs: ['move', 'line', 'line', 'line'] },
+  });
+  expect((await readDocument(page)).nodes[lines[1]!]).toBeUndefined();
+  for (let undone = 0; undone < 3; undone += 1) await press(page, 'Mod+Z');
+  expect((await readDocument(page)).nodes[lines[0]!]).toBeUndefined();
+
   // V-31: lock and hide toggle the selection, each in one step, and keep it.
   await click(page, await screen(AT.a));
   expect((await snapshotOf(page)).selection).toEqual([ids.a]);
