@@ -18,6 +18,7 @@ import {
   type StoredFile,
   type StoredFiles,
 } from './v66-stored-files';
+import type { FilePreview } from './v182-file-previews';
 import { useStudioWords } from './v162-locale';
 import { isLanguage } from './v162-preferences';
 
@@ -205,6 +206,37 @@ export function RenameField({
   );
 }
 
+/** V182-L1, L2: the picture of a file, or the page symbol; decoration beside the file's name. */
+function PreviewBox({ preview }: { preview: FilePreview | undefined }) {
+  const image = preview?.image ?? null;
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (image === null) return;
+    const made = URL.createObjectURL(image);
+    setUrl(made);
+    return () => {
+      URL.revokeObjectURL(made);
+      setUrl(null);
+    };
+  }, [image]);
+  return (
+    <span
+      className="vs-file-preview"
+      data-preview={preview === undefined ? 'none' : image === null ? 'empty' : 'picture'}
+      aria-hidden
+      style={preview === undefined ? undefined : { background: preview.background }}
+    >
+      {preview === undefined ? (
+        <svg width="20" height="24" viewBox="0 0 20 24" fill="none" stroke="currentColor">
+          <path d="M2.5 1.5h10l5 5v16h-15zM12.5 1.5v5h5" strokeLinejoin="round" />
+        </svg>
+      ) : (
+        url !== null && <img src={url} alt="" draggable={false} />
+      )}
+    </span>
+  );
+}
+
 /** V66-H4: the current file's name, and the dialog that lists every stored file. */
 export function FileSection({
   files,
@@ -229,6 +261,16 @@ export function FileSection({
   const title = useId();
   const [list, setList] = useState<readonly StoredFile[]>([]);
   const [mode, setMode] = useState<RowMode | null>(null);
+  /** V-182: the stored pictures, and by file the ones made since the list opened. */
+  const [pictures, setPictures] = useState<ReadonlyMap<string, FilePreview>>(new Map());
+  const [made, setMade] = useState<ReadonlyMap<string, FilePreview>>(new Map());
+  useEffect(
+    () =>
+      files.previews.subscribe(({ key, preview }) =>
+        setMade((before) => new Map(before).set(key, preview)),
+      ),
+    [files],
+  );
   const [message, setMessage] = useState('');
   /** V76-H3: the last delete, which can be undone while the dialog stays open. */
   const [deleted, setDeleted] = useState<Deleted | null>(null);
@@ -257,8 +299,12 @@ export function FileSection({
     clearInstanceFocus(editor);
     setMessage('');
     setList([]);
+    setMade(new Map());
     dialog.current?.showModal();
     await refresh();
+    // V182-M2: neither waits for the other, and the rows for neither.
+    void files.previews.stored().then(setPictures);
+    void files.flush().then(files.previews.update);
   };
   const onClose = () => {
     closed.current += 1;
@@ -367,6 +413,10 @@ export function FileSection({
     setDeleted(null);
   };
 
+  const previewBox = ({ key }: StoredFile) => (
+    <PreviewBox preview={made.get(key) ?? pictures.get(key)} />
+  );
+
   return (
     <section className="vs-files">
       <h2 className="vs-heading">{t('files.heading')}</h2>
@@ -394,6 +444,7 @@ export function FileSection({
         <ul>
           {list.map((file) => (
             <li key={file.key} data-file={file.key} data-current={file.current}>
+              {mode?.key === file.key && previewBox(file)}
               {mode?.key === file.key && mode.kind === 'rename' ? (
                 <RenameField
                   label={t('files.name')}
@@ -431,6 +482,7 @@ export function FileSection({
                     aria-current={file.current ? 'true' : undefined}
                     onClick={() => void choose(file)}
                   >
+                    {previewBox(file)}
                     <span className="vs-file-name">{file.name}</span>
                     <span className="vs-muted">
                       {[
