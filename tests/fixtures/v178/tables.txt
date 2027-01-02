@@ -1,0 +1,591 @@
+{
+  "schemaVersion": 8,
+  "formatRevision": 15,
+  "id": "n1",
+  "colorStyles": [
+    {
+      "id": "n4",
+      "name": "Grey",
+      "paint": {
+        "r": 0.5,
+        "g": 0.5,
+        "b": 0.5,
+        "a": 1
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Brand/Red",
+      "paint": {
+        "r": 1,
+        "g": 0,
+        "b": 0,
+        "a": 1
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Brand/Blue",
+      "paint": {
+        "r": 0,
+        "g": 0,
+        "b": 1,
+        "a": 1
+      }
+    }
+  ],
+  "textStyles": [
+    {
+      "id": "n7",
+      "name": "Text/Body/Small",
+      "family": "Inter",
+      "size": 10,
+      "letterSpacing": 0,
+      "lineHeight": 1.2
+    },
+    {
+      "id": "n8",
+      "name": "Plain",
+      "family": "Inter",
+      "size": 12,
+      "letterSpacing": 0,
+      "lineHeight": 1.2
+    },
+    {
+      "id": "n6",
+      "name": "Text/Title",
+      "family": "Inter",
+      "size": 24,
+      "letterSpacing": 0,
+      "lineHeight": 1.2
+    }
+  ],
+  "effectStyles": [
+    {
+      "id": "n10",
+      "name": "/",
+      "effects": [
+        {
+          "kind": "layerBlur",
+          "visible": true,
+          "radius": 4
+        }
+      ]
+    },
+    {
+      "id": "n11",
+      "name": "Blur/Hard",
+      "effects": [
+        {
+          "kind": "layerBlur",
+          "visible": true,
+          "radius": 8
+        }
+      ]
+    },
+    {
+      "id": "n9",
+      "name": "Blur / Soft",
+      "effects": [
+        {
+          "kind": "layerBlur",
+          "visible": true,
+          "radius": 2
+        }
+      ]
+    }
+  ],
+  "gridStyles": [
+    {
+      "id": "n13",
+      "name": "Grid/Card",
+      "grids": [
+        {
+          "type": "grid",
+          "size": 20,
+          "color": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": "n14",
+      "name": "Loose/",
+      "grids": [
+        {
+          "type": "grid",
+          "size": 30,
+          "color": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": "n12",
+      "name": "Grid/Page",
+      "grids": [
+        {
+          "type": "grid",
+          "size": 10,
+          "color": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "modes": [
+      {
+        "id": "n15",
+        "name": "Mode 1"
+      },
+      {
+        "id": "n21",
+        "name": "Dark"
+      }
+    ],
+    "mode": "n15",
+    "items": [
+      {
+        "id": "n17",
+        "name": "Ink/Link",
+        "type": "color",
+        "values": {
+          "n15": {
+            "alias": "n16"
+          },
+          "n21": {
+            "alias": "n16"
+          }
+        }
+      },
+      {
+        "id": "n18",
+        "name": "Top",
+        "type": "color",
+        "values": {
+          "n15": {
+            "alias": "n17"
+          },
+          "n21": {
+            "alias": "n17"
+          }
+        }
+      },
+      {
+        "id": "n19",
+        "name": "Brand/size",
+        "type": "number",
+        "values": {
+          "n15": 0.5,
+          "n21": 0.5
+        }
+      },
+      {
+        "id": "n20",
+        "name": "Words/Hello",
+        "type": "string",
+        "values": {
+          "n15": "Hello",
+          "n21": "Hello"
+        }
+      },
+      {
+        "id": "n16",
+        "name": "Ink/Base",
+        "type": "color",
+        "values": {
+          "n15": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "n21": {
+            "r": 0,
+            "g": 0,
+            "b": 1,
+            "a": 1
+          }
+        }
+      }
+    ]
+  },
+  "pages": [
+    {
+      "id": "n2",
+      "name": "Page 1",
+      "children": [
+        "n22",
+        "n23",
+        "n25",
+        "n26",
+        "n28",
+        "n29"
+      ]
+    }
+  ],
+  "nodes": {
+    "n22": {
+      "id": "n22",
+      "name": "Rectangle",
+      "parent": "n2",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 40,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": [
+        {
+          "kind": "layerBlur",
+          "visible": true,
+          "radius": 2
+        }
+      ],
+      "bindings": {
+        "fill": {
+          "style": "n5"
+        },
+        "effectStyle": {
+          "style": "n9"
+        }
+      }
+    },
+    "n23": {
+      "id": "n23",
+      "name": "Frame",
+      "parent": "n2",
+      "frame": {
+        "x": 100,
+        "y": 0,
+        "width": 100,
+        "height": 100
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "frame",
+      "children": [
+        "n24"
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "layoutGrids": [
+        {
+          "type": "grid",
+          "size": 10,
+          "color": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true
+        }
+      ],
+      "blendMode": "passThrough",
+      "effects": [],
+      "variableMode": "n21",
+      "bindings": {
+        "gridStyle": {
+          "style": "n12"
+        }
+      }
+    },
+    "n24": {
+      "id": "n24",
+      "name": "Rectangle",
+      "parent": "n23",
+      "frame": {
+        "x": -90,
+        "y": 10,
+        "width": 40,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 0,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": [],
+      "bindings": {
+        "fill": {
+          "variable": "n18"
+        }
+      }
+    },
+    "n25": {
+      "id": "n25",
+      "name": "Rectangle",
+      "parent": "n2",
+      "frame": {
+        "x": 0,
+        "y": 100,
+        "width": 40,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 0.5,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": [],
+      "bindings": {
+        "fill": {
+          "variable": "n18"
+        },
+        "opacity": {
+          "variable": "n19"
+        }
+      }
+    },
+    "n26": {
+      "id": "n26",
+      "name": "Text",
+      "parent": "n2",
+      "frame": {
+        "x": 0,
+        "y": 200,
+        "width": 60,
+        "height": 28.799999999999997
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "Title",
+          "family": "Inter",
+          "size": 24,
+          "color": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "autoWidth",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1.2,
+      "blendMode": "normal",
+      "effects": [],
+      "bindings": {
+        "textStyle": {
+          "style": "n6"
+        }
+      }
+    },
+    "n27": {
+      "id": "n27",
+      "name": "Rectangle",
+      "parent": "n28",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 40,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": [],
+      "bindings": {
+        "fill": {
+          "variable": "n17"
+        }
+      }
+    },
+    "n28": {
+      "id": "n28",
+      "name": "Component",
+      "parent": "n2",
+      "frame": {
+        "x": 300,
+        "y": 0,
+        "width": 40,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "n27"
+      ],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "n29": {
+      "id": "n29",
+      "name": "Component",
+      "parent": "n2",
+      "frame": {
+        "x": 300,
+        "y": 100,
+        "width": 40,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "n28",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": [],
+      "variableMode": "n21"
+    }
+  }
+}

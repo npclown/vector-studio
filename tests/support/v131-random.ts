@@ -7,6 +7,7 @@ import { createFakeTextLayout } from './fake-text-layout.js';
 import { build, documentOf, instance, ok, symbol } from './v122-nested.js';
 import { bool, box, fill, shadow, stroke, valid } from './v129-documents.js';
 import { arc, shaped } from './v131-shapes.js';
+import { entriesOf, TABLES, type Table } from './v178-tables.js';
 import { makeAsset } from './v32-images.js';
 
 // Random sequences of every document command on a document full of recipe paths (V131-A07 of
@@ -206,6 +207,21 @@ function commands(
   const span = () => ({ start: 0, end: 1 });
   const grid = () => ({ type: 'grid', size: whole(1, 50), color: paint(), visible: true });
 
+  const idsIn = (table: Table) => entriesOf(document(), table).map((held) => held.id);
+  /** A table, after two entries were added to it. */
+  const filled = () => {
+    const table = pick(TABLES);
+    const create = {
+      colorStyles: { type: 'createColorStyle', paint: paint() },
+      textStyles: { type: 'createTextStyle', style: typography() },
+      effectStyles: { type: 'createEffectStyle', effects: [shadow()] },
+      gridStyles: { type: 'createGridStyle', grids: [grid()] },
+      variables: { type: 'createVariable', kind: 'number', value: next() },
+    }[table];
+    for (let at = 0; at < 2; at += 1) first({ ...create, name: name() });
+    return table;
+  };
+
   return {
     createRectangle: () => ({ frame: frame(), ...place() }),
     createEllipse: () => ({ frame: frame(), ...place() }),
@@ -316,7 +332,10 @@ function commands(
         ? ids()
         : pick([
             ['tri', 'ring'],
-            ['pie', 'round', 'rect'],
+            // In V174-A09 `rect` lies in a section, so the three have no parent in common.
+            node('rect')?.parent === node('pie')?.parent
+              ? ['pie', 'round', 'rect']
+              : ['pie', 'round'],
           ]),
       op: pick(['union', 'subtract', 'intersect', 'exclude']),
     }),
@@ -534,6 +553,15 @@ function commands(
     },
     setVariableMode: () => ({ id: mode() }),
     setNodeVariableMode: () => ({ ids: [id('frame')], mode: pick([mode(), null]) }),
+    reorderTable: () => {
+      const table = filled();
+      return { table, ids: [...idsIn(table)].reverse() };
+    },
+    renameTableEntries: () => {
+      const table = filled();
+      const names = idsIn(table).map((held) => ({ id: held, name: name() }));
+      return { table, names: names.slice(0, whole(1, 3)) };
+    },
     bindProperty: () => ({ ids: [recipe()], key: 'fill', ref: { style: entry('colorStyles') } }),
     addPage: () => ({ name: name() }),
     duplicatePage: () => ({ id: page() }),

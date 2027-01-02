@@ -618,6 +618,9 @@ const DOCUMENT_COMMANDS = new Set([
   'removeVariableMode',
   'setVariableMode',
   'setNodeVariableMode',
+  // V-178 contract, section 4.
+  'reorderTable',
+  'renameTableEntries',
   'bindProperty',
 ]);
 

@@ -106,6 +106,8 @@ export type TableCommand = Extract<
       | 'removeVariableMode'
       | 'setVariableMode'
       | 'setNodeVariableMode'
+      | 'reorderTable'
+      | 'renameTableEntries'
       | 'bindProperty';
   }
 >;
@@ -131,6 +133,8 @@ export const TABLE_COMMANDS: ReadonlySet<string> = new Set([
   'removeVariableMode',
   'setVariableMode',
   'setNodeVariableMode',
+  'reorderTable',
+  'renameTableEntries',
   'bindProperty',
 ]);
 
@@ -888,6 +892,10 @@ export function tableCommand(
     }
     case 'setNodeVariableMode':
       return setNodeVariableMode(document, draft, command, context, finish);
+    case 'reorderTable':
+      return reorderTable(document, draft, command, finish);
+    case 'renameTableEntries':
+      return renameTableEntries(document, draft, command, finish);
     case 'bindProperty':
       return bindProperty(document, draft, command, context, finish, defaultStroke);
   }
@@ -920,6 +928,103 @@ function setNodeVariableMode(
     return fail('editor.unknown-mode');
   }
   return done(document, draft, finish, changed);
+}
+
+/** A table of named entries, `variables` for the variables of the set. */
+type EntryTable = Extract<DocumentCommand, { type: 'reorderTable' }>['table'];
+const ENTRY_TABLES: readonly EntryTable[] = [
+  'colorStyles',
+  'textStyles',
+  'effectStyles',
+  'gridStyles',
+  'variables',
+];
+/** What the entries of every table have in common. */
+type Entry = Readonly<{ id: string; name: string }>;
+
+/** The entries of `table` in its order; none when the document does not hold it. */
+const entriesOf = (tables: BindingTables, table: EntryTable): readonly Entry[] =>
+  (table === 'variables' ? tables.variables?.items : tables[table]) ?? [];
+
+/** `tables` with `entries`, those of `table` in another order or with other names, in it. */
+function withEntries(
+  tables: BindingTables,
+  table: EntryTable,
+  entries: readonly Entry[],
+): BindingTables {
+  if (table !== 'variables') return { ...tables, [table]: entries };
+  const items = entries as readonly Variable[];
+  return { ...tables, variables: { ...tables.variables!, items } };
+}
+
+/** `reorderTable` (V178-C1): nothing a node shows depends on the order, so no resync runs. */
+function reorderTable(
+  document: DocumentV8,
+  draft: Draft,
+  command: Extract<TableCommand, { type: 'reorderTable' }>,
+  finish: Finish,
+): EditResult {
+  const { table } = command;
+  if (!ENTRY_TABLES.includes(table)) return fail('editor.invalid-command', '/table');
+  const entries = entriesOf(draft.tables, table);
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const ids = uniqueIds(command.ids);
+  if (ids === null || ids.length !== entries.length || !ids.every((id) => byId.has(id))) {
+    return fail('editor.invalid-command', '/ids');
+  }
+  if (ids.some((id, index) => id !== entries[index]!.id)) {
+    const ordered = ids.map((id) => byId.get(id)!);
+    draft.setTables(withEntries(draft.tables, table, ordered));
+  }
+  return done(document, draft, finish);
+}
+
+/** The most names one `renameTableEntries` takes: a full table. */
+const MAX_RENAMES = 1000;
+
+/** `renameTableEntries` (V178-C2): names decide nothing a node shows, so no resync runs. */
+function renameTableEntries(
+  document: DocumentV8,
+  draft: Draft,
+  command: Extract<TableCommand, { type: 'renameTableEntries' }>,
+  finish: Finish,
+): EditResult {
+  const { table } = command;
+  if (!ENTRY_TABLES.includes(table)) return fail('editor.invalid-command', '/table');
+  const given: unknown = command.names;
+  if (!Array.isArray(given) || given.length === 0 || given.length > MAX_RENAMES) {
+    return fail('editor.invalid-command', '/names');
+  }
+  const names = new Map<string, unknown>();
+  // `Array.from` reads a hole as undefined, which is no entry.
+  for (const entry of Array.from<unknown>(given)) {
+    if (
+      !isRecord(entry) ||
+      Object.keys(entry).length !== 2 ||
+      !Object.hasOwn(entry, 'name') ||
+      !Object.hasOwn(entry, 'id') ||
+      typeof entry.id !== 'string' ||
+      names.has(entry.id)
+    ) {
+      return fail('editor.invalid-command', '/names');
+    }
+    names.set(entry.id, entry.name);
+  }
+  const bad = [...names.values()].findIndex((name) => !validName(name));
+  if (bad >= 0) return fail('editor.invalid-command', `/names/${bad}/name`);
+  const entries = entriesOf(draft.tables, table);
+  const held = new Set(entries.map((entry) => entry.id));
+  if (![...names.keys()].every((id) => held.has(id))) {
+    return fail(table === 'variables' ? 'editor.unknown-variable' : 'editor.unknown-style');
+  }
+  const renamed = entries.map((entry) => {
+    const name = (names.get(entry.id) ?? entry.name) as string;
+    return name === entry.name ? entry : { ...entry, name };
+  });
+  if (renamed.some((entry, index) => entry !== entries[index])) {
+    draft.setTables(withEntries(draft.tables, table, renamed));
+  }
+  return done(document, draft, finish);
 }
 
 /** Whether `key` binds a gap or a padding, which only an auto layout has (V147-S2). */
