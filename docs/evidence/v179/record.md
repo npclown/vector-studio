@@ -55,7 +55,11 @@ Choices where the contract leaves room:
 - The way back reports `restored` and then, in the same turn, `restoring`: the stored files then bring back the page and the camera as for any restore, and the screen shows "Opening saved work" only.
 - When a newer build's tab takes the file during the way back, `unsaved()` is false again: that file is no longer this tab's to write.
 
-Not checked: headed Chrome and Edge, Firefox and Safari, a loss of power.
+**Headed, main PC, 2027-01-02, at ec24b3af:** Chrome and Edge 124 of 124: `test:v179-stored-images` 20, `test:m5-next-host` 10, `test:v43-autosave` 10, `test:v51-new-document` 12, `test:v66-stored-files` 28, `test:v121-newer-documents` 8, `test:v158-versions` 36. `two-builds.mjs` and `measure-saves.mjs` are NOT RUN there.
+
+**A tab of 0e77d2c left open** (it has U1 but not U2; scratch script, run once in the cloud): a save before the move is an ordinary one, and a new tab that already had the file open is refused at its next save. After the move the old tab's saves are refused with `persistence.conflict` and the stored file is unchanged; "Save this version" there writes the file whole with its picture, and the next save of a new tab splits it again.
+
+Not checked: Firefox and Safari, a loss of power.
 
 ## Review, U2, 2027-01-02
 
@@ -70,7 +74,7 @@ The words are given in English and, in brackets, as the Korean screen shows them
 Before the editor there is replaced by a build with this unit:
 
 1. Note the commit of the build that runs there now: it is the one to go back to, if need be.
-2. Close every tab of the editor. A tab left open keeps its work on screen, but it can no longer save a file that the new build has split.
+2. Close every tab of the editor. If one stays open, nothing is overwritten by itself: once the new build has split a file, that tab's saves of it are refused and its edits stay in the tab. Press "Save file" (파일 저장) there to keep them, then reload the tab. A tab of a build before #855 offers no other choice; one of #855 or later also offers "Save this version" (이 버전 저장), which puts that tab's whole document over the file, pictures included, in the old form, so press it only if that tab has the version to keep.
 3. For a copy outside the browser, open each file in the old build and press "Save file" (파일 저장). Such a copy is whole, but it does not hold the file's named versions; those stay in the browser and this unit does not change them.
 4. Start the new build on the same address (`http://127.0.0.1:4194`), since the browser keeps files per address. Nothing is converted at the start: a file moves at its next save.
 
