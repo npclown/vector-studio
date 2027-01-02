@@ -69,7 +69,7 @@ Tests in `tests/unit/m2-input.test.ts` that assert the replaced rules change wit
 - A touch or pen that returns with a new ID ends the old press only with its `pointerdown`, not by hovering.
 - V-38's guide drag has its own blur rule (a blur ends it unwritten) and is unchanged.
 - A blur without a press still drops a pen path that has pending anchors, as M2 specifies. It is listed for a separate decision.
-- I7 covers presses on the canvas. With the page's text selected, a drag of a layer row is still lost to the browser's drag until a press on the canvas clears the selection, and `Ctrl+A` on a panel's control still selects the page's text and not the layers. Both are follow-ups of V-180.
+- I7 covers presses on the canvas. With the page's text selected, a drag of a layer row or a page row is still lost to the browser's drag until a press on the canvas clears the selection (the grips of the style and variable lists start a drag the same way and were not tried), and `Ctrl+A` on a panel's control still selects the page's text and not the layers. Both are follow-ups of V-180.
 - Touch and pen are covered by unit tests only. NOT RUN on hardware.
 
 ## 6. Record
@@ -82,4 +82,6 @@ Tests in `tests/unit/m2-input.test.ts` that assert the replaced rules change wit
 - Headed re-run, 2026-12-23, main PC at 91d6d0e with both tests corrected: PASS, Chrome 6/6 and Edge 6/6.
 - V44-A6: NOT RUN. The main-PC session cannot send keys to a browser window, so only a person can do it. What Chrome sends on Windows when Alt+Tab interrupts a held drag is therefore unverified; if it sends `pointercancel`, that drag still cancels.
 - V44-A6, 2026-12-24: the user tried a drag through a real Alt+Tab on the main PC at c9133e2 and reported that it works ("둘다 정상 동작", both work). The report does not say which browser, or whether the button was released over the other window, and A6's positions were not recorded, so A6 is met in part.
-- V-180, 2027-01-02 (light tier: a fault against section 2, no change of a public API): reported by V-177 U2 and reproduced in the container's Chromium at `0e77d2ce`, where the canvas got `pointerdown`, `dragstart`, `pointercancel`, `dragend` and a click did not clear the selection. I7 and A7 added.
+- V-180, 2027-01-02 (light tier, as the track's earlier fault fixes V-118, V-120 and V-128: a lost drag is repaired, and no export, prop, format or threshold changes): reported by V-177 U2 and reproduced in the container's Chromium at `0e77d2ce`, where the canvas got `pointerdown`, `dragstart`, `pointercancel`, `dragend` and a click did not clear the selection. I7 and A7 added.
+- V-180, same container, headless and not A7's headed evidence: on the base commit the three cases with selected page text fail, and the text editing case passes, so it guards only against a side effect; with the change all four pass, with the rest of `test:v57-canvas-focus` (25/25).
+- V-180, independent review of c680a769, 2027-01-02: READY WITH FOLLOW-UPS, nothing blocking; two should-fix on this record and the limits and the wording of the host guide are applied. A canvas inside a shadow root, where the browser can report the selection as collapsed, is not covered; no host does that today.
