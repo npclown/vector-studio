@@ -38,9 +38,15 @@ const MAX_INDENTS = 4;
 /** A column, as the drag reads its direction. */
 const LIST_STYLE = { display: 'flex', flexDirection: 'column' } as const;
 /** V178-P1b: a name field gives the room for its row's handle and takes what its line has left. */
-export const NAME_STYLE = { flex: '1 1 72px', minWidth: 64, boxSizing: 'border-box' } as const;
+export const NAME_STYLE = { flex: '1 1 64px', minWidth: 64, boxSizing: 'border-box' } as const;
+/**
+ * V178-P1b: a row's 16 px handle hangs 8 px out to the left and takes 2 px of the gap, so handle, gap
+ * and the field's 64 px need 74 px. The field alone took 81 px before with the fonts of Windows; where
+ * it took 74 px or more, a handle adds no line, whatever else the row shows.
+ */
+const HANDLE_STYLE = { marginLeft: -8, marginRight: -2 } as const;
 /** V178-P1: a folder, and a row in one, starts without a handle where it does with one. */
-const NO_HANDLE_STYLE = { flex: 'none', width: 16 } as const;
+const NO_HANDLE_STYLE = { ...HANDLE_STYLE, flex: 'none', width: 16 } as const;
 const TOGGLE_STYLE = {
   flex: 'none',
   width: 16,
@@ -133,6 +139,7 @@ function Level<T extends NamedEntry>({
                   : t(`${keys}.move`, { n })
               }
               testId={`${testId}${folder ? '-folder' : ''}-${n}-grip`}
+              style={HANDLE_STYLE}
               drag={drag}
               move={(step) => move(id, stepIndex(siblings, id, step))}
             />

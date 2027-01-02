@@ -84,6 +84,40 @@ export async function plainTables(page: Page): Promise<void> {
   await make(page, { type: 'updateVariable', id: top, values: { [mode]: { alias: ink } } });
 }
 
+/**
+ * Gives every text style's, effect style's and grid style's row a summary that filled one line to
+ * its end before V-178, with the name field as it was, and returns those rows' lines then and now.
+ */
+export const filledRows = (page: Page) =>
+  page.getByTestId('styles-panel').evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>('[data-testid$="-summary"]')].map((summary) => {
+      const row = summary.parentElement!;
+      const grip = row.querySelector<HTMLElement>('[data-drag-handle]')!;
+      const input = row.querySelector('input')!;
+      const oneLine = () => {
+        const middles = [...row.children].map((part) => {
+          const box = part.getBoundingClientRect();
+          return box.height === 0 ? null : box.top + box.height / 2;
+        });
+        const shown = middles.filter((middle) => middle !== null);
+        return Math.max(...shown) - Math.min(...shown) < 4;
+      };
+      const styles = [input.style.cssText, grip.style.cssText] as const;
+      for (const name of ['flex', 'min-width', 'box-sizing']) input.style.removeProperty(name);
+      grip.style.display = 'none';
+      const field = input.getBoundingClientRect().width;
+      const parts = [...row.children].filter((part) => part !== grip && part !== summary);
+      const taken = parts.reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
+      const room = row.getBoundingClientRect().width - taken - 4 * parts.length;
+      Object.assign(summary.style, { flex: 'none', width: `${room - 0.1}px`, overflow: 'hidden' });
+      summary.style.whiteSpace = 'nowrap';
+      const before = oneLine();
+      input.style.cssText = styles[0];
+      grip.style.cssText = styles[1];
+      return { field, before, now: oneLine(), width: input.getBoundingClientRect().width };
+    }),
+  );
+
 /** Gives the right column a scrollbar that takes `px` of its width, as Windows draws it. */
 export const scrollbar = (page: Page, px: number) =>
   page.locator('.vs-right').evaluate((column: HTMLElement, wanted) => {

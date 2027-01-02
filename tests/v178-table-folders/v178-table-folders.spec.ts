@@ -9,6 +9,7 @@ import {
   controls,
   dragged,
   dragTo,
+  filledRows,
   field,
   focused,
   GREY,
@@ -515,6 +516,29 @@ test('V178-P1 a folder without siblings stands where one with a grip does', asyn
   await expect(button(page, 'Move colour style folder A')).toBeVisible();
   expect([await left('A'), await left('A / B')]).toEqual(before);
 });
+
+for (const lang of ['en', 'ko']) {
+  for (const family of [null, 'Liberation Sans, Arial']) {
+    test(`V178-A9 a full line stays one line with a grip (${lang}, ${family ?? 'own font'})`, async ({
+      page,
+    }) => {
+      await open(page, `?test=1&layout=studio&lang=${lang}`);
+      await plainTables(page);
+      await scrollbar(page, 17);
+      if (family !== null)
+        await page.addStyleTag({ content: `.vs-right { font-family: ${family} !important; }` });
+      const filled = await filledRows(page);
+      expect(filled).toHaveLength(6);
+      for (const row of filled) {
+        const text = JSON.stringify(row);
+        expect.soft([row.before, row.now], text).toEqual([true, true]);
+        // Handle, gap and the least field: a font with a narrower field breaks the rule itself.
+        expect.soft(row.field, text).toBeGreaterThanOrEqual(74);
+        expect.soft(row.width, text).toBeGreaterThanOrEqual(64);
+      }
+    });
+  }
+}
 
 const BASE = JSON.parse(readFileSync(path.join(import.meta.dirname, 'base.json'), 'utf8')) as {
   controls: readonly string[];
