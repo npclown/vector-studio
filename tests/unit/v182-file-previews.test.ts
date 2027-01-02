@@ -338,8 +338,10 @@ describe('V182-A3 only of stored work', () => {
     await time.pass(200);
     expect(painted).toEqual([]);
     draw(editor, 11);
+    await files.flush();
+    draw(editor, 12);
     files.previews.update();
-    await time.pass(200);
+    await time.pass(150);
     expect(painted).toEqual([]);
     expect(await pictures()).toEqual({});
   });

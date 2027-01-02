@@ -384,7 +384,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
       // The first save of a document that was not restored: what the record says is about the
       // work it replaces, or about an entry that is gone.
       const nameless = !exists || records.get(key).name === undefined;
-      // A save is refused when another tab has saved the file.
+      // A save is refused when another tab has saved the file, or this tab's work replaces it.
       markUsed(true);
       records.update(key, {
         used,
