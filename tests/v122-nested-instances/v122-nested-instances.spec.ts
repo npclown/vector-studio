@@ -100,7 +100,10 @@ const expectColours = async (page: Page, points: readonly Point[], colour: typeo
     .toBeLessThanOrEqual(3);
 };
 
-/** Drags the layer row of `id` into the middle of the row of `target` with the real mouse. */
+/**
+ * Drags the layer row of `id` into the middle of the row of `target` with the real mouse, in one step:
+ * a stop on a closed container on the way could open it (V48-D6, V-176).
+ */
 async function dragRow(page: Page, id: string, target: string) {
   const centre = async (row: string) => {
     const label = (await page.getByTestId(`layer-name-${row}`).boundingBox())!;
@@ -111,7 +114,7 @@ async function dragRow(page: Page, id: string, target: string) {
   const to = await centre(target);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.move(to.x, to.y);
   await page.mouse.up();
 }
 
