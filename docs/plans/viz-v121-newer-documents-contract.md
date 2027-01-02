@@ -46,7 +46,7 @@ The list is `REVISION_RULES` in `packages/model/src/format-revision.ts`. Its lat
 **V121-F5 the store never replaces a newer entry** (amends V43-S1). In `persistence-idb`, with `detectConflicts` on:
 
 - a `read` that answers a newer code does not become the entry the store knows, so the store goes on treating the entry as someone else's;
-- a `write` or `clear` that is refused because the entry is not the known one answers the entry's newer code and path (through `newerFormat`) when the entry is a newer file, and `persistence.conflict` otherwise.
+- a `write` or `clear` that is refused because the entry is not the known one answers the entry's newer code and path (through `newerFormat`) when the entry is a newer file, and `persistence.conflict` otherwise. *V-179 amendment (2027-01-02):* an entry in the split form of this build is not a newer file, so it answers `persistence.conflict` too, unless its document is newer ([V179-P2](viz-v179-stored-images-contract.md#4-the-package-vector-studiopersistence-idb)).
 
 So no call sequence on such a store writes over or clears a newer entry, whatever the host does. Without `detectConflicts` (the bench only) the last write still wins.
 

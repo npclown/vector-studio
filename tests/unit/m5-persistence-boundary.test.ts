@@ -155,6 +155,8 @@ describe('M5-A09 persistence-idb boundary policy', () => {
     expect(files).toEqual([
       'autosave.ts',
       'codes.ts',
+      // V-179: the images of a file.
+      'image-layout.ts',
       'index.ts',
       'store.ts',
       // V-158: named versions.
