@@ -72,10 +72,14 @@ const OWN_VALUES = [
   // V-37 (variants and overrides): the focused layer of an instance.
   'clearInstanceFocus',
   'focusInstanceAt',
+  // V-178 (folders of styles and variables).
+  'folderTree',
   // V-162 (Korean screens).
   'formatMessage',
   'getInstanceFocus',
   'importMessages',
+  // V-178.
+  'nameFolders',
   // V-114 (a host's own number fields).
   'readNumberText',
   'resolvePanels',
@@ -83,6 +87,8 @@ const OWN_VALUES = [
   'setInstanceFocus',
   // V-155 (a host's own buttons with a shortcut in the tooltip).
   'shortcutFor',
+  // V-178.
+  'shownEntries',
   'stepNumber',
   // V-173 (the undo keys in a host's own fields).
   'useFieldKeys',
@@ -107,6 +113,8 @@ const OWN_TYPES = [
   'FieldKeysText',
   // V-154 (find and replace text).
   'FindReplaceProps',
+  // V-178 (folders of styles and variables).
+  'FolderItem',
   // V-106 (the host's commands in the command search).
   'HostCommand',
   'InstanceFocus',
@@ -115,6 +123,8 @@ const OWN_TYPES = [
   'Locale',
   'MessageKey',
   'Messages',
+  // V-178.
+  'NamedEntry',
   'NumberRule',
   'PanelBoundaryProps',
   'PanelBoundaryState',

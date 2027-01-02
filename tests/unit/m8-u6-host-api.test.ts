@@ -414,6 +414,12 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'FieldKeysText',
     'useFieldKeys',
     'useInstanceFocus',
+    // V-178 (folders of styles and variables).
+    'FolderItem',
+    'NamedEntry',
+    'folderTree',
+    'nameFolders',
+    'shownEntries',
     'usePanelErrors',
     'withShortcut',
   ],

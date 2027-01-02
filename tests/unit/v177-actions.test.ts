@@ -235,6 +235,21 @@ describe('V177-A06 cutPath', () => {
     expect(anchors(editor)).toEqual(refs([0, 1], [3, 1], [4, 1]));
   });
 
+  it('cuts once for a held key that a host gives it', () => {
+    let count = 0;
+    const editor = createEditor({
+      document: documentWith({ a: drawn('M 0 0 L 0.5 0.5 L 1 1') }),
+      ids: () => `n${++count}`,
+      platform: 'other',
+      keymap: [{ chord: 'Mod+J', action: 'cutPath' }],
+    });
+    ok(editor, { type: 'enterPathEdit', id: 'a' });
+    ok(editor, { type: 'setPathSelection', anchors: refs([0, 1]) });
+    // A repeat does not cut, whatever is selected.
+    changesNothing(editor, () => expect(pressJ(editor, true)).toEqual(consumed));
+    expect(pressJ(editor)).toEqual({ ok: true, ids: ['a'], consumed: true });
+  });
+
   it('does nothing without an anchor to cut at and outside path edit mode', () => {
     for (const selection of [[], [[0, 0]], [[1, 0]]] as Ref[][]) {
       const editor = editing('M 0 0 L 1 0 L 1 1 M 0.5 0.5 Z', ...selection);

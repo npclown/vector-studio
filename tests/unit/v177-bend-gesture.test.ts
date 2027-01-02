@@ -212,6 +212,10 @@ describe('V177-A07 the bend drag', () => {
   it('changes nothing for an anchor, a handle and empty canvas; nothing snaps', () => {
     // A layer whose left edge, at 433, is near the anchor's way.
     const document = documentWith({ ...SHAPE(), r: box(433, 600, 50, 50) });
+    const snapping = editing(document);
+    down(snapping, at(400, 0), none);
+    move(snapping, at(430, 30), none);
+    expect(snapping.query({ type: 'snap' })).not.toBeNull();
     const anchor = editing(document);
     down(anchor, at(400, 0));
     move(anchor, at(430, 30));
