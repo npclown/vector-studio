@@ -1,0 +1,65 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const scen = JSON.parse(process.argv[2]); // {name,rects,images,korean}
+const out=[];
+const io=()=>{let t=0;for(const p of fs.readdirSync('/proc')){if(!/^\d+$/.test(p))continue;try{const c=fs.readFileSync(`/proc/${p}/cmdline`,'utf8');if(!/chrom|headless_shell/.test(c))continue;t+=+/^write_bytes: (\d+)/m.exec(fs.readFileSync(`/proc/${p}/io`,'utf8'))[1];}catch{}}return t;};
+const init=()=>{
+  const s=(window.__s={saves:[],long:[],cur:null});
+  new PerformanceObserver(l=>{for(const e of l.getEntries())s.long.push([e.startTime,e.duration]);}).observe({type:'longtask',buffered:false});
+  const js=JSON.stringify; JSON.stringify=function(v,...r){const t=performance.now();const o=js.call(this,v,...r);if(v&&v.envelopeVersion){s.cur={at:t,stringify:performance.now()-t,chars:o.length};}return o;};
+  const get=IDBObjectStore.prototype.get; IDBObjectStore.prototype.get=function(k){const q=get.call(this,k);if(s.cur&&!s.cur.get&&typeof k==='string'&&this.transaction.mode==='readwrite'){s.cur.get=performance.now();const c=s.cur;q.addEventListener('success',()=>{c.getDone=performance.now();const t=performance.now();void q.result;c.readResult=performance.now()-t;});}return q;};
+  const put=IDBObjectStore.prototype.put; IDBObjectStore.prototype.put=function(v,k){const t=performance.now();const q=put.call(this,v,k);if(s.cur&&typeof v==='string'&&v.length===s.cur.chars+1){const c=s.cur;c.put=performance.now()-t;this.transaction.addEventListener('complete',()=>{c.total=performance.now()-c.at;s.saves.push(c);s.cur=null;});}return q;};
+};
+const med=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?+b[b.length>>1].toFixed(1):null;};
+for (const persist of scen.both?[1,0]:[1]) {
+  const dir=fs.mkdtempSync('/tmp/v179/prof-');
+  const ctx=await chromium.launchPersistentContext(dir,{headless:true,viewport:{width:1280,height:900}});
+  const page=ctx.pages()[0]??await ctx.newPage();
+  page.on('pageerror',e=>console.error('pageerror',e.message));
+  await page.route('**/v179/*.jpg',r=>r.fulfill({path:'/tmp/v179/work/'+r.request().url().split('/').pop(),contentType:'image/jpeg'}));
+  await page.addInitScript(init);
+  await page.goto(`http://127.0.0.1:4294/?test=1&layout=studio&persist=${persist}`);
+  await page.waitForFunction(()=>window.__p5Host?.editor);
+  if(persist)await page.waitForFunction(()=>document.querySelector('[data-testid=studio-persist]')?.dataset.persist==='empty');
+  const built=await page.evaluate(async({rects,images,korean})=>{
+    const ed=window.__p5Host.editor;const run=c=>{const r=ed.execute(c);if(!r.ok)throw new Error(c.type+' '+r.code+' '+r.path);return r.ids;};
+    for(let i=0;i<images;i++){const buf=await new Blob([await(await fetch(`/v179/${i%10}.jpg`)).arrayBuffer(),new Uint8Array([i])]).arrayBuffer();
+      const key=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(b=>b.toString(16).padStart(2,'0')).join('');
+      const data=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(new Blob([buf]));});
+      run({type:'insertImages',assets:[{key,mimeType:'image/jpeg',width:4000,height:3000,data}]});}
+    let id;const cols=100;
+    const ids=[];for(let i=0;i<Math.min(rects,1000);i++)ids.push(run({type:'createRectangle',frame:{x:(i%cols)*12,y:Math.floor(i/cols)*12,width:10,height:10}})[0]);
+    // the rest by loading a copy of the document, which is far quicker than single commands
+    if(rects>1000){const d=structuredClone(ed.getSnapshot().document);const pg=Object.keys(d.pages??{}).length?null:null;
+      for(let i=1000;i<rects;i++){const nid='v179-'+i;d.nodes[nid]={...structuredClone(d.nodes[ids[i%1000]]),id:nid};const pp=Object.values(d.pages).find(x=>x.children.includes(ids[0]));pp.children.push(nid);}
+      const r=ed.execute({type:'loadDocument',document:d});if(!r.ok)throw new Error('load '+r.code+' '+r.path);}
+    if(korean)run({type:'createText',frame:{x:0,y:-100,width:200,height:40},runs:[{text:'안녕하세요 제목',family:'sans-serif',size:16,weight:400,color:{r:0,g:0,b:0,a:1}}]});
+    window.__id=ids[0];run({type:'setSelection',ids:[ids[0]]});
+    return Object.keys(ed.getSnapshot().document.nodes).length;
+  },scen);
+  await page.waitForTimeout(1200);
+  if(persist)await page.evaluate(()=>window.__p5Host.persistence.flush());
+  await page.waitForTimeout(1500);
+  // A: single edits, each let to save
+  const io0=io();const n0=await page.evaluate(()=>{const s=window.__s;s.saves=[];s.long=[];});
+  const r=await page.evaluate(async(persist)=>{const ed=window.__p5Host.editor;const cost=[];
+    for(let i=0;i<(persist?5:1);i++){const t=performance.now();ed.execute({type:'nudgeNodes',ids:[window.__id],dx:1,dy:0});cost.push(performance.now()-t);
+      if(persist){const n=window.__s.saves.length;const end=performance.now()+4000;while(window.__s.saves.length===n&&performance.now()<end)await new Promise(r=>setTimeout(r,20));}
+      await new Promise(r=>setTimeout(r,250));}
+    const sv=window.__s.saves;
+    return {cost,saves:sv,blocks:sv.map(c=>window.__s.long.filter(([a,d])=>a+d>=c.at-1&&a<=c.at+c.total+50).map(([,d])=>Math.round(d)))};
+  },persist);
+  await page.waitForTimeout(1200);const ioA=io()-io0;
+  // B: keeps editing for 10 s, a nudge every 50 ms; ticker measures how long the page does not answer
+  const io1=io();
+  const b=await page.evaluate(async()=>{window.__s.saves=[];const ed=window.__p5Host.editor;const gaps=[];let last=performance.now();let on=true;const ch=new MessageChannel();
+    ch.port1.onmessage=()=>{const n=performance.now();if(n-last>50)gaps.push(Math.round(n-last));last=n;if(on)setTimeout(()=>ch.port2.postMessage(0),4);};ch.port2.postMessage(0);
+    const end=performance.now()+6000;let k=0;while(performance.now()<end){ed.execute({type:'createRectangle',frame:{x:k++*12,y:-50,width:10,height:10}});await new Promise(r=>setTimeout(r,300));}on=false;
+    return {edits:k,saves:window.__s.saves.length,gaps:gaps.sort((a,b)=>b-a)};});
+  await page.waitForTimeout(1200);const ioB=io()-io1;
+  out.push({name:scen.name,persist,layers:built,cmdMs:med(r.cost),
+    ...(persist?{n:r.saves.length,MiBtext:+(r.saves.at(-1)?.chars/2**20).toFixed(2),stringify:med(r.saves.map(c=>c.stringify)),getWait:med(r.saves.map(c=>c.getDone-c.get)),readResult:med(r.saves.map(c=>c.readResult)),put:med(r.saves.map(c=>c.put)),total:med(r.saves.map(c=>c.total)),totalMax:Math.round(Math.max(...r.saves.map(c=>c.total))),blockSum:med(r.blocks.map(x=>x.reduce((a,b)=>a+b,0))),blockMax:Math.max(0,...r.blocks.flat()),blocks:r.blocks[2],diskMiBperSave:+(ioA/2**20/r.saves.length).toFixed(1)}:{}),
+    keepEditing:{edits:b.edits,saves:b.saves,gapCount:b.gaps.length,top:b.gaps.slice(0,6),gapSum:b.gaps.reduce((a,c)=>a+c,0),diskMiB:+(ioB/2**20).toFixed(1)}});
+  await ctx.close();fs.rmSync(dir,{recursive:true,force:true});
+}
+for(const o of out)console.log(JSON.stringify(o));
