@@ -3,7 +3,12 @@ import { validateDocument } from '@vector-studio/model';
 import { expect } from 'vitest';
 import { BooleanResults } from '../../packages/editor-core/src/boolean-result.js';
 import { ExpansionCache } from '../../packages/editor-core/src/expansion.js';
-import { createEditor, starExtension, type Editor } from '../../packages/editor-core/src/index.js';
+import {
+  createEditor,
+  starExtension,
+  type Editor,
+  type EditorOptions,
+} from '../../packages/editor-core/src/index.js';
 import { projectPage, sectionBoxId } from '../../packages/editor-core/src/projector.js';
 import { TextLayoutCache } from '../../packages/editor-core/src/text.js';
 import { createFakeTextLayout } from './fake-text-layout.js';
@@ -88,13 +93,26 @@ export const expansionsOf = () =>
   new ExpansionCache((node) => STARS.check(node), { layout: layoutOf, generation: () => 0 });
 
 /** An editor on `document` with what the studio turns on, texts included. */
-export function studioEditor(document: DocumentV8): Editor {
+export function studioEditor(document: DocumentV8, more: Partial<EditorOptions> = {}): Editor {
   let count = 0;
   return createEditor({
     ...{ document, ids: () => `n${(count += 1)}`, extensions: [starExtension] },
     ...{ projectEffects: 'v1', projectBlend: true, projectImages: true },
     textLayout: createFakeTextLayout(),
+    ...more,
   });
+}
+
+/** As `studioEditor`, set up for pointer input at one page unit to a pixel, without snapping. */
+export function toolEditor(document: DocumentV8, more: Partial<EditorOptions> = {}): Editor {
+  const editor = studioEditor(document, { adoptIntoFrames: true, returnToSelect: true, ...more });
+  for (const command of [
+    { type: 'setViewportSize', width: 1200, height: 800 },
+    { type: 'setSnapping', enabled: false },
+  ] as const) {
+    expect(editor.execute(command).ok).toBe(true);
+  }
+  return editor;
 }
 
 /** V174-A03: the projection of every page is the oracle's, snapshot for snapshot and in order. */

@@ -795,18 +795,18 @@ describe('V37-A06 adoption into and out of a set', () => {
   it('adopts a dragged symbol into the set under the pointer, and nothing else', () => {
     const document = build();
     const into = dropAdoption(document, 'page-1', null, ['sP'], { x: 50, y: 60 });
-    expect(into).toEqual({ ids: ['sP'], parent: 'set1' });
+    expect(into).toEqual([{ ids: ['sP'], parent: 'set1' }]);
     const other = build((value) => {
       value.nodes.x = { ...value.nodes.r1, id: 'x', parent: 'page-1' };
       value.pages[0].children.push('x');
     });
-    expect(dropAdoption(other, 'page-1', null, ['x'], { x: 50, y: 60 })).toBeNull();
+    expect(dropAdoption(other, 'page-1', null, ['x'], { x: 50, y: 60 })).toEqual([]);
   });
 
   it('re-parents a variant dropped outside its set, and a set scope adopts to the parent', () => {
     const document = build();
     const out = dropAdoption(document, 'page-1', null, ['sB'], { x: 700, y: 700 });
-    expect(out).toEqual({ ids: ['sB'], parent: 'page-1' });
+    expect(out).toEqual([{ ids: ['sB'], parent: 'page-1' }]);
     // With the set as scope, a point inside it still adopts into the set's parent, not the set.
     expect(adoptionOwner(document, 'page-1', 'set1', { x: 50, y: 60 })).toBe('page-1');
     expect(adoptionOwner(document, 'page-1', 'set1', { x: 700, y: 700 })).toBe('page-1');

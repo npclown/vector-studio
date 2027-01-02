@@ -143,8 +143,8 @@ function commit(
 /**
  * `insertImages`: 1 to 32 assets (else `editor.image-invalid` at `/assets`), `names` of the same
  * length when given. One rectangle per asset, appended to the active page, or with
- * `adoptIntoFrames` to the innermost frame under `at`; its frame is the image's natural size,
- * the first centred on `at`, each further one `(20, 20)` beyond the previous. Fill: the image,
+ * `adoptIntoFrames` to the innermost frame or section under `at`; its frame is the image's
+ * natural size, the first centred on `at`, each further one `(20, 20)` beyond the previous. Fill: the image,
  * mode `fill`, scale 1; no stroke; named by `names` or "Image". The new IDs are returned and
  * become the selection (the editor sets it).
  */

@@ -1,16 +1,28 @@
 import {
+  overridePath,
   serializeDocument,
   type DocumentV8,
   type InstanceNodeV8,
   type NodeV8,
+  type SectionNode,
 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import type { Command, Editor } from '../../packages/editor-core/src/index.js';
 import { editorOn } from '../support/v147-instances.js';
-import { doc, ok, step, valid } from '../support/v147-numbers.js';
-import { box, type Loose } from '../support/v78-layout-documents.js';
+import {
+  bound,
+  comfy,
+  doc,
+  instance,
+  ok,
+  step,
+  symbol,
+  TOKENS,
+  valid,
+} from '../support/v147-numbers.js';
+import { box, frame, text, type Loose } from '../support/v78-layout-documents.js';
 import { expectOracle } from '../support/v174-sections.js';
-import { boundTo, button, HEAD, loaded, TALL } from '../support/v172-typography.js';
+import { boundTo, button, HEAD, loaded, run, TALL } from '../support/v172-typography.js';
 
 // V-174 contract (docs/plans/viz-v174-sections-contract.md), criterion A09, with V-172 (K1, K3,
 // K4 of docs/plans/viz-v172-instance-text-style-overrides-contract.md): an instance in a section
@@ -71,6 +83,48 @@ const recordsOf = (editor: Editor) =>
     .filter((node): node is InstanceNodeV8 => node.type === 'instance')
     .map((node) => Object.values(node.overrides ?? {}));
 const count = (editor: Editor) => nodesOf(editor).filter(({ type }) => type === 'section').length;
+
+describe('V174-A09 a section pasted beside a layer that goes into a frame (C5)', () => {
+  // The label shows 10 on the page and 20 in the mode of the frame `in`, where `plain` goes.
+  it.each([10, 20, 31])('compares a text size %d with what shows at its own place', (size) => {
+    const DEEP = (text: string) => overridePath(['btn', text]);
+    const area = { ...areas('section', false).nodes.inner!, id: 'area', name: 'area' };
+    const editor = editorOn(
+      loaded(
+        [
+          ...button({}, { runs: [run('Label', { size: 10 })], ...bound({ fontSize: 'type' }) }),
+          symbol('other', box(300, 0, 100, 40), ['text2']),
+          { ...text('text2', 'other', box(10, 10, 50, 20), 'Label'), name: 'label' },
+          symbol('card', box(200, 0, 100, 80), ['btn']),
+          instance('btn', 'card', 'button', box(0, 40, 100, 40)),
+          frame('in', 'p1', box(200, 100, 200, 200), [], comfy),
+          frame('plain', 'p1', box(0, 400, 20, 20), []),
+          { ...area, parent: 'p1', children: ['two'] },
+          instance('two', 'area', 'card', box(0, 0, 100, 80), {
+            overrides: {
+              btn: { symbol: 'other' },
+              [DEEP('text2')]: { typography: { size } },
+            },
+          }),
+        ],
+        [],
+        TOKENS,
+      ),
+    );
+    ok(editor, { type: 'copy', ids: ['plain', 'area'] });
+    step(editor, { type: 'deleteNodes', ids: ['other'] });
+    ok(editor, { type: 'setSelection', ids: ['in'] });
+    const copies = step(editor, { type: 'paste' }).map((id) => doc(editor).nodes[id]!);
+    expect(copies.map(({ type, parent }) => [type, parent])).toEqual([
+      ['frame', 'in'],
+      ['section', 'p1'],
+    ]);
+    const [held] = (copies[1] as SectionNode).children;
+    const { overrides } = doc(editor).nodes[held!] as InstanceNodeV8;
+    const kept = size === 10 ? undefined : { [DEEP('label')]: { typography: { size } } };
+    expect(overrides).toEqual(kept);
+  });
+});
 
 describe('V174-A09 sections with text styles of instances (V-172)', () => {
   const copies: Record<string, Command> = {

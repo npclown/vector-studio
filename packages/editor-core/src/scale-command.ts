@@ -25,7 +25,13 @@ import {
 import { arranged, unchangedResult, type Finish } from './arrange.js';
 import { autoLayoutOf, isAbsolute, layoutSizingOf, unhug } from './auto-layout.js';
 import { Draft, fail, withSizing } from './draft.js';
-import { isPoint, success, type EditContext, type EditResult } from './edit-support.js';
+import {
+  isPoint,
+  refusedSection,
+  success,
+  type EditContext,
+  type EditResult,
+} from './edit-support.js';
 import { apply, invertRigid } from './geometry.js';
 import { boundsOf } from './hit-test.js';
 import { scaledSpacing } from './text.js';
@@ -239,6 +245,8 @@ export function scaleNodes(
       : fail('editor.invalid-command', '/origin');
   });
   if ('ok' in checked) return checked;
+  const refused = refusedSection(document, command.ids);
+  if (refused !== null) return refused;
   if (factor === 1) return unchangedResult(document);
   const box = boundsOf(document, checked.roots, context.booleans)!;
   const about = origin ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 };

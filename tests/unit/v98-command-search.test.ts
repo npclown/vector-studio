@@ -291,7 +291,7 @@ describe('V98-A03 modes, drags and what a key adds', () => {
     ok(target, { type: 'enterImageCrop', id: id! });
     const before = target.getSnapshot();
     const seen = eventsOf(target, () => {
-      for (const action of ['rename', 'frameSelection', 'swapFillStroke']) {
+      for (const action of ['rename', 'frameSelection', 'sectionSelection', 'swapFillStroke']) {
         expect(act(target, action)).toEqual(nothing);
       }
     });
