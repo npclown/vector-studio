@@ -97,6 +97,7 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1, whic
 | 26 faults put into the engine one at a time | A08 to A12 | 19 made tests fail at once; 6 did not, and tests were added that fail for each; the last (`leavesScope` from the last drop alone) was not run, since a drop from a scope has one new parent |
 | `pnpm test:unit`, synced with f1f3660, after the review | A16, A19 | 14,057 passed, 20 skipped |
 | `pnpm test:unit`, synced with 7329d5b (V-175 U1) | A16, A19 | 14,196 passed, 23 skipped and 1 failed: a test of V-175 expected the old answer of `dropAdoption` (null, now an empty list); corrected, its file passes |
+| `pnpm test:unit`, synced with 635dee4 (V-178 U1) | A16, A19 | 14,247 passed, 23 skipped and 1 failed: in one seed of `v170-shape-radius-random.test.ts`, which the two items' new commands had shifted together, no `moveComponentProperty` was accepted. The helper now draws mostly valid indices for it; the four files that use it pass (78 tests) |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16, A19 | passed |
 | headless on the software renderer, 16 next-host suites: `v37`, `v47`, `v48`, `v53`, `v84`, `v93`, `v94`, `v95`, `v98`, `v104`, `v108`, `v121`, `v129`, `v150`, `v156`, `v157` | A16 | 11 suites passed. 12 tests in `v84`, `v129`, `v150`, `v156` and `v157` failed here and on the base, because the container had no geometry WASM, without which the canvas stays empty. With the WASM built, at 009acd3: these five suites pass whole, 48 tests, and so do the 6 of `m2` |
 | the suites of tier 2 and 13 headed suites of the areas touched, main PC, Chrome and Edge, at abe2969; after the sync with V-175 U1 five suites again at 009acd3 | A16 | every test passed but two: one was fixed, one passed in every repeat, see [the headed run of U2](#headed-run-of-u2-main-pc) |
@@ -110,7 +111,7 @@ Run on 2027-01-02 KST in a fresh install and build. The counts are the PC sessio
 - At abe2969, other suites, all passed in the first run: v30-export 133+133, v37 1+1, v39 14+14, v47 2+2, v53 5+5, v84 5+5, v94 6+6, v98 10+10, v108 2+2, v121 4+4, v129 6+6, v150 27+27, v165 11+11.
 - At 009acd3, with V-175 U1: v48 12+12, v93 4+4, v95 2+2, v129 6+6, m2 5+5.
 - The failure of `m2`: "every default chord reaches the editor" did not press the new Shift+S. The step was added in 009acd3.
-- The failure of gpu: "E41-A06 scenes without effects draw identically under effects v0 and v1" in Chrome, once. It passed in the repeat of the suite and 40 times of 40 alone at 009acd3. This unit changes no renderer, shader or projector code. The cause is not known.
+- The failure of gpu: "E41-A06 scenes without effects draw identically under effects v0 and v1" in Chrome, once, inside the full stage with other tests beside it. That is 1 failure in 42 runs on this branch (the two runs of the stage, and 40 alone at 009acd3) and none in 40 alone on the base. It is rare, was not reproduced and is not shown to be older than this change. This unit changes no renderer, shader or projector code. The cause is not known.
 - The head that merges has had no headed run: after 009acd3 it took in main and documents.
 
 ### Readings of the contract (추천안 자동 채택 2027-01-02)

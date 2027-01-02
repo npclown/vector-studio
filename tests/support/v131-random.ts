@@ -196,7 +196,8 @@ function commands(
     const owner = pick(all((n) => 'properties' in n && Array.isArray(n.properties))) ?? 'none';
     const held = (node(owner) as { properties?: readonly { id: string }[] } | undefined)
       ?.properties;
-    return { owner, property: held === undefined ? 'none' : pick(held).id };
+    const count = held?.length ?? 0;
+    return { owner, count, property: held === undefined ? 'none' : pick(held).id };
   };
   const inside = () => pick(all((n) => node(n.parent)?.type === 'symbol')) ?? 'none';
   const style = () => ({ family: 'Inter', size: whole(6, 30) });
@@ -422,8 +423,10 @@ function commands(
       return { id: owner, property: key };
     },
     moveComponentProperty: () => {
-      const { owner, property: key } = property();
-      return { id: owner, property: key, index: whole(0, 2) };
+      const { owner, count, property: key } = property();
+      // Mostly an index in the list, which is often one long.
+      const index = chance(0.8) ? whole(0, Math.max(count - 1, 0)) : whole(0, 2);
+      return { id: owner, property: key, index };
     },
     setPreferredValues: () => {
       const owner = id('symbol');

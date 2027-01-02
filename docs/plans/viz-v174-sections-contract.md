@@ -205,4 +205,4 @@ Hard to undo once documents are saved: the type name `section`; its keys and the
 - 2026-12-31 (KST): synced with main e8770460 for the merge; V-172 U1 had merged, so revision 28 is taken and 29 is the next (2.1, section 10).
 - 2026-12-31 (KST): Figma's public help pages read at the coordinator's request, before the merge (section 11 has the links and the differences). One word changed to Figma's ("Wrap in new section"); two differences are disclosed and put in the backlog. Nothing of section 12's hard-to-undo list changed, so no further review was ordered.
 - 2026-12-31 (KST): U1 done in #844 ([evidence](../evidence/v174/record.md)), with format revision 29; the clipboard tests of A16 are owed.
-- 2027-01-02 (KST): U2 written ([evidence](../evidence/v174/record.md#u2-commands-tool-adoption-resize-cloud-2027-01-02-kst)); readings of E4, E5, E7 and C6 that the text left open are listed there (추천안 자동 채택).
+- 2027-01-02 (KST): U2 done in #850 ([evidence](../evidence/v174/record.md#u2-commands-tool-adoption-resize-cloud-2027-01-02-kst)); readings of E4, E5, E7 and C6 that the text left open are listed there (추천안 자동 채택).
