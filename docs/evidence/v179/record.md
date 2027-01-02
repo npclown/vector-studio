@@ -14,13 +14,14 @@ The studio (`apps/next-host`): `splitImages` in the persistence session and the 
 | [two-builds.mjs](two-builds.mjs), this build and main 7329d5b on one profile and one origin | A11 | 8 steps passed (below) |
 | [measure-saves.mjs](measure-saves.mjs) `--split` | A13 | below; the bound holds |
 | `test:m5-next-host` 5, `test:v158-versions` 18, `test:v43-autosave` 5, `test:v66-stored-files` 14 (with V-76), `test:v121-newer-documents` 4, `test:v51-new-document` 6, `test:v55-duplicate-page` 1 (1 skipped), `test:v57-canvas-focus` 21, `test:v106-command-search-studio` 6, `test:v32-swiftshader` 6, headless | A14 | passed |
+| `format:check`, `typecheck`, `check:boundaries`, `pnpm build`, eslint on the changed folders (`pnpm check` whole: CI) | A14 | passed |
 | Whole unit suite, three shards at once | A14 | 14,374 passed, 23 skipped, 15 timed out under that load in 13 files this unit does not touch; those files run again alone passed (420) |
 
 The bench (`?bench=1`) passes `splitImages: false`; its start in a browser needs a GPU and is NOT RUN here. `v158-file-removal.test.ts` checks that a session with the bench's options makes the requests it made before.
 
 **Random sequences (A08 to A10 in any order).** Two tabs of one browser place, draw, delete, undo, redo, save, stop a save in the middle, overwrite, open and create files, add, restore and open versions, delete a file with and without Undo, and reload with and without `?images=inline`. After every step each file in the browser has exactly the images its entry lists and can be read, and a file just saved is what the editor shows.
 
-**An interrupted move, for real** (scratch script, not committed): the studio opened a whole file with six pictures, a rectangle was drawn, and the browser was killed with SIGKILL 0 to 78 ms after the save began, 14 times. Afterwards 8 entries were the old whole one without image keys and 6 the complete split one, none in between, and the studio opened all 14 with six pictures. With SwiftShader a reopened split file draws its pictures (screenshot looked at, not kept).
+**An interrupted move, for real** ([script](interrupted-move.mjs.txt), kept as text as it was run): the studio opened a whole file with six pictures, a rectangle was drawn, and the browser was killed with SIGKILL 0 to 78 ms after the save began, 14 times. Afterwards 8 entries were the old whole one without image keys and 6 the complete split one, none in between, and the studio opened all 14 with six pictures. With SwiftShader a reopened split file draws its pictures (screenshot looked at, not kept).
 
 **Two builds (A11)**, run once:
 
@@ -54,20 +55,33 @@ Choices where the contract leaves room:
 - The way back reports `restored` and then, in the same turn, `restoring`: the stored files then bring back the page and the camera as for any restore, and the screen shows "Opening saved work" only.
 - When a newer build's tab takes the file during the way back, `unsaved()` is false again: that file is no longer this tab's to write.
 
-Not checked: headed Chrome and Edge, Firefox and Safari, a real full disk with the studio (the unit tests abort with `QuotaExceededError`).
+Not checked: headed Chrome and Edge, Firefox and Safari, a loss of power.
+
+## Review, U2, 2027-01-02
+
+Independent reviewer at 8f8da1d2: READY WITH FOLLOW-UPS, no blocking finding; it found no way to lose a picture or a file. Its own probes in Chromium: a page closed 0 to 90 ms into the move, 16 times (10 whole, 6 split, all opened with their pictures); a really full disk during the move and during the way back (the entry and the images kept, "Not saved" shown, closing asked). It took 13 rules out of a copy of the two host files; 12 failed a test, and the other now does: a split file opened normally reports `restored` and writes nothing.
+
+Applied: the steps below (every other tab closed before the way back, the limit of an earlier build's format, the Korean words, the ports, what to do after a full disk), section 9 of the contract, the added test, and the script of the interrupted move.
 
 ## Steps on the PC that holds real work
 
+The words are given in English and, in brackets, as the Korean screen shows them.
+
 Before the editor there is replaced by a build with this unit:
 
-1. Close every tab of the editor. A tab left open keeps its work, but it can no longer save a file that the new build has split.
-2. For a copy outside the browser, open each file with pictures in the old build and press "Save file". The files download whole and every build since V-121 (#693) opens them.
-3. Start the new build on the same address (`http://127.0.0.1:4194`), since the browser keeps files per address. Nothing is converted at the start: a file moves at its next save.
+1. Note the commit of the build that runs there now: it is the one to go back to, if need be.
+2. Close every tab of the editor. A tab left open keeps its work on screen, but it can no longer save a file that the new build has split.
+3. For a copy outside the browser, open each file in the old build and press "Save file" (파일 저장). Such a copy is whole, but it does not hold the file's named versions; those stay in the browser and this unit does not change them.
+4. Start the new build on the same address (`http://127.0.0.1:4194`), since the browser keeps files per address. Nothing is converted at the start: a file moves at its next save.
 
-Before going back to an earlier build, which must be #693 or later:
+Before going back to the build noted in step 1:
 
-1. With the new build still running, open `http://127.0.0.1:4194/?images=inline`.
-2. Open each file with pictures from "All files" and wait until the status bar at the bottom left no longer says "Opening saved work" but "Autosave on (this browser)". If it says "Not saved", do not go back; press "Save file" for that file.
-3. Close every tab of the editor, then replace the build. Opening a file again without `?images=inline` and changing it splits it again.
+1. Close every tab of the editor. A tab without the parameter would split a file again at its next save.
+2. With the new build still running, open one tab at `http://127.0.0.1:4194/?images=inline`.
+3. Open every file from "All files" (모든 파일), one after the other. For each, wait until the status at the bottom left no longer says "Opening saved work" (저장된 작업을 여는 중) but "Autosave on (this browser)" (자동 저장 켜짐(이 브라우저)). A file without pictures is not written.
+4. If it says "Not saved" (저장되지 않음), do not go back yet. Free some room on the disk, reload the page and wait again; in one test on a full disk the same tab went on failing until the reload.
+5. Close that tab, then replace the build.
 
-Automated runs use a browser profile of their own (Playwright makes one for each test) and other ports, never the person's.
+What this does not do: a file that uses something newer than the earlier build (a later format revision) still does not open there, whole or not, and is kept as V-121 says. So go back to the build that ran before, not further, and never below #693.
+
+Automated runs use a browser profile of their own (Playwright makes one for each test), so they never see the person's files. `test:v179-stored-images` serves on port 4207, but many other suites serve on 4194, the address of the person's editor: for those the editor's server has to be stopped first, and started again on 4194 after them.

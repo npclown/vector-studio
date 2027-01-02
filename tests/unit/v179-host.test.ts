@@ -257,6 +257,17 @@ describe('V179-H2 no picture is lost', () => {
 });
 
 describe('V179-H3 the way back', () => {
+  it('is not taken without the parameter: a split file opens and is not written', async () => {
+    const { page } = await stored();
+    const before = await page.dump();
+    const tab = await reopened(page);
+    expect(tab.files.status()).toEqual({ state: 'restored' });
+    expect(tab.files.unsaved()).toBe(false);
+    await tab.timers.run();
+    expect(tab.files.status()).toEqual({ state: 'restored' });
+    expect(await page.dump()).toEqual(before);
+  });
+
   it('reads the query', () => {
     expect(host.inlineImages('?images=inline')).toBe(true);
     expect(host.inlineImages('?images=1')).toBe(false);
@@ -425,12 +436,12 @@ describe('V179-A08 to A10 in any order', () => {
   // file on screen is stored as the editor has it.
   const SEQUENCES = 200;
   const STEPS = 30;
-  const seen = new Map<string, number>();
 
   it.each(Array.from({ length: 4 }, (_, group) => group))(
     'group %i loses nothing',
     { timeout: 30_000 },
     async (group) => {
+      const seen = new Map<string, number>();
       for (let sequence = 0; sequence < SEQUENCES / 4; sequence += 1) {
         const below = random(group * 1000 + sequence);
         const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(below(all.length))];
@@ -508,10 +519,8 @@ describe('V179-A08 to A10 in any order', () => {
         }
         disposeAll();
       }
+      // Every step was reached, and a save compared with the editor.
+      expect(seen.size).toBe(18);
     },
   );
-
-  it('reached every step', () => {
-    expect(seen.size).toBe(18);
-  });
 });
