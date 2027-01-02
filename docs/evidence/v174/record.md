@@ -99,7 +99,19 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1, whic
 | `pnpm test:unit`, synced with 7329d5b (V-175 U1) | A16, A19 | 14,196 passed, 23 skipped and 1 failed: a test of V-175 expected the old answer of `dropAdoption` (null, now an empty list); corrected, its file passes |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16, A19 | passed |
 | headless on the software renderer, 16 next-host suites: `v37`, `v47`, `v48`, `v53`, `v84`, `v93`, `v94`, `v95`, `v98`, `v104`, `v108`, `v121`, `v129`, `v150`, `v156`, `v157` | A16 | 11 suites passed. 12 tests in `v84`, `v129`, `v150`, `v156` and `v157` failed here and on the base, because the container had no geometry WASM, without which the canvas stays empty. With the WASM built, at 009acd3: these five suites pass whole, 48 tests, and so do the 6 of `m2` |
-| headed, main PC | A16 | pending |
+| the suites of tier 2 and 13 headed suites of the areas touched, main PC, Chrome and Edge, at abe2969; after the sync with V-175 U1 five suites again at 009acd3 | A16 | every test passed but two: one was fixed, one passed in every repeat, see [the headed run of U2](#headed-run-of-u2-main-pc) |
+| the clipboard tests of `m2` (one) and `m6b` (two), `test:v122-nested-instances`, `test:v156-layer-commands`, `test:v157-paste-tables`, `test:v104-copy-as`, V160-A6, headed on the main PC | A16 | NOT RUN: they use the system clipboard and wait for the user's yes. `v104`, `v156` and `v157` passed headless in the container |
+
+### Headed run of U2, main PC
+
+Run on 2027-01-02 KST in a fresh install and build. The counts are the PC session's report; its logs are not in the repository. Chrome + Edge.
+
+- At abe2969, tier 2 stage by stage with its settings: gpu 152 of 153 (Chrome only) and 153 of 153 in a repeat, p5 2+2, m1 1+1, m2 4+4 passed and 1+1 failed, m3 1+1, m4 5+5, m5 5+5, m6a 13+13, m6b 17+17, m6c 50+50 and its typing 4+4, m7 2+2, m8 18+18.
+- At abe2969, other suites, all passed in the first run: v30-export 133+133, v37 1+1, v39 14+14, v47 2+2, v53 5+5, v84 5+5, v94 6+6, v98 10+10, v108 2+2, v121 4+4, v129 6+6, v150 27+27, v165 11+11.
+- At 009acd3, with V-175 U1: v48 12+12, v93 4+4, v95 2+2, v129 6+6, m2 5+5.
+- The failure of `m2`: "every default chord reaches the editor" did not press the new Shift+S. The step was added in 009acd3.
+- The failure of gpu: "E41-A06 scenes without effects draw identically under effects v0 and v1" in Chrome, once. It passed in the repeat of the suite and 40 times of 40 alone at 009acd3. This unit changes no renderer, shader or projector code. The cause is not known.
+- The head that merges has had no headed run: after 009acd3 it took in main and documents.
 
 ### Readings of the contract (추천안 자동 채택 2027-01-02)
 
