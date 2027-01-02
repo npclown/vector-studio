@@ -17,27 +17,66 @@ import { useStudioMessages } from './v162-locale';
 // lists the artboards in the left sidebar (click selects and zooms to it), and offers size presets
 // while the frame tool is active (a click creates the artboard beside the others). Every edit is
 // one public command, so one undo step; the zoom and selection are session commands.
+//
+// V-174 (V174-L1, L2): a frame whose parents are all sections is an artboard too, and a section has
+// its name on the canvas as an artboard has, but no row in the list.
 
-/** One artboard: a top-level frame of the active page, front first. */
+/** One artboard: a top-level frame of the active page, or a frame in its sections (V174-L2). */
 export type Artboard = Readonly<{
   id: string;
   name: string;
+  /** Its box in page space (the frame's own rotation left out). */
   frame: Frame;
-  /** V-31: present when the frame is locked; its canvas label then selects nothing. */
+  /**
+   * V-31: present when the frame or a section around it is locked; its canvas label then selects
+   * nothing.
+   */
   locked?: true;
 }>;
 
-/** The active page's artboards (its top-level frames), front first like the layer tree. */
-export function artboardsOf(document: DocumentV8, page: string): readonly Artboard[] {
-  const children = document.pages.find((entry) => entry.id === page)?.children ?? [];
-  const boards: Artboard[] = [];
-  for (const id of [...children].reverse()) {
-    const node = document.nodes[id];
-    if (node?.type !== 'frame') continue;
-    const board = { id, name: node.name, frame: node.frame };
-    boards.push(node.locked === true ? { ...board, locked: true } : board);
-  }
-  return boards;
+/** A frame or section with a name on the canvas (V174-L1). */
+export type CanvasArea = Artboard &
+  Readonly<{
+    type: 'frame' | 'section';
+    /** Present when it shows no name: a hidden section, and all that a hidden section holds. */
+    unnamed?: true;
+  }>;
+
+/**
+ * The sections of a page at any depth and the frames that lie on the page or in them, front first,
+ * each section before what it holds. A section has no rotation (V174-S1), so a page-space box is
+ * the node's own, moved by the origins of the sections around it.
+ */
+export function canvasAreasOf(document: DocumentV8, page: string): readonly CanvasArea[] {
+  const areas: CanvasArea[] = [];
+  const walk = (
+    ids: readonly string[],
+    around: Readonly<{ x: number; y: number; locked: boolean; hidden: boolean }>,
+  ) => {
+    for (const id of [...ids].reverse()) {
+      const node = document.nodes[id];
+      if (node?.type !== 'frame' && node?.type !== 'section') continue;
+      const { type, name } = node;
+      const frame = { ...node.frame, x: around.x + node.frame.x, y: around.y + node.frame.y };
+      const locked = around.locked || node.locked === true;
+      const hidden = around.hidden || (type === 'section' && !node.visible);
+      areas.push({
+        ...{ type, id, name, frame },
+        ...(locked ? { locked } : {}),
+        ...(hidden ? { unnamed: hidden } : {}),
+      });
+      if (type === 'section') walk(node.children, { x: frame.x, y: frame.y, locked, hidden });
+    }
+  };
+  walk(document.pages.find((entry) => entry.id === page)?.children ?? [], {
+    ...{ x: 0, y: 0, locked: false, hidden: false },
+  });
+  return areas;
+}
+
+/** The active page's artboards, front first like the layer tree. */
+export function artboardsOf(document: DocumentV8, page: string): readonly CanvasArea[] {
+  return canvasAreasOf(document, page).filter(({ type }) => type === 'frame');
 }
 
 /**
@@ -65,19 +104,19 @@ export const ARTBOARD_PRESETS: readonly ArtboardPreset[] = Object.freeze([
 export const ARTBOARD_GAP = 100;
 
 /**
- * Where a new artboard of `width` × `height` goes: right of the page's top-level frames' bounds
- * (axis-aligned, rotation ignored), top-aligned with them, `ARTBOARD_GAP` apart; with none, centred
- * in the view (or at the origin before the view has a size).
+ * Where a new artboard of `width` × `height` goes: right of the bounds of the page's artboards and
+ * sections (axis-aligned, rotation ignored), top-aligned with them, `ARTBOARD_GAP` apart; with none,
+ * centred in the view (or at the origin before the view has a size).
  */
 export function newArtboardFrame(
-  boards: readonly Artboard[],
+  areas: readonly Pick<Artboard, 'frame'>[],
   width: number,
   height: number,
   view: Readonly<{ x: number; y: number; zoom: number; width: number; height: number }> | null,
 ): Frame {
-  if (boards.length > 0) {
-    const right = Math.max(...boards.map((board) => board.frame.x + board.frame.width));
-    const top = Math.min(...boards.map((board) => board.frame.y));
+  if (areas.length > 0) {
+    const right = Math.max(...areas.map(({ frame }) => frame.x + frame.width));
+    const top = Math.min(...areas.map(({ frame }) => frame.y));
     return { x: right + ARTBOARD_GAP, y: top, width, height };
   }
   if (view === null) return { x: 0, y: 0, width, height };
@@ -140,14 +179,14 @@ export function createRenameGuard() {
 const documentOf = (snapshot: EditorSnapshot) => snapshot.document;
 const toggles = (event: MouseEvent) => event.shiftKey || event.ctrlKey || event.metaKey;
 
-function useArtboards(): readonly Artboard[] {
+function useCanvasAreas(read = canvasAreasOf): readonly CanvasArea[] {
   const document = useEditorSelector(documentOf);
   const page = useActivePage();
-  return artboardsOf(document, page);
+  return read(document, page);
 }
 
 /**
- * The artboard names over the canvas, each at its artboard's top-left corner in canvas CSS px
+ * The artboard and section names over the canvas, each at its box's top-left corner in canvas CSS px
  * (rotated artboards included, label unrotated), above the canvas overlay. Only the labels take
  * pointer events.
  */
@@ -155,7 +194,7 @@ export function ArtboardLabels() {
   const t = useStudioMessages();
   const execute = useEditorCommands();
   const document = useEditorSelector(documentOf);
-  const boards = useArtboards();
+  const areas = useCanvasAreas();
   const selection = useSelection();
   const { position, zoom } = useViewport();
   const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
@@ -183,7 +222,9 @@ export function ArtboardLabels() {
       data-testid="artboard-labels"
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}
     >
-      {boards.map((board) => {
+      {areas.map((board) => {
+        if (board.unnamed === true) return null;
+        const section = board.type === 'section';
         const corner = nodePageCorners(document, board.id)?.[0];
         if (corner === undefined) return null;
         const left = (corner.x - position.x) * zoom;
@@ -200,7 +241,7 @@ export function ArtboardLabels() {
           return (
             <input
               key={board.id}
-              aria-label={t('artboards.name')}
+              aria-label={t(section ? 'sections.name' : 'artboards.name')}
               className="vs-artboard-input"
               autoFocus
               value={renaming.value}
@@ -222,14 +263,14 @@ export function ArtboardLabels() {
             key={board.id}
             type="button"
             className="vs-artboard-label"
-            data-testid={`artboard-label-${board.id}`}
+            data-testid={`${section ? 'section' : 'artboard'}-label-${board.id}`}
             aria-pressed={selection.includes(board.id)}
             title={`${board.name} (${board.frame.width} × ${board.frame.height})`}
             style={style}
             // The label never takes focus from the canvas, so the canvas shortcuts keep working.
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => {
-              // V31-E1: a locked artboard is not picked on the canvas (the layer tree still can).
+              // V31-E1: a locked one is not picked on the canvas (the layer tree still can).
               if (board.locked === true) return;
               execute({
                 type: 'setSelection',
@@ -254,7 +295,7 @@ export function ArtboardLabels() {
 export function ArtboardList() {
   const t = useStudioMessages();
   const execute = useEditorCommands();
-  const boards = useArtboards();
+  const boards = useCanvasAreas(artboardsOf);
   const selection = useSelection();
   if (boards.length === 0) {
     return <p className="vs-empty">{t('artboards.none')}</p>;
@@ -288,7 +329,7 @@ export function ArtboardPresets() {
   const t = useStudioMessages();
   const execute = useEditorCommands();
   const tool = useTool();
-  const boards = useArtboards();
+  const areas = useCanvasAreas();
   const viewport = useViewport();
   const size = useEditorSelector((snapshot) => snapshot.viewportSize);
   if (tool !== 'frame') return null;
@@ -308,7 +349,7 @@ export function ArtboardPresets() {
           onClick={() => {
             const { create, after } = presetCommands(
               preset,
-              newArtboardFrame(boards, preset.width, preset.height, view),
+              newArtboardFrame(areas, preset.width, preset.height, view),
             );
             const result = execute(create);
             if (!result.ok) return;

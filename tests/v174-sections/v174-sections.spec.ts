@@ -2,8 +2,8 @@ import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 import { readZip } from '../support/v72-zip.js';
 
-// V-174 contract (docs/plans/viz-v174-sections-contract.md), the browser part of V174-A12, and A13 to
-// A15, with the real mouse and keyboard on the next-host studio page. Every key goes to the page.
+// V-174 contract (docs/plans/viz-v174-sections-contract.md), the browser part of V174-A12, A13 to
+// A15 and A17, with the real mouse and keyboard on the next-host studio page. Every key goes to the page.
 // Runs in playwright.v174-sections.config.ts. V174_SHOTS names a folder for the screenshots.
 
 type Hook = Readonly<{ editor: Editor }>;
@@ -420,4 +420,129 @@ test('V174-A13 the row in the dark theme', async ({ page }) => {
   const [red = 0, green = 0, blue = 0] = (colour.match(/[\d.]+/gu) ?? []).map(Number);
   expect(Math.min(red, green, blue), colour).toBeGreaterThan(128);
   await shot(page, 'section-ko-dark');
+});
+
+const label = (page: Page, id: string) =>
+  page.locator(`[data-testid="section-label-${id}"], [data-testid="artboard-label-${id}"]`);
+/** The place of a name's lower left corner on the page. */
+const labelAt = async (page: Page, id: string) => {
+  const box = (await label(page, id).boundingBox())!;
+  const origin = await client(page, [0, 0]);
+  return [Math.round(box.x - origin.x), Math.round(box.y + box.height - origin.y)];
+};
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`V174-A17 names on the canvas, ${theme} theme`, async ({ page }) => {
+    await open(page, `&lang=ko&theme=${theme}`);
+    await expect(page.getByTestId('studio')).toHaveAttribute('data-theme', theme);
+    const outer = await section(page, 'Plan', 0, 20);
+    const inner = await section(page, 'Later', 320, 80, outer);
+    const home = await frame(page, 'Home', 30, 70, outer);
+    const cart = await frame(page, 'Cart', 360, 140, inner);
+    await select(page);
+
+    await expect(label(page, outer)).toHaveText('Plan');
+    expect(await labelAt(page, outer)).toEqual([0, 20]);
+    expect(await labelAt(page, inner)).toEqual([320, 80]);
+    expect(await labelAt(page, home)).toEqual([30, 70]);
+    expect(await labelAt(page, cart)).toEqual([360, 140]);
+    const look = (id: string) =>
+      label(page, id).evaluate((element) => {
+        const { color, fontSize } = getComputedStyle(element);
+        return [color, fontSize];
+      });
+    expect(await look(outer)).toEqual(await look(home));
+    // The list has the frames alone.
+    const list = page.getByRole('list', { name: '아트보드', exact: true });
+    await expect(list.getByRole('button')).toHaveText([/^Home/u, /^Cart/u]);
+    await shot(page, `names-${theme}`);
+
+    await label(page, outer).click();
+    expect((await read(page)).selection).toEqual([outer]);
+    await expect(label(page, outer)).toHaveAttribute('aria-pressed', 'true');
+    // Home and the nested section lie side by side, so one selection can hold both.
+    await label(page, home).click();
+    await label(page, inner).click({ modifiers: ['Shift'] });
+    expect((await read(page)).selection).toEqual([home, inner]);
+    await label(page, inner).click({ modifiers: ['ControlOrMeta'] });
+    expect((await read(page)).selection).toEqual([home]);
+
+    await label(page, outer).dblclick();
+    const field = page.getByRole('textbox', { name: '섹션 이름', exact: true });
+    await field.fill('Checkout');
+    await page.keyboard.press('Enter');
+    await expect(label(page, outer)).toHaveText('Checkout');
+    await expect(canvas(page)).toBeFocused();
+    await expect(nameOf(page, outer)).toContainText('Checkout');
+
+    // A row of the list goes to its frame.
+    await page.getByTestId(`artboard-${cart}`).click();
+    expect((await read(page)).selection).toEqual([cart]);
+    await expect(label(page, cart)).toBeInViewport();
+    const centre = await client(page, [410, 180]);
+    const view = (await canvas(page).boundingBox())!;
+    expect(Math.abs(centre.x - (view.x + view.width / 2))).toBeLessThan(40);
+    expect(Math.abs(centre.y - (view.y + view.height / 2))).toBeLessThan(40);
+  });
+}
+
+test('V174-A17 a long name is cut, a locked one selects nothing, a hidden one is not shown', async ({
+  page,
+}) => {
+  await open(page);
+  const outer = await section(
+    page,
+    'A name that is far wider than its own section '.repeat(3),
+    0,
+    0,
+  );
+  const home = await frame(page, 'Home', 30, 50, outer);
+  await select(page);
+  const cut = await label(page, outer).evaluate((element) => ({
+    width: element.getBoundingClientRect().width,
+    full: element.scrollWidth,
+    overflow: getComputedStyle(element).textOverflow,
+  }));
+  expect(cut.overflow).toBe('ellipsis');
+  expect(cut.width).toBeLessThanOrEqual(300);
+  expect(cut.full).toBeGreaterThan(300);
+
+  await ok(page, { type: 'setLayerState', ids: [outer], locked: true });
+  await label(page, outer).click();
+  await label(page, home).click();
+  expect((await read(page)).selection).toEqual([]);
+  await ok(page, { type: 'setLayerState', ids: [outer], locked: false, visible: false });
+  await expect(label(page, outer)).toHaveCount(0);
+  await expect(label(page, home)).toHaveCount(0);
+  await expect(page.getByTestId(`artboard-${home}`)).toBeVisible();
+});
+
+test('V174-A17 a preset goes right of a section, and text reads on one', async ({ page }) => {
+  await open(page);
+  await frame(page, 'Home', 0, 30);
+  await ok(page, {
+    ...{ type: 'createSection', ...box(200, 10, 300, 200), name: 'Plan' },
+    fills: [{ paint: WHITE, opacity: 1, visible: true, blendMode: 'normal' }],
+  });
+  await select(page);
+  await page.getByTestId('tool-text').click();
+  const at = await client(page, [260, 120]);
+  await page.mouse.click(at.x, at.y);
+  await page.keyboard.type('Hello');
+  await page.keyboard.press('Escape');
+  // A typed text lies on the page, over a section as over a frame (M6b: the scope or the page).
+  const [text] = (await read(page)).page.slice(-1) as [string];
+  expect((await read(page)).nodes[text]).toMatchObject({
+    ...{ type: 'text', runs: [{ text: 'Hello', color: { r: 0, g: 0, b: 0, a: 1 } }] },
+  });
+  await shot(page, 'text-on-section');
+
+  await page.getByTestId('tool-frame').click();
+  await page.getByTestId('artboard-preset-Phone').click();
+  const [made] = (await read(page)).selection as [string];
+  expect((await read(page)).nodes[made]).toMatchObject({
+    ...{ type: 'frame', name: 'Phone' },
+    ...box(600, 10, 393, 852),
+  });
+  expect((await read(page)).page).toContain(made);
 });

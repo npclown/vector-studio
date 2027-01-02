@@ -182,3 +182,33 @@ At 1280 × 720 the longest canvas menu had 18 items and 616 px in an area of 632
 The independent code review at 41df566 was READY WITH FOLLOW-UPS, with no blocking finding. It tried 6,161 drops of layer rows, every enabled menu item for a section paired with every kind of layer, the panel's controls in a browser, and the top bar at every width from 1900 to 620 px. Applied: "Flatten" was disabled in the menus where its command works; the command search offered eight commands that a section always makes fail; the unit test now has a stroked layer, an auto layout frame and the search's entries, and fails for both faults; the dark screenshot was a light one, and a test now opens the dark theme; `docs/host-api.md` names what U3 adds to the public components. For the backlog, older than this item: a row of an instance can be dropped on its own component, which the editor refuses (`editor.symbol-cycle`).
 
 A second review looked at 9d9d566 alone, the product changes made for the first: READY WITH FOLLOW-UPS, no blocking finding. It ran the search's entries on 539 selections: what is now disabled fails in every one with a section, and nothing changes without one. Its points changed documents and tests, no product code.
+
+## U4 (names, artboard list, text colour), cloud, 2027-01-02 KST
+
+Linux container, 4 cores, no GPU, Node 24.22.1, geometry WASM built. Written on main at 8dd6c186. Browser suites ran headless on the software renderer.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v174-studio.test.ts`: names and artboards at any depth in page space, lock and hide, the place of a new artboard, the markup, the text colour | A17 | 6 passed |
+| `pnpm test:v174-sections`: four new tests (names in both themes with click, Shift, Mod, rename and the list; a cut, a locked and a hidden name; preset and text colour) and the nine of U3 | A17, A12 to A15 | 13 passed; the three tests of names fail against a build of the base |
+| `pnpm test:unit` | A16 | 14,548 passed, 23 skipped |
+| `pnpm test:v58-rename-pages` | A16 | 6 passed |
+| `pnpm test:v162-theme` | A16 | 114 passed, 8 failed: the same eight "Korean fits" tests as on the base (the container's font, see U3) |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16 | passed |
+| headed Chrome and Edge on the main PC, tier 2 and the suites above | A16, A17 | pending |
+| the clipboard tests of `m2` (one) and `m6b` (two), `v122`, `v156`, `v157`, `v104`, V160-A6, headed on the main PC | A16 | NOT RUN: they use the system clipboard and wait for the user's yes |
+
+### Screenshots of U4
+
+[Light](u4/names-ko-light.png) on a light page and [dark](u4/names-ko-dark.png) on the default page, in Korean, headless with the canvas drawn: two sections, a frame in each, the inner section selected.
+
+### Readings of the contract for U4 (추천안 자동 채택 2027-01-02)
+
+- L1: a section inside a hidden section shows no name, and neither does a frame there; its row in the artboard list stays. A frame that is itself hidden keeps its name, as on the page.
+- L1: a name inside a locked section selects nothing, as a press on the layer does (V-31). A double click still renames, as on a locked artboard.
+- L1: a name has at least 48 px before it is cut, as an artboard's has.
+- L2: "the page's frames and sections" of the placement rule are the artboards and the sections at any depth, hidden ones too, as a hidden frame counts today.
+- L4: a section whose own fill is too thin to count (a new one is grey at 16 %) lets the layers behind it decide, as a rectangle does. A frame without an opaque fill stops the search among its siblings there, which is unchanged.
+- The rename box of a section has a name of its own for screen readers, "section name" and 섹션 이름, which W1 does not list.
+
+A text typed over a section lies on the page, not in the section. This is the rule of M6b for frames too, so nothing was changed; it is in section 11 of the contract as a limit and in its backlog.
