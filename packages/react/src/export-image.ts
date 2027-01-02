@@ -26,7 +26,25 @@ export type ExportPngOptions = Readonly<{
   ids?: readonly string[];
   /** In (0, 16]; default 1. */
   scale?: number;
+  /**
+   * In place of `scale`, the largest scale in (0, 16] at which the image is at most this large, in
+   * pixels; each side an integer from 1 to 16,384. Image fills are decoded to at most four times
+   * its longer side, so a small picture of a page with many photos needs little memory (V-182).
+   */
+  fit?: Readonly<{ width: number; height: number }>;
+  /**
+   * Awaited once after the images are decoded and before the painting, so that a host can choose
+   * the moment the painting occupies the page (V-182). With it the images are decoded in a later
+   * task than the call's. A rejection ends the export with it.
+   */
+  beforePaint?: () => Promise<void>;
 }>;
+
+/** V-182: how many times the longer side of `fit` an image fill is decoded to. */
+const FIT_DECODE_FACTOR = 4;
+
+const isSide = (side: number): boolean =>
+  Number.isInteger(side) && side >= 1 && side <= EXPORT_MAX_SIDE;
 
 /** The pixel size of an export of `scene` at `scale`, or null over the V30-P1 limits. */
 export function exportPixelSize(
@@ -49,7 +67,16 @@ async function paintExport(
   caller: string,
   what: string,
 ): Promise<Layer | null> {
-  const scale = options.scale ?? 1;
+  const { fit } = options;
+  if (
+    fit !== undefined &&
+    (options.scale !== undefined || !isSide(fit.width) || !isSide(fit.height))
+  ) {
+    throw new RangeError(
+      `${caller}: fit takes the place of scale, with sides from 1 to ${EXPORT_MAX_SIDE}`,
+    );
+  }
+  let scale = options.scale ?? 1;
   if (!(scale > 0 && scale <= EXPORT_MAX_SCALE)) {
     throw new RangeError(`${caller}: scale ${scale} is outside (0, ${EXPORT_MAX_SCALE}]`);
   }
@@ -57,15 +84,30 @@ async function paintExport(
     options.ids === undefined ? { type: 'exportScene' } : { type: 'exportScene', ids: options.ids },
   );
   if (scene === null) return null;
+  if (fit !== undefined) {
+    const { width, height } = scene.bounds;
+    scale = Math.min(EXPORT_MAX_SCALE, fit.width / width, fit.height / height);
+  }
   const size = exportPixelSize(scene, scale);
   if (size === null) {
     throw new RangeError(
       `${caller}: the image would be ${Math.ceil(scene.bounds.width * scale)} × ${Math.ceil(scene.bounds.height * scale)} px, over the ${EXPORT_MAX_SIDE} px side or 2^27 pixel limit`,
     );
   }
+  if (fit !== undefined) {
+    // Rounding up may pass the limit by a pixel.
+    size.width = Math.min(size.width, fit.width);
+    size.height = Math.min(size.height, fit.height);
+  }
+  // V182-M4: reading the images' data is left to a later task, apart from the caller's.
+  if (options.beforePaint !== undefined) await new Promise((resolve) => setTimeout(resolve, 0));
   // V32-E4: the images decode first, so the painting stays synchronous.
-  const images = await decodeImages(scene);
+  const images = await decodeImages(
+    scene,
+    fit === undefined ? undefined : FIT_DECODE_FACTOR * Math.max(fit.width, fit.height),
+  );
   try {
+    await options.beforePaint?.();
     const painter = new Painter(size.width, size.height, defaultSurface, scene, images);
     const layer = painter.layer();
     requireFilter(scene, layer.context, what);

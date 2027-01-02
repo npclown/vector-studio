@@ -26,6 +26,8 @@ What is not document content is one `localStorage` record per file, `vector-stud
 
 *V-158 amendment (2026-12-29, [V-158 contract](viz-v158-named-versions-contract.md), H8, H9, H11):* a file's delete takes its named versions along, in one transaction, and its question counts them; a file with a version a newer build saved is not deleted, nor one whose versions cannot be listed or changed since the question (H4). A change of file (H5), a file's delete and the requests about versions run one at a time, and a file whose damaged entry is discarded keeps an entry when it has versions.
 
+*V-182 amendment (2027-01-02, [V-182 contract](viz-v182-file-previews-contract.md)):* each row of the list (H4) starts with a picture of the file, kept in a database of its own, and opening the list also saves the current file.
+
 **V66-H4 the Files section.** The left sidebar starts with a section "File": the current file's name on a button, which opens the modal dialog "Files in this browser". It lists every stored file, last used first, with its name and when it was last used, and marks the current one. The current file is always listed; without an entry it says "Not stored yet". The list is read when the dialog opens and after each change. Per file:
 
 - **the name** opens it and closes the dialog (H5). Choosing the current file only closes the dialog;
