@@ -176,6 +176,19 @@ describe.each(TABLES)('V178-A2 renameTableEntries: %s', (table) => {
     expect(depth(editor)).toBe(0);
   });
 
+  it('keeps the entry of an equal name beside a changed one', () => {
+    const editor = open();
+    const [first, second] = entriesOf(documentOf(editor), table);
+    const names = [
+      { id: first!.id, name: first!.name },
+      { id: second!.id, name: 'Changed' },
+    ];
+    expect(oneStep(editor, rename(table, names))).toEqual([]);
+    const after = entriesOf(documentOf(editor), table);
+    expect(after[0]).toBe(first);
+    expect(after[1]).toEqual({ ...second, name: 'Changed' });
+  });
+
   it('refuses in order: the list, the names, the IDs', () => {
     const editor = open();
     const id = ids[0]!;
@@ -219,6 +232,29 @@ describe('V178-A1, A2 both commands', () => {
         expect(refused(editor, command)).toBe('editor.invalid-command /table');
       }
     }
+  });
+
+  it('take a full table of 1,000 entries', () => {
+    const style = PAGE.colorStyles![0]!;
+    const colorStyles = Array.from({ length: 1000 }, (_, at) => ({ ...style, id: `c${at}` }));
+    const ids = new Set(PAGE.colorStyles!.map(({ id }) => id));
+    const nodes = Object.fromEntries(
+      Object.entries(PAGE.nodes).map(([id, node]) => {
+        const fill = node.bindings?.fill;
+        if (fill === undefined || !('style' in fill) || !ids.has(fill.style)) return [id, node];
+        const { fill: _fill, ...bindings } = node.bindings!;
+        void _fill;
+        return [id, { ...node, bindings }];
+      }),
+    ) as DocumentV8['nodes'];
+    const editor = tableEditor({ ...PAGE, colorStyles, nodes });
+    const order = colorStyles.map(({ id }) => id).reverse();
+    oneStep(editor, reorder('colorStyles', order));
+    const names = order.map((id) => ({ id, name: `All/${id}` }));
+    oneStep(editor, rename('colorStyles', names));
+    expect(
+      entriesOf(documentOf(editor), 'colorStyles').map(({ id, name }) => ({ id, name })),
+    ).toEqual(names);
   });
 
   it('change nothing that is drawn, and send the renderer nothing', () => {
