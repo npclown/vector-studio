@@ -197,6 +197,12 @@ export type PathAnchorRef = Readonly<{ subpath: number; anchor: number }>;
 export type PathEditState = Readonly<{ id: string; anchors: readonly PathAnchorRef[] }>;
 
 /**
+ * The `pathCommands` query (V-177 contract, V177-K4): whether the actions `cutPath` and `joinPaths`
+ * would act on the current selection.
+ */
+export type PathCommands = Readonly<{ cut: boolean; join: boolean }>;
+
+/**
  * An anchor of the path overlay in page space (section 5.1): `in` and `out` are its visible
  * handles only (its anchor or the other end of that side's segment is selected), else null;
  * `mirrored` is the section 2 test on both handles, visible or not.
@@ -1864,6 +1870,12 @@ export type Query =
   | Readonly<{ type: 'pathEdit' }>
   /** The edited path's anchors and visible handles in page space, or null (section 5.1). */
   | Readonly<{ type: 'pathOverlay' }>
+  /**
+   * What the actions `cutPath` and `joinPaths` would do now (V-177 contract, V177-K4): in path edit
+   * mode `cut` for a selected anchor that can be cut and `join` for exactly two selected ends of open
+   * subpaths; outside it `join` for exactly two selected layers that `joinPaths` takes.
+   */
+  | Readonly<{ type: 'pathCommands' }>
   /** Crop mode, or null (V83-E3). */
   | Readonly<{ type: 'imageCrop' }>
   /** The cropped image and its shape in page space, or null outside crop mode (V83-E4). */
@@ -2232,7 +2244,11 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                                                                           type: 'exportCss';
                                                                                         }
                                                                                       ? CssExport | null
-                                                                                      : number;
+                                                                                      : Q extends {
+                                                                                            type: 'pathCommands';
+                                                                                          }
+                                                                                        ? PathCommands
+                                                                                        : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';

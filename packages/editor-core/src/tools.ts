@@ -170,6 +170,8 @@ function isMoveOrUp(
 
 /** Pick radius for resize handles and the path tool's first anchor, in screen pixels. */
 const HANDLE_RADIUS = 6;
+/** V177-T1: a bend acts at most this near to an end of its segment, as a part of the segment. */
+const BEND_MARGIN = 0.1;
 /** Reach of the rotate zone around each handle-box corner, in screen pixels (M2 section 4.1). */
 const ROTATE_RADIUS = 18;
 /** The Shift step of the rotate gesture: 15° (M2 contract, section 4.1). */
@@ -1297,6 +1299,16 @@ type SelectState =
       candidates: () => SnapSet;
     }
   | {
+      /** A drag that bends a segment (V177-T1 to T3): `bendPathSegment` at the press's `t`. */
+      kind: 'bend';
+      start: PagePoint;
+      moved: boolean;
+      id: string;
+      subpath: number;
+      segment: number;
+      t: number;
+    }
+  | {
       /** A handle drag from the handle's page point `from`; `mirror` as inferred at press. */
       kind: 'handle';
       start: PagePoint;
@@ -1899,6 +1911,30 @@ export function createSelectTool(
         { subpath: target.subpath, anchor: target.segment },
         { subpath: target.subpath, anchor: (target.segment + 1) % n },
       ]);
+    }
+    if (target.kind === 'segment' && isDeep(modifiers) && !modifiers.shift) {
+      // V177-T1: the two ends alone are selected, before the gesture, so a cancel leaves them so.
+      const { subpath, segment } = target;
+      const t = segmentParameter(
+        document,
+        document.nodes[id] as PathNodeV8,
+        subpath,
+        segment,
+        point,
+        zoom,
+      );
+      context.execute({ type: 'setPathSelection', anchors: refs });
+      if (!context.gesture.begin()) return;
+      state = {
+        kind: 'bend',
+        start: point,
+        moved: false,
+        id,
+        subpath,
+        segment,
+        t: Math.min(1 - BEND_MARGIN, Math.max(BEND_MARGIN, t)),
+      };
+      return;
     }
     const all = refs.every((ref) => hasRef(edit.anchors, ref));
     if (target.kind === 'anchor' && modifiers.shift) {
@@ -2709,6 +2745,12 @@ export function createSelectTool(
       context.snap(overlay);
       return;
     }
+    if (state.kind === 'bend') {
+      // V177-T2: nothing snaps, and a delta of exactly (0, 0) gives back the pre-gesture document.
+      const { id, subpath, segment, t } = state;
+      context.gesture.replace([{ type: 'bendPathSegment', id, subpath, segment, t, dx, dy }]);
+      return;
+    }
     if (state.kind === 'handle') {
       // Back at the press point the handle is where it was: the pre-gesture document.
       const { id, ref, side, from } = state;
@@ -2907,6 +2949,7 @@ export function createSelectTool(
       kind === 'rotate' ||
       kind === 'duplicate' ||
       kind === 'anchors' ||
+      kind === 'bend' ||
       kind === 'handle' ||
       kind === 'pull' ||
       kind === 'crop' ||
