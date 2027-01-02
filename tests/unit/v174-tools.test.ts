@@ -411,6 +411,8 @@ describe('V174-A11 what joins and leaves a section (E5)', () => {
     const place = { at: at(330, 400), assets: [makeAsset(1)] };
     const [image] = ok(editor, { type: 'insertImages', ...place });
     expect(parentOf(editor, image!)).toBe('outer');
+    const { x, y, width, height } = pageBox(editor, image!)!;
+    expect([x + width / 2, y + height / 2]).toEqual([330, 400]);
   });
 
   it('a locked or hidden section takes nothing, and none does without adoptIntoFrames', () => {

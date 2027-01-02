@@ -162,6 +162,11 @@ describe('V174-A09 what refuses a section', () => {
     refuses({ type: 'setFrames', frames }, 'editor.invalid-command', '/frames/1/rotation');
     const editor = studioEditor(beside());
     ok(editor, { type: 'setFrames', frames: [entry('one', 1), entry('area', 0)] });
+    // What is no finite number is refused as on any layer.
+    for (const rotation of [Number.NaN, Infinity, '1' as unknown as number]) {
+      const bad = { type: 'setFrames', frames: [entry('area', rotation)] };
+      refuses(bad, 'document.invalid-field', '/nodes/area/rotation');
+    }
   });
 });
 
