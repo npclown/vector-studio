@@ -53,6 +53,12 @@ export type BooleanTarget = Readonly<
   { type: 'create' } | { type: 'change'; id: string; op: BooleanOp }
 >;
 
+/** The last answer for a document: a group is walked through once, not at every pan. */
+const TARGETS = new WeakMap<
+  DocumentV8,
+  Readonly<{ selection: readonly string[]; target: BooleanTarget | null }>
+>();
+
 /**
  * V129-L4, V175-L1: `change` for exactly one boolean, `create` for a selection that `booleanNodes`
  * takes. Null for any other. A custom node without a path still reaches the command, which refuses
@@ -66,7 +72,11 @@ export function booleanTarget(
     const only = document.nodes[selection[0]!];
     return only?.type === 'boolean' ? { type: 'change', id: only.id, op: only.op } : null;
   }
-  return canCombine(document, selection) ? { type: 'create' } : null;
+  const last = TARGETS.get(document);
+  if (last?.selection === selection) return last.target;
+  const target = canCombine(document, selection) ? ({ type: 'create' } as const) : null;
+  TARGETS.set(document, { selection, target });
+  return target;
 }
 
 /** The command of the button for `op`. */

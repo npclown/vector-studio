@@ -489,11 +489,9 @@ export function contextMenuItems(
         `auto-layout-${layoutAction.kind}`,
         layoutAction.label,
         shortcut(layoutAction.action),
-        unlessSource(
-          layoutAction.kind === 'add'
-            ? (execute) => runAddAutoLayout(execute, ids)
-            : single({ type: 'removeAutoLayout', ids }),
-        ),
+        layoutAction.kind === 'add'
+          ? unlessSource((execute) => runAddAutoLayout(execute, ids))
+          : unlessSection(single({ type: 'removeAutoLayout', ids })),
       ),
     ],
     [

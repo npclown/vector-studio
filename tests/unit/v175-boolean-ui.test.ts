@@ -154,6 +154,30 @@ describe('V175-L1 what can be combined', () => {
   });
 });
 
+it('V175-L1 the rule reads no outline, and is asked once for a document and a selection', () => {
+  // The toolbar asks at every change of the editor's state, a pan or a step of a drag included.
+  const document = scene();
+  const p = document.nodes.p as Extract<DocumentV8['nodes'][string], { type: 'path' }>;
+  let reads = 0;
+  const points = { ...p.path, points: null as never };
+  Object.defineProperty(points, 'points', { get: () => ((reads += 1), p.path.points) });
+  let children = 0;
+  const g = { ...document.nodes.g! };
+  Object.defineProperty(g, 'children', { get: () => ((children += 1), ['g1', 'g2']) });
+  const nodes = { ...document.nodes, p: { ...p, path: points }, g } as DocumentV8['nodes'];
+  const watched = { ...document, nodes };
+  const selection = ['r', 'p', 'g'];
+  expect(booleanTarget(watched, selection)).toEqual({ type: 'create' });
+  expect(reads).toBe(0);
+  const first = children;
+  expect(first).toBeGreaterThan(0);
+  expect(booleanTarget(watched, selection)).toEqual({ type: 'create' });
+  expect(children).toBe(first);
+  expect(booleanTarget(watched, ['r', 'words'])).toBeNull();
+  expect(booleanTarget({ ...watched }, selection)).toEqual({ type: 'create' });
+  expect(children).toBe(2 * first);
+});
+
 describe('V175-L2 what a selection in a boolean is offered', () => {
   const REFUSED = {
     'frame-selection': { type: 'groupNodes', kind: 'frame' },
@@ -200,6 +224,16 @@ describe('V175-L2 what a selection in a boolean is offered', () => {
         }
       }
     }
+  });
+
+  it('keeps "Remove auto layout" for a frame selected beside it, as the command does', () => {
+    const editor = editorOn(scene());
+    ok(editor, { type: 'addAutoLayout', ids: ['f'] });
+    pick(editor, 'f', 'bar');
+    expect(menus(editor)[0]!.get('auto-layout-remove')!.disabled).toBe(false);
+    expect(entry(editor, 'removeAutoLayout').disabled).toBe(false);
+    expect(entry(editor, 'addAutoLayout').disabled).toBe(true);
+    ok(editor, { type: 'removeAutoLayout', ids: ['f', 'bar'] });
   });
 
   it('is a group made and released by the menu', () => {
