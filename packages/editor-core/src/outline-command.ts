@@ -9,7 +9,7 @@ import type {
   PathNodeV8,
   Stroke,
 } from '@vector-studio/model';
-import { contoursPath, outlineContours, remapPaint } from './boolean-command.js';
+import { contoursPath, remapPaint } from './boolean-command.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -27,19 +27,8 @@ import { withRefs } from './component-properties.js';
 import { fillDraws, paintFill } from './fills.js';
 import type { Matrix } from './geometry.js';
 import { localOf, localPoint, renormalize } from './paths.js';
-import { boxOutline } from './box-outline.js';
-import { clampedRadii, ellipseOutline, lineContent } from './projector.js';
-import { endKinds, pathSource, showsHeads } from './path-ends.js';
-import {
-  fillOutline,
-  headedOutline,
-  OUTLINE_MAX_SEGMENTS,
-  strokeOutline,
-  type Contour,
-  type OutlineResult,
-} from './stroke-outline.js';
-import { effectiveStrokeAlign } from './stroke-align.js';
-import { strokeBand } from './stroke-band.js';
+import { OUTLINE_MAX_SEGMENTS, type Contour } from './stroke-outline.js';
+import { strokeRegion, type Stroked } from './stroke-region.js';
 import {
   drawnStrokes,
   hasWidth,
@@ -48,7 +37,14 @@ import {
   overriddenStrokes,
   withStrokes,
 } from './strokes.js';
-import { childrenOf, documentTree, nodePath, subtree, treeDepthViolation } from './tree.js';
+import {
+  childrenOf,
+  documentTree,
+  inBoolean,
+  nodePath,
+  subtree,
+  treeDepthViolation,
+} from './tree.js';
 import type { DocumentCommand } from './types.js';
 
 // V-75 contract (docs/plans/viz-v75-outline-simplify-contract.md), section 2: `outlineStrokes`
@@ -56,7 +52,6 @@ import type { DocumentCommand } from './types.js';
 // by one path each (V-86 contract, V86-E5).
 
 type Finish = (draft: Draft) => DocumentV8 | Failure;
-type Stroked = Extract<NodeV8, { type: 'rectangle' | 'ellipse' | 'line' | 'path' | 'custom' }>;
 
 const START = { horizontal: 'start', vertical: 'start' } as const;
 
@@ -86,64 +81,17 @@ export function listedSubtrees(document: DocumentV8, ids: readonly string[]): re
 }
 
 /**
- * V75-O1: the layers whose stroke `outlineStrokes { ids }` takes, in paint order. A source of a
- * boolean draws no stroke of its own (V129-E6).
+ * V75-O1: the layers whose stroke `outlineStrokes { ids }` takes, in paint order. A node in a
+ * boolean draws no stroke of its own (V129-E6, V175-N1).
  */
 export function outlineTargets(document: DocumentV8, ids: readonly string[]): readonly string[] {
+  const tree = documentTree(document);
   return listedSubtrees(document, ids).filter((id) => {
     const node = nodeOf(document, id);
-    if (!isStroked(node)) return false;
+    if (!isStroked(node) || inBoolean(tree, id)) return false;
     const parent = nodeOf(document, node.parent);
-    if (parent?.type === 'boolean') return false;
     return parent?.type !== 'maskGroup' || parent.children[0] !== id;
   });
-}
-
-/** V75-O2: the node-local region of `stroke`, one of `layerStrokes`, on `node`. */
-function strokeRegion(node: Stroked, stroke: Stroke, custom: CustomRules): OutlineResult {
-  const { width, height } = node.frame;
-  const nothing: OutlineResult = { ok: false, code: 'empty' };
-  switch (node.type) {
-    case 'rectangle':
-    case 'ellipse':
-      // An empty box draws nothing (P1's degenerate rule, M4-P3).
-      if (width === 0 || height === 0) return nothing;
-      if (node.type === 'rectangle' && stroke.sides !== undefined) {
-        // V167-E6: the band, whose hole runs against its outline.
-        const band = strokeBand(node.frame, clampedRadii(node.cornerRadii, width, height), stroke);
-        return band === null
-          ? nothing
-          : { ok: true, contours: outlineContours(band, [1, 0, 0, 1, 0, 0]) };
-      }
-      return strokeOutline(
-        node.type === 'ellipse'
-          ? ellipseOutline(width, height)
-          : boxOutline(
-              width,
-              height,
-              clampedRadii(node.cornerRadii, width, height),
-              node.cornerSmoothing ?? 0,
-            ),
-        stroke,
-        effectiveStrokeAlign(stroke, null),
-      );
-    case 'line': {
-      const { geometry, style } = lineContent({ ...node, stroke });
-      return style.stroke === null
-        ? fillOutline(geometry, stroke.width)
-        : strokeOutline(geometry, stroke);
-    }
-    case 'path':
-      // V168-E5: with its heads, when it shows any.
-      return showsHeads(node, stroke)
-        ? headedOutline(pathSource(node), stroke, endKinds(node))
-        : strokeOutline(pathSource(node), stroke, effectiveStrokeAlign(stroke, node.path.verbs));
-    case 'custom': {
-      const geometry = custom.geometry?.(node) ?? null;
-      if (geometry === null) return nothing;
-      return strokeOutline(geometry, stroke, effectiveStrokeAlign(stroke, geometry.verbs));
-    }
-  }
 }
 
 /** The outline of one stroke of a layer. */

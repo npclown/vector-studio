@@ -43,7 +43,13 @@ import {
   setPreferredValues,
   setPropertyRef,
 } from './property-commands.js';
-import { BOOLEAN_NAMES, booleanContainer, booleanInputs } from './boolean-command.js';
+import {
+  BOOLEAN_NAMES,
+  booleanContainer,
+  booleanInputs,
+  paintDonor,
+  type PaintDonor,
+} from './boolean-command.js';
 import { paste, pasteReplace } from './clipboard.js';
 import { pasteStyle } from './copy-style.js';
 import { addEffect, removeEffect, setEffect } from './effect-commands.js';
@@ -183,8 +189,10 @@ import {
   treeDepth,
   treeDepthViolation,
   type TreeView,
+  holdsSources,
   isGround,
   isSection,
+  unfitSource,
 } from './tree.js';
 import type { DocumentCommand, PagePoint } from './types.js';
 
@@ -1425,8 +1433,8 @@ function create(
   if (!onPage && !isContainer(owner)) return fail('editor.invalid-parent', '/parent');
   // A set holds symbols only, and nothing a creating command makes is one (V-37, section 2.1).
   if (owner?.type === 'symbolSet') return fail('editor.invalid-parent', '/parent');
-  // Nor does a boolean take what cannot be its source (V129-E5).
-  if (owner?.type === 'boolean' && !isBooleanSource(result.node.type)) {
+  // Nor does a boolean take, at any depth, what cannot lie in it (V175-E2).
+  if (holdsSources(tree, parent) && !isBooleanSource(result.node.type)) {
     return fail('editor.invalid-parent', '/parent');
   }
   if (owner?.type === 'maskGroup' && index === 0 && result.node.type !== 'path') {
@@ -1790,7 +1798,8 @@ function createBoolean(
   const inputs = booleanInputs(document, command, custom);
   if (!inputs.ok) return inputs;
   const { ids, owner } = inputs;
-  return wrapSiblings(document, command.op, ids, owner, context, expansions, finish);
+  const donor = paintDonor(document, owner, ids, custom);
+  return wrapSiblings(document, command.op, ids, owner, context, expansions, finish, donor);
 }
 
 /** `groupNodes` (section 4.3). */
@@ -1833,6 +1842,8 @@ function wrapSiblings(
   context: EditContext,
   expansions: ExpansionCache,
   finish: (draft: Draft) => DocumentV8 | Failure,
+  /** The donor of a boolean's paints (V175-P1). */
+  donor: PaintDonor | null = null,
 ): EditResult {
   // Every check runs with a placeholder ID first, so a failed command draws no ID; the result
   // does not depend on the ID, so the build with the drawn one passes too.
@@ -1846,11 +1857,12 @@ function wrapSiblings(
     expansions,
     context.booleans,
     finish,
+    donor,
   );
   if (!trial.ok) return relativeToNew(trial, nodePath(placeholder));
   const id = freshId(document, context.ids);
   if (id === null) return fail('editor.duplicate-id');
-  return buildGroup(document, kind, ids, owner, id, expansions, context.booleans, finish);
+  return buildGroup(document, kind, ids, owner, id, expansions, context.booleans, finish, donor);
 }
 
 /** A failure inside the new container is reported relative to it, as for creation commands. */
@@ -1882,6 +1894,7 @@ function buildGroup(
   expansions: ExpansionCache,
   booleans: BooleanResults | undefined,
   finish: (draft: Draft) => DocumentV8 | Failure,
+  donor: PaintDonor | null,
 ): EditResult {
   const siblings = childrenOf(documentTree(document), owner);
   const members = siblings.filter((child) => ids.includes(child));
@@ -1941,7 +1954,7 @@ function buildGroup(
       break;
     default: {
       const { frame } = shared;
-      container = booleanContainer(kind, nodes[0]!, {
+      container = booleanContainer(kind, nodes[0]!, donor, {
         id,
         parent: owner,
         frame,
@@ -2019,8 +2032,7 @@ function move(
     (!isGround(tree, target) && roots.some((id) => isSection(document.nodes[id]))) ||
     (targetNode?.type === 'symbolSet' &&
       roots.some((id) => document.nodes[id]!.type !== 'symbol')) ||
-    (targetNode?.type === 'boolean' &&
-      roots.some((id) => !isBooleanSource(document.nodes[id]!.type))) ||
+    (holdsSources(tree, target) && roots.some((id) => unfitSource(tree, id) !== undefined)) ||
     roots.some(
       (id) => id === target || isAncestor(tree, id, target) || pageOf(tree, id) !== targetPage,
     )

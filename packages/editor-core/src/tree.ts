@@ -1,5 +1,6 @@
 import {
   MAX_TREE_DEPTH,
+  isBooleanSource,
   storedReferences,
   type BooleanNode,
   type ContainerNodeV8,
@@ -95,19 +96,39 @@ export function isGroup(node: NodeV8 | undefined): node is GroupNodeV8 | Boolean
   return node?.type === 'group' || node?.type === 'maskGroup' || node?.type === 'boolean';
 }
 
-/** Whether `id` is a source of a boolean, which draws in its place. */
-export function isSource(tree: TreeView, id: string): boolean {
-  const parent = tree.node(id)?.parent;
-  return parent !== undefined && tree.node(parent)?.type === 'boolean';
+/**
+ * V175-N1: whether a boolean is among the ancestors of `id`, at any depth: that boolean draws in
+ * its place.
+ */
+export function inBoolean(tree: Pick<TreeView, 'node'>, id: string): boolean {
+  let node = tree.node(id);
+  for (let guard = 0; node !== undefined && guard <= MAX_TREE_DEPTH + 1; guard += 1) {
+    node = tree.node(node.parent);
+    if (node?.type === 'boolean') return true;
+  }
+  return false;
+}
+
+/** V175-E2: whether a child of `owner`, a page or a container, is in a boolean. */
+export function holdsSources(tree: Pick<TreeView, 'node'>, owner: string): boolean {
+  return tree.node(owner)?.type === 'boolean' || inBoolean(tree, owner);
 }
 
 /**
- * V129-E5: `owner`, or its nearest ancestor that is no boolean: where a node goes when the editor
- * chooses its parent.
+ * V175-E2: the first node of the subtree of `root` that cannot lie in a boolean, in pre-order, or
+ * undefined.
+ */
+export function unfitSource(tree: TreeView, root: string): string | undefined {
+  return subtree(tree, root).find((id) => !isBooleanSource(tree.node(id)!.type));
+}
+
+/**
+ * V129-E5, V175-E3: `owner`, or its nearest ancestor that is no boolean and in none: where a node
+ * goes when the editor chooses its parent.
  */
 export function outsideBooleans(tree: TreeView, owner: string): string {
   let id = owner;
-  for (let node = tree.node(id); node?.type === 'boolean'; node = tree.node(id)) id = node.parent;
+  while (holdsSources(tree, id)) id = tree.node(id)!.parent;
   return id;
 }
 
@@ -334,8 +355,8 @@ export function clipDepthViolation(
 ): string | null {
   const levelsOf = clipLevelsMemo(tree);
   for (const root of roots) {
-    // V129-S5: a source of a boolean counts nothing.
-    if (isSource(tree, root)) continue;
+    // V129-S5: a node in a boolean counts nothing.
+    if (inBoolean(tree, root)) continue;
     const stack: [string, number][] = [[root, clipDepth(tree, root)]];
     while (stack.length > 0) {
       const [id, depth] = stack.pop()!;
@@ -592,10 +613,10 @@ function leafLayerOffset(tree: TreeView, node: NodeV8): number | null {
 
 /**
  * The isolation count of `id`: the levels of its container ancestors that isolate (V35-P6); 0 for
- * a source of a boolean (V129-S5).
+ * a node in a boolean (V129-S5).
  */
 export function isolationCount(tree: TreeView, id: string): number {
-  if (isSource(tree, id)) return 0;
+  if (inBoolean(tree, id)) return 0;
   let count = 0;
   for (const node of ancestors(tree, id)) count += isolationLevels(tree, node);
   return count;
@@ -604,7 +625,7 @@ export function isolationCount(tree: TreeView, id: string): number {
 /** The isolation count a new child of `owner` (a page or container) has. */
 export function childIsolationCount(tree: TreeView, owner: string): number {
   const node = tree.node(owner);
-  if (node === undefined || !hasLevels(node)) return 0;
+  if (node === undefined || !hasLevels(node) || inBoolean(tree, owner)) return 0;
   return isolationCount(tree, owner) + isolationLevels(tree, node);
 }
 
@@ -701,6 +722,8 @@ function isolationViolators(
   const levelsOf = isolationLevelsMemo(tree);
   const found = new Set<string>();
   for (const root of roots) {
+    // V129-S5: nor do the levels inside a group in a boolean count.
+    if (inBoolean(tree, root)) continue;
     const stack: [string, number][] = [[root, isolationCount(tree, root)]];
     while (stack.length > 0) {
       const [id, count] = stack.pop()!;

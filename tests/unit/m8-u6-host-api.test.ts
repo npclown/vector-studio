@@ -120,6 +120,7 @@ const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = 
   // V-134: the coefficients of the image adjustments, from the contracts.
   react: [
     'ARROWS',
+    'canCombine',
     'extensionCommand',
     'imageAdjustCoefficients',
     'isTextLink',
@@ -143,6 +144,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-168 (arrowheads on open paths) adds the kinds and which ends of a path take one.
     'ARROWS',
     'pathEnds',
+    // V-175 (lines and groups in booleans, L1).
+    'canCombine',
     // V-172 (text styles in instances) adds the look of a text layer.
     'LayerTypography',
     'layerTypography',
@@ -244,6 +247,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-168 (arrowheads on open paths).
     'ARROWS',
     'pathEnds',
+    // V-175 (lines and groups in booleans, L1).
+    'canCombine',
     // V-104 adds the copy of an export to the system clipboard.
     'CopyAsFormat',
     'CopyAsNotice',

@@ -1,5 +1,4 @@
 import {
-  isBooleanSource,
   isPropertyText,
   isValidId,
   splitOverridePath,
@@ -34,6 +33,7 @@ import type { ScaledAxes, TextLayouter } from './text.js';
 import {
   clipDepthViolation,
   documentTree,
+  holdsSources,
   instanceClipViolation,
   instanceTreeViolation,
   isSection,
@@ -42,6 +42,7 @@ import {
   nestedSymbolViolation,
   nodePath,
   symbolChange,
+  unfitSource,
 } from './tree.js';
 import type { IdSource, PagePoint } from './types.js';
 
@@ -259,9 +260,9 @@ export function inserted<T>(list: readonly T[], index: number, items: readonly T
 
 /**
  * The structural rules checked after a command's document is built, in the section 4.3.1 table
- * order: every touched mask group keeps a path as its first child and every touched boolean holds
- * sources only (V129-E5, `editor.invalid-parent` at the other node's `/parent`), then no `symbol` lands inside a
- * `symbol` (M7 contract, section 5.3, `editor.nested-symbol` at the first such node's `/parent`),
+ * order: every touched mask group keeps a path as its first child and no touched node, nor one below
+ * it, is in a boolean that cannot be (V175-E2, `editor.invalid-parent` at its `/parent`), then no
+ * `symbol` lands inside a `symbol` (M7 contract, section 5.3, `editor.nested-symbol` at the first such node's `/parent`),
  * then no source reaches itself (`cycle`, V122-S2, `editor.symbol-cycle` at the instance's
  * `/parent`), then the clip depth of the subtrees whose ancestry changed.
  */
@@ -272,10 +273,11 @@ export function structural(
   nestingRoots: readonly string[] = [],
   cycle: SymbolCycle | null = null,
 ): Failure | null {
+  const tree = documentTree(document);
   for (const id of touched) {
     const node = nodeOf(document, id);
-    if (node?.type === 'boolean') {
-      const other = node.children.find((child) => !isBooleanSource(document.nodes[child]!.type));
+    if (node !== undefined && holdsSources(tree, id)) {
+      const other = unfitSource(tree, id);
       if (other !== undefined) return fail('editor.invalid-parent', nodePath(other, '/parent'));
     }
     if (node?.type !== 'maskGroup') continue;
@@ -287,7 +289,7 @@ export function structural(
   if (nested !== null) return fail('editor.nested-symbol', nodePath(nested, '/parent'));
   if (cycle !== null) return fail('editor.symbol-cycle', nodePath(cycle.instance, '/parent'));
   // The M7-S5 clip depth of instances follows, in page order, in `success`.
-  const deep = clipDepthViolation(documentTree(document), clipRoots, false);
+  const deep = clipDepthViolation(tree, clipRoots, false);
   return deep === null ? null : fail('editor.clip-depth', nodePath(deep, '/parent'));
 }
 

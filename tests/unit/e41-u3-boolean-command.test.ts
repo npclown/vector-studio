@@ -398,17 +398,14 @@ describe('E41-A03 rejections (2.1, and B4 and B5 of a flatten): no change, one c
     );
   });
 
-  it('unsupported node types: line, text-free frame, group', () => {
+  it('unsupported node types: a frame, a group that holds one', () => {
     const target = editor();
     const a = rect(target, 0, 0, 10, 10);
-    const line = ok(target, {
-      type: 'createLine',
-      start: { x: 0, y: 0 },
-      end: { x: 10, y: 10 },
-    })[0]!;
+    const inner = ok(target, { type: 'createFrame', frame: { x: 0, y: 0, width: 5, height: 5 } });
+    const [group] = ok(target, { type: 'groupNodes', ids: inner, kind: 'group' });
     unchanged(
       target,
-      { type: 'booleanNodes', ids: [a, line], op: 'union' },
+      { type: 'booleanNodes', ids: [a, group!], op: 'union' },
       'editor.boolean-unsupported',
     );
     const frame = ok(target, {

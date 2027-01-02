@@ -1,8 +1,9 @@
 import type { BooleanNode, DocumentV8, PathNodeV8 } from '@vector-studio/model';
-import { contoursPath } from './boolean-command.js';
+import { contoursPath, repaint } from './boolean-command.js';
 import type { BooleanOutcome, BooleanView, SourceLookup } from './boolean-result.js';
 import type { Expansion, ExpansionCache } from './expansion.js';
 import { apply, fitPoints, localTransform } from './geometry.js';
+import { nodeStrokes, withStrokes } from './strokes.js';
 import { ancestors, documentTree, instancesReaching } from './tree.js';
 
 // V-129 contract (docs/plans/viz-v129-editable-booleans-contract.md): the paths that a boolean
@@ -41,8 +42,14 @@ export function equalPath(node: BooleanNode, outcome: BooleanOutcome): PathNodeV
       },
     });
   } else {
-    // Sources that were flat when a gesture began: a flat frame has no unit box to draw in.
-    path = fittedPath(node, outcome);
+    // A flat frame has no unit box to draw in: sources that were flat when a gesture began, or
+    // level lines (V175-N1). The paints stay on the boolean's frame.
+    const fitted = fittedPath(node, outcome);
+    const paint = repaint(node, fitted);
+    path = {
+      ...withStrokes(fitted, nodeStrokes(fitted).map(paint.stroke)),
+      fills: fitted.fills.map(paint.fill),
+    };
   }
   equalPaths.set(node, { outcome, path });
   return path;

@@ -132,7 +132,7 @@ describe('V129-S1 the type', () => {
     }
   });
 
-  it('holds rectangles, ellipses, paths, custom shapes and booleans, and nothing else', () => {
+  it('holds rectangles, ellipses, paths, custom shapes and booleans, and no frame, mask group or text', () => {
     const star = {
       type: 'custom',
       customType: 'star',
@@ -142,8 +142,8 @@ describe('V129-S1 the type', () => {
       b1: bool({ a: {}, e: { type: 'ellipse' }, p: pathSpec(), c: star, n: bool({ i: {} }) }),
     });
     const others = {
-      group: { type: 'group', children: { x: {} } },
       frame: { type: 'frame', children: {} },
+      mask: { type: 'maskGroup', children: { m: pathSpec(), x: {} } },
       text: text(),
     };
     for (const [type, spec] of Object.entries(others)) {
@@ -303,7 +303,7 @@ describe('V129-S4 every entry from outside takes the type', () => {
   it('gives no earlier fixture the new revision, and writes each as before', () => {
     const root = path.resolve(import.meta.dirname, '../fixtures');
     const read = readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.json') && !/^v(?:129|131|133|134|169)/u.test(file))
+      .filter((file) => file.endsWith('.json') && !/^v(?:129|131|133|134|169|175)/u.test(file))
       .flatMap((file) => {
         const text = readFileSync(path.join(root, file), 'utf8');
         const result = parseDocument(text);
@@ -613,22 +613,22 @@ describe('V129-E5 membership', () => {
           children: { o: bool({ b1: two(box(0, 0, 80, 60)) }, box(0, 0, 80, 60)) },
         },
         t: text(),
-        l: { type: 'group', children: { r: {} } },
+        l: { type: 'frame', children: { r: {} } },
         s: symbol({ c: bool({ d: {}, e: {} }) }),
       }),
     ),
   );
   const refusals: Record<string, [DocumentCommand, string]> = {
     'a move of a text': [{ type: 'moveNodes', ids: ['t'], parent: 'b1', index: 0 }, '/parent'],
-    'a move of a group in a list drop': [
+    'a move of a frame in a list drop': [
       { type: 'moveNodes', ids: ['l'], parent: 'b1', index: 0, order: 'index' },
       '/parent',
     ],
-    'a line made in it': [
-      { type: 'createLine', start: { x: 0, y: 0 }, end: { x: 5, y: 5 }, parent: 'b1' } as never,
+    'a frame made in it': [
+      { type: 'createFrame', ...box(0, 0, 5, 5), parent: 'b1' } as never,
       '/parent',
     ],
-    'a group of its sources': [{ type: 'groupNodes', ids: ['a', 'b'], kind: 'group' }, '/parent'],
+    'a frame of its sources': [{ type: 'groupNodes', ids: ['a', 'b'], kind: 'frame' }, '/parent'],
     'a frame of one source': [{ type: 'groupNodes', ids: ['a'], kind: 'frame' }, '/parent'],
     'a component of its sources': [{ type: 'createSymbol', ids: ['a', 'b'] }, '/parent'],
     'a component of sources inside a component': [{ type: 'createSymbol', ids: ['d'] }, '/parent'],

@@ -344,7 +344,7 @@ describe('V129-L4 the notices of a refusal', () => {
     const editor = editorOn(PAGE);
     const text = (command: Command) => refusalText(editor.execute(command));
     expect(text({ type: 'booleanNodes', ids: ['union', 'row'], op: 'union' })).toBe(
-      'Boolean needs two or more visible shapes (rectangle, ellipse, path, star, boolean) with the same parent, none of them a mask',
+      'Boolean needs two or more visible layers (rectangle, ellipse, path, star, line, boolean, or a group of these) with the same parent, none of them a mask',
     );
     expect(text({ type: 'flattenNodes', ids: ['heavy'] })).toBe(
       'Too complex for a boolean (over 4,096 segments or 16,384 intersections)',

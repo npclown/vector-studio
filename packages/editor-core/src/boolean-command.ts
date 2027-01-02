@@ -10,16 +10,18 @@ import type {
 import type { BooleanOp, BPoint, BSegment } from './boolean/index.js';
 import { fail, type Failure } from './draft.js';
 import { nodeOf, uniqueIds, type CustomRules, misplacedSection } from './edit-support.js';
-import { nodeFills } from './fills.js';
-import { apply, localTransform, multiply, type Matrix } from './geometry.js';
+import { nodeFills, paintFill } from './fills.js';
+import { apply, IDENTITY, localTransform, multiply, type Matrix } from './geometry.js';
 import { boxOutline } from './box-outline.js';
 import { clampedRadii, ellipseOutline } from './projector.js';
-import { nodeStrokes, strokeFields } from './strokes.js';
+import { hasWidth, layerStrokes, nodeStrokes, strokeFields } from './strokes.js';
+import { childrenOf, documentTree, subtree, unfitSource } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
 // E41 contract (docs/plans/d9-e41-boolean-effects-contract.md), section 2, as V-129
 // (docs/plans/viz-v129-editable-booleans-contract.md, V129-E1) changes it: `booleanNodes` checks
 // its inputs here and wraps them in a `boolean` node; the outlines feed the results (V129-R1).
+// V-175 (docs/plans/viz-v175-boolean-sources-contract.md, V175-E1, P1) adds lines and groups.
 
 export const BOOLEAN_OPS: readonly BooleanOp[] = ['union', 'subtract', 'intersect', 'exclude'];
 
@@ -141,10 +143,16 @@ export function contoursPath(contours: readonly (readonly BSegment[])[]): {
   return { verbs, points };
 }
 
-/** A node's unit box to its parent's space: the frame transform after a scale by the size. */
-function unitBox(node: Readonly<{ frame: NodeV8['frame']; rotation: number }>): Matrix {
+type Box = Readonly<{ frame: NodeV8['frame']; rotation: number }>;
+
+/**
+ * A node's unit box to its parent's space: the frame transform after a scale by the size. With
+ * `flat`, a side of 0 counts as 1, as the projector counts it (`composePaint`).
+ */
+function unitBox(node: Box, flat = false): Matrix {
   const { width, height } = node.frame;
-  return multiply(localTransform(node.frame, node.rotation), [width, 0, 0, height, 0, 0]);
+  const [x, y] = flat ? [width || 1, height || 1] : [width, height];
+  return multiply(localTransform(node.frame, node.rotation), [x, 0, 0, y, 0, 0]);
 }
 
 function inverse(m: Matrix): Matrix | null {
@@ -206,12 +214,72 @@ export function booleanInputs(
   }
   const misplaced = misplacedSection(document, ids);
   if (misplaced !== null) return misplaced;
+  // V175-E1: a group by the type of everything in it, visible or not.
+  const tree = documentTree(document);
   const qualifies = (node: NodeV8) =>
-    node.visible && (node.type === 'boolean' || inputOutline(node, custom) !== null);
+    node.visible &&
+    (['boolean', 'line', 'group'].includes(node.type)
+      ? unfitSource(tree, node.id) === undefined
+      : inputOutline(node, custom) !== null);
   if (!ids.every((id) => qualifies(document.nodes[id]!))) {
     return fail('editor.boolean-unsupported');
   }
   return { ok: true, owner, ids };
+}
+
+/**
+ * V175-L1: whether `booleanNodes` takes `ids`, by the document alone: a custom node counts as one
+ * with an outline, which only the editor's extensions can tell.
+ */
+export function canCombine(document: DocumentV8, ids: readonly string[]): boolean {
+  const outline = { verbs: [], points: [], fillRule: 'nonzero' } as const;
+  return booleanInputs(
+    document,
+    { type: 'booleanNodes', ids, op: 'union' },
+    { geometry: () => outline },
+  ).ok;
+}
+
+/**
+ * V175-P1: the node whose paints a new boolean takes, its parent's place above the inputs, and
+ * whether a side of 0 counts as 1 when they are re-mapped. It does not for a bottom input that
+ * could be one before V-175, whose boolean stays as E41-B2 made it.
+ */
+export type PaintDonor = Readonly<{ node: NodeV8; above: Matrix; flat: boolean }>;
+
+/**
+ * V175-P1: the first visible node in paint order among the inputs `ids` of `owner` and the nodes in
+ * their groups that has paints to give: a shape with an outline, a boolean, or a line with a stroke
+ * that draws. Null without one.
+ */
+export function paintDonor(
+  document: DocumentV8,
+  owner: string,
+  ids: readonly string[],
+  custom: Pick<CustomRules, 'geometry'>,
+): PaintDonor | null {
+  const tree = documentTree(document);
+  const inputs = childrenOf(tree, owner).filter((id) => ids.includes(id));
+  const isNew = (id: string) => ['line', 'group'].includes(document.nodes[id]!.type);
+  const find = (children: readonly string[], above: Matrix): PaintDonor | null => {
+    for (const id of children) {
+      const node = document.nodes[id]!;
+      if (!node.visible) continue;
+      if (node.type === 'group') {
+        const inside = multiply(above, localTransform(node.frame, node.rotation));
+        const found = find(node.children, inside);
+        if (found !== null) return found;
+      } else if (
+        node.type === 'line'
+          ? layerStrokes(node).some(hasWidth)
+          : node.type === 'boolean' || inputOutline(node, custom) !== null
+      ) {
+        return { node, above, flat: id !== inputs[0] || subtree(tree, id).some(isNew) };
+      }
+    }
+    return null;
+  };
+  return find(inputs, IDENTITY);
 }
 
 /** The name a boolean gets from its operation (V129-E1), which follows a change of it (E2). */
@@ -222,19 +290,47 @@ export const BOOLEAN_NAMES: Readonly<Record<BooleanOp, string>> = {
   exclude: 'Exclude',
 };
 
+/** V175-P1: the fill of a boolean whose inputs give no paint. */
+const NO_DONOR: Fill = paintFill({ r: 0.85, g: 0.85, b: 0.85, a: 1 });
+
 /**
- * V129-E1: the new boolean around `children`, with the style, constraints and bindings of `base`,
- * the bottom input, whose paints keep the pixels they cover (E41-B2).
+ * V129-E1, V175-P1: the new boolean around `children`, with the constraints, the bindings and all
+ * style but the paints of `base`, the bottom input. The paints are those of `donor`, a line's as
+ * fills, and keep the pixels they cover (E41-B2); without a donor the boolean is light grey.
  */
 export function booleanContainer(
   op: BooleanOp,
   base: NodeV8,
+  donor: PaintDonor | null,
   place: Pick<BooleanNode, 'id' | 'parent' | 'frame' | 'children'>,
 ): BooleanNode {
-  const paint = repaint(base, { frame: place.frame, rotation: 0 });
+  const given = donor?.node;
+  const line = given?.type === 'line';
+  const flat = donor?.flat;
+  const paint = repaintBetween(
+    donor === null ? IDENTITY : multiply(donor.above, unitBox(donor.node, flat)),
+    unitBox({ frame: place.frame, rotation: 0 }, flat),
+  );
+  let fills: readonly Fill[] = [NO_DONOR];
+  let strokes: readonly Stroke[] = [];
+  if (line) {
+    const drawn = layerStrokes(given).filter(hasWidth);
+    fills = drawn.map(({ color }) => paint.fill(paintFill(color)));
+  } else if (given !== undefined) {
+    fills = nodeFills(given).map(paint.fill);
+    strokes = nodeStrokes(given).map(paint.stroke);
+  }
   // V147: the bottom input keeps the variable that hides it; the boolean is shown.
-  const { visible: _visible, ...bindings } = base.bindings ?? {};
+  const { visible: _visible, ...kept } = base.bindings ?? {};
   void _visible;
+  const bindings: Record<string, unknown> = { ...kept };
+  if (line || given !== base) {
+    for (const key of ['fill', 'stroke', 'strokeWidth'] as const) {
+      delete bindings[key];
+      const ref = line ? undefined : given?.bindings?.[key];
+      if (ref !== undefined) bindings[key] = ref;
+    }
+  }
   return {
     ...place,
     name: BOOLEAN_NAMES[op],
@@ -245,23 +341,24 @@ export function booleanContainer(
     opacity: base.opacity,
     visible: true,
     effects: base.effects,
-    // V35-C4: the fills and blend mode of the bottom input.
-    fills: nodeFills(base).map(paint.fill),
-    ...strokeFields(nodeStrokes(base).map(paint.stroke)),
+    fills,
+    ...strokeFields(strokes),
+    // V35-C4.
     blendMode: base.blendMode === 'passThrough' ? 'normal' : base.blendMode,
     // V39-E4: the bindings too; the draft drops those that no longer hold.
     ...(Object.keys(bindings).length === 0 ? {} : { bindings }),
   };
 }
 
-type Box = Readonly<{ frame: NodeV8['frame']; rotation: number }>;
+type Repaint = Readonly<{ fill(fill: Fill): Fill; stroke(stroke: Stroke): Stroke }>;
 
 /** E41-B2: fills and strokes of a node placed as `from`, painting the same pixels on `to`. */
-export function repaint(
-  from: Box,
-  to: Box,
-): Readonly<{ fill(fill: Fill): Fill; stroke(stroke: Stroke): Stroke }> {
-  const [source, target] = [unitBox(from), unitBox(to)];
+export function repaint(from: Box, to: Box): Repaint {
+  // The result of level lines has a flat frame (V175-N1).
+  return repaintBetween(unitBox(from, true), unitBox(to));
+}
+
+function repaintBetween(source: Matrix, target: Matrix): Repaint {
   return {
     fill: (fill) => ({ ...fill, paint: remapPaint(fill.paint, source, target) }),
     stroke: (stroke) => ({ ...stroke, color: remapPaint(stroke.color, source, target) }),

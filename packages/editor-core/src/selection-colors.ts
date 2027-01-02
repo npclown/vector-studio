@@ -14,7 +14,7 @@ import { success, type CustomRules, type EditContext, type EditResult } from './
 import { deepFreeze } from './freeze.js';
 import { nodeStrokes, withStrokes } from './strokes.js';
 import { canonicalRuns } from './text.js';
-import { ancestors, childrenOf, documentTree, nodePath, type TreeView } from './tree.js';
+import { ancestors, childrenOf, documentTree, inBoolean, nodePath, type TreeView } from './tree.js';
 import type { ColorPlace, DocumentCommand, SelectionColors } from './types.js';
 
 // V-153 contract, sections 2 to 4: the colours that the selected layers and their content use, and
@@ -24,9 +24,12 @@ import type { ColorPlace, DocumentCommand, SelectionColors } from './types.js';
 /** Above this many visited layers `selectionColors` is null (V153-Q0). */
 const MAX_VISITED = 5_000;
 
-/** Section 2: the children the walk goes to, without a boolean's sources and a mask's. */
+/**
+ * Section 2: the children the walk goes to, without what lies in a boolean, which draws nothing of
+ * its own (V175-N1), and a mask's source.
+ */
 function visitedChildren(tree: TreeView, node: NodeV8): readonly string[] {
-  if (node.type === 'boolean') return [];
+  if (node.type === 'boolean' || (node.type === 'group' && inBoolean(tree, node.id))) return [];
   const children = childrenOf(tree, node.id);
   return node.type === 'maskGroup' ? children.slice(1) : children;
 }
