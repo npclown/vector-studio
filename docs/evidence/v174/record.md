@@ -95,7 +95,7 @@ Linux container, 4 cores, no GPU, Node 24.22.1. Written on main at fcb24c1, whic
 | `tests/unit/v174-random.test.ts`, with `createSection`, the `section` kind, and sections among what `setFrames` and `ungroupNodes` take | A09, K2 | 2 passed |
 | `tests/unit/v94-shortcuts.test.ts`, `tests/unit/v98-command-search.test.ts` | A19 | passed |
 | 26 faults put into the engine one at a time | A08 to A12 | 19 made tests fail at once; 6 did not, and tests were added that fail for each; the last (`leavesScope` from the last drop alone) was not run, since a drop from a scope has one new parent |
-| UNIT_ROW |
+| `pnpm test:unit`, synced with f1f3660 | A16, A19 | 14,054 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16, A19 | passed |
 | headless on the software renderer, 16 next-host suites: `v37`, `v47`, `v48`, `v53`, `v84`, `v93`, `v94`, `v95`, `v98`, `v104`, `v108`, `v121`, `v129`, `v150`, `v156`, `v157` | A16 | 11 suites passed. 12 tests in `v84`, `v129`, `v150`, `v156` and `v157` failed, and the same 12 fail on the base: they read pixels of a canvas that this container does not draw |
 | headed, main PC | A16 | pending |
