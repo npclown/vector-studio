@@ -463,6 +463,15 @@ export {
 // V-39 (styles and variables): the Local styles panel.
 export { StylesPanel } from './styles-panel.js';
 
+// V-178 (folders): how the panels read "/" in the names of styles and variables.
+export {
+  folderTree,
+  nameFolders,
+  shownEntries,
+  type FolderItem,
+  type NamedEntry,
+} from './name-folders.js';
+
 // V-101 (component list and instance swap): the document's components, each placing an instance.
 export { ComponentList } from './component-list.js';
 
